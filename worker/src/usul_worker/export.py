@@ -1,4 +1,4 @@
-"""Writes the MIDI, WAV and metadata files of a beat."""
+"""Turns a beat into the content of its MIDI, WAV and metadata files, and writes them."""
 
 import hashlib
 import json
@@ -19,17 +19,28 @@ class BeatFiles:
     metadata: Path
 
 
-def export_beat(beat: Beat, sampler: Sampler, directory: Path, name: str) -> BeatFiles:
+@dataclass(frozen=True, slots=True)
+class EncodedBeat:
+    midi: bytes
+    wav: bytes
+    metadata: bytes
+
+
+def encode_beat(beat: Beat, sampler: Sampler) -> EncodedBeat:
+    """The command line and the worker both use this, so equal input gives equal files."""
     midi = write_midi(beat)
     wav = encode_wav(sampler.render(beat))
-    metadata = describe(beat, sampler, midi, wav)
+    text = json.dumps(describe(beat, sampler, midi, wav), indent=2, ensure_ascii=False) + "\n"
+    return EncodedBeat(midi, wav, text.encode("utf-8"))
 
+
+def export_beat(beat: Beat, sampler: Sampler, directory: Path, name: str) -> BeatFiles:
+    encoded = encode_beat(beat, sampler)
     directory.mkdir(parents=True, exist_ok=True)
     files = BeatFiles(directory / f"{name}.mid", directory / f"{name}.wav", directory / f"{name}.json")
-    files.midi.write_bytes(midi)
-    files.wav.write_bytes(wav)
-    text = json.dumps(metadata, indent=2, ensure_ascii=False) + "\n"
-    files.metadata.write_text(text, encoding="utf-8", newline="\n")
+    files.midi.write_bytes(encoded.midi)
+    files.wav.write_bytes(encoded.wav)
+    files.metadata.write_bytes(encoded.metadata)
     return files
 
 
