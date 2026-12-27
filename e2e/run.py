@@ -32,6 +32,7 @@ class Stack:
         self.ports = dict(zip(names, free_ports(len(names)), strict=True))
         self.api = f"http://127.0.0.1:{self.ports['BACKEND_PORT']}/api/v1"
         settings = {"JOB_RETRY_MIN": "2s", "JOB_RETRY_MAX": "8s", "JOB_MAX_ATTEMPTS": str(MAX_ATTEMPTS)}
+        settings["JOB_MAX_ACTIVE"] = "100"
         self.env = os.environ | {name: str(port) for name, port in self.ports.items()} | settings
 
     def compose(self, *arguments: str, check: bool = True) -> str:
@@ -275,6 +276,37 @@ def poison(stack: Stack) -> str:
     return f"{renders} crashes, dead letter ({letter}), {last}, next job completed"
 
 
+def hundred_jobs(stack: Stack) -> str:
+    """The exit criterion of phase 3: no lost job and no duplicate while the worker is killed."""
+    jobs = [stack.create(seed)["id"] for seed in range(2000, 2100)]
+    ids = ", ".join(f"'{job}'" for job in jobs)
+    finished = f"SELECT count(*) FROM job WHERE state IN ('COMPLETED', 'FAILED') AND id IN ({ids})"
+    kills, killed_at = 0, time.monotonic()
+    deadline = killed_at + 240
+    while (done := int(stack.sql(finished))) < len(jobs):
+        expect(time.monotonic() < deadline, f"all jobs end, {done} did")
+        if kills < 5 and time.monotonic() - killed_at > 4:
+            stack.compose("exec", "-T", "worker", "python", "-c", KILL_WORKER, check=False)
+            kills, killed_at = kills + 1, time.monotonic()
+        time.sleep(0.3)
+    retried = int(stack.sql(f"SELECT count(*) FROM job WHERE attempt > 1 AND id IN ({ids})"))
+    completed = int(stack.sql(f"SELECT count(*) FROM job WHERE state = 'COMPLETED' AND id IN ({ids})"))
+    expect(completed == len(jobs), f"all jobs are completed, {completed} are")
+    expect(kills > 0 and retried > 0, f"kills hit a running job, {kills} kills and {retried} retries")
+    events = ", ".join(f"'{uuid5(UUID(job), 'completed')}'" for job in jobs)
+    expect(
+        stack.sql(f"SELECT count(*) FROM inbox WHERE message_id IN ({events})") == str(len(jobs)),
+        "one completed event per job",
+    )
+    for job_id in jobs:
+        for artifact in stack.job(job_id)["artifacts"][:2]:
+            content = stack.request(f"/jobs/{job_id}/artifacts/{artifact['type']}")[2]
+            expect(hashlib.sha256(content).hexdigest() == artifact["sha256"], f"files of {job_id} are intact")
+    return (
+        f"{completed} completed, {kills} kills, {retried} jobs with a second attempt, all checksums correct"
+    )
+
+
 CASES = {
     "happy": happy,
     "broker-down": broker_down,
@@ -282,6 +314,7 @@ CASES = {
     "duplicate": duplicate,
     "storage-down": storage_down,
     "poison": poison,
+    "hundred-jobs": hundred_jobs,
 }
 
 
