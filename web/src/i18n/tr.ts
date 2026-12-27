@@ -5,7 +5,6 @@ export const tr: Texts = {
   language: 'Dil',
   loading: 'Yükleniyor',
   tryAgain: 'Tekrar dene',
-  close: 'Kapat',
 
   rhythms: {
     'roman-9-8-2223': { title: 'Roman 9/8', detail: 'İki dümlü biçim' },
@@ -23,13 +22,20 @@ export const tr: Texts = {
   },
   notReviewed: 'Bu kalıbı henüz bir müzisyen incelemedi. Yayımlanmış kaynaklara dayanıyor.',
 
-  empty: 'Ayarları seç ve bir beat oluştur. Her vuruşu çalındığı yerde göreceksin: düm derinin ortasında, tek ve ka kenarda.',
+  empty: 'Ayarları seç ve bir beat oluştur. Her vuruş çalındığı yerde görünür.',
+  places: {
+    dum: 'derinin ortasında',
+    tek: 'kenarda',
+    ka: 'kenarda, daha hafif, diğer elle',
+  },
   drum: (meter, grouping) => `${meter} bir ölçü, ${grouping} diye sayılır`,
 
   settings: 'Ayarlar',
   rhythm: 'Ritim',
   tempo: 'Tempo',
   tempoUnit: 'Sayılan nota',
+  amounts: (density, variation, groove) =>
+    `yoğunluk ${density.toFixed(2)}, çeşitlilik ${variation.toFixed(2)}, groove ${groove.toFixed(2)}`,
   perMinute: { quarter: 'dörtlük / dakika', eighth: 'sekizlik / dakika' },
   units: { quarter: 'Dörtlük', eighth: 'Sekizlik' },
   range: (min, max) => `${min} ile ${max} arası`,
@@ -60,7 +66,6 @@ export const tr: Texts = {
 
   play: 'Çal',
   stop: 'Durdur',
-  spaceHint: 'veya boşluk tuşu',
   loadingSound: 'Ses yükleniyor',
   volume: 'Ses',
   anotherTake: 'Yeni yorum',
@@ -76,8 +81,8 @@ export const tr: Texts = {
 
   recent: 'Son beatler',
   noRecent: 'Beatlerin burada listelenecek.',
-  open: (beat) => `Aç: ${beat}`,
-  reuse: 'Ayarları kullan',
+  open: 'Aç:',
+  reuse: 'Kullan',
   reuseOf: (beat) => `Şu beatin ayarlarını kullan: ${beat}`,
 
   code: (code) => `Kod: ${code}`,

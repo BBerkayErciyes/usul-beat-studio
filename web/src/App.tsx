@@ -1,40 +1,36 @@
-import { useEffect, useState } from 'react'
-import { fetchHealth, type Health } from './health.ts'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import type { BeatApi } from './api/beatApi.ts'
+import { ApiContext } from './api/context.ts'
+import { createQueryClient } from './api/queries.ts'
+import { LANGUAGES, LanguageContext, TEXTS, type Language } from './i18n/language.ts'
+import { Studio } from './studio/Studio.tsx'
 
-type State = { kind: 'loading' } | { kind: 'loaded'; health: Health } | { kind: 'unreachable' }
+const STORED_LANGUAGE = 'usul-beat-language'
 
-export function App() {
-  const [state, setState] = useState<State>({ kind: 'loading' })
+function storedLanguage(): Language {
+  const stored = localStorage.getItem(STORED_LANGUAGE)
+  return stored && stored in LANGUAGES ? (stored as Language) : 'en'
+}
+
+export function App({ api }: { api: BeatApi }) {
+  const [client] = useState(createQueryClient)
+  const [language, setLanguage] = useState(storedLanguage)
+  const choice = useMemo(() => ({ language, t: TEXTS[language], setLanguage }), [language])
 
   useEffect(() => {
-    const controller = new AbortController()
-    fetchHealth(controller.signal).then(
-      (health) => setState({ kind: 'loaded', health }),
-      () => {
-        if (!controller.signal.aborted) setState({ kind: 'unreachable' })
-      },
-    )
-    return () => controller.abort()
-  }, [])
+    document.documentElement.lang = language
+    document.title = TEXTS[language].title
+    localStorage.setItem(STORED_LANGUAGE, language)
+  }, [language])
 
   return (
-    <main>
-      <h1>usul-beat-studio</h1>
-      <h2>Backend health</h2>
-      {state.kind === 'loading' && <p role="status">Checking…</p>}
-      {state.kind === 'unreachable' && <p role="alert">Backend is not reachable.</p>}
-      {state.kind === 'loaded' && (
-        <>
-          <p role="status">Status: {state.health.status}</p>
-          <ul>
-            {Object.entries(state.health.components).map(([name, component]) => (
-              <li key={name}>
-                {name}: {component.status}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </main>
+    <QueryClientProvider client={client}>
+      <ApiContext value={api}>
+        <LanguageContext value={choice}>
+          <Studio />
+        </LanguageContext>
+      </ApiContext>
+    </QueryClientProvider>
   )
 }

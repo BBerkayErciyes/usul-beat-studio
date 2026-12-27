@@ -1,0 +1,64 @@
+.studio {
+  position: relative;
+  min-height: 100vh;
+}
+
+.main {
+  min-width: 0;
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: 28px;
+  padding: 24px 24px 40px;
+}
+
+.languages {
+  position: absolute;
+  top: 16px;
+  right: 24px;
+  display: flex;
+  gap: 16px;
+}
+
+.languages button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.languages button[aria-pressed='true'] {
+  color: var(--petrol);
+  font-weight: 700;
+  box-shadow: inset 0 -3px var(--petrol);
+}
+
+@media (max-width: 699px) {
+  .emptyGrid {
+    display: none;
+  }
+}
+
+@media (min-width: 960px) {
+  .studio {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 348px);
+  }
+
+  .side {
+    padding-top: 64px;
+  }
+
+  /* Drum and grid stay in view while the settings scroll. Sticking to the bottom also works when they are
+     higher than the window. */
+  .main {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-self: end;
+    min-height: 100vh;
+  }
+}

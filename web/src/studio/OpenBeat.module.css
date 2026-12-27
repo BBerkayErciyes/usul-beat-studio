@@ -1,0 +1,72 @@
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  max-width: 100%;
+}
+
+.transport > :last-child {
+  flex: 0 1 150px;
+  min-width: 0;
+}
+
+.play {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.play svg {
+  width: 68px;
+  height: 68px;
+  padding: 18px;
+  border-radius: 50%;
+  background: var(--petrol);
+  fill: var(--skin);
+}
+
+.play:hover:not(:disabled) svg {
+  background: var(--petrol-light);
+}
+
+.play:disabled {
+  opacity: 0.55;
+}
+
+.facts {
+  display: grid;
+  gap: 4px;
+}
+
+.facts div {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+}
+
+.facts dt {
+  font-weight: 700;
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.downloads {
+  display: flex;
+  gap: 22px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+}

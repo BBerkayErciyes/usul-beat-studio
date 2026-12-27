@@ -1,0 +1,17 @@
+.key {
+  display: grid;
+  gap: 8px;
+}
+
+.key li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.key svg {
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+  background: var(--skin);
+}

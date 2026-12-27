@@ -1,0 +1,38 @@
+.notice {
+  max-width: 46ch;
+  padding: 18px 20px;
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.notice h3 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.notice p {
+  margin-top: 6px;
+}
+
+.code {
+  font-size: 14px;
+}
+
+.actions {
+  margin-top: 14px;
+}
+
+.actions button {
+  border-color: var(--skin);
+  color: var(--skin);
+}
+
+.actions button:hover:not(:disabled) {
+  background: var(--skin);
+  color: var(--petrol);
+}
+
+.actions :focus-visible {
+  outline-color: var(--skin);
+}

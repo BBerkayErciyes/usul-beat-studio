@@ -1,0 +1,129 @@
+:root {
+  --brass: #e3a72f;
+  --brass-pale: #f9e6b8;
+  --skin: #ffffff;
+  --petrol: #0d2f36;
+  --oxblood: #96182b;
+  --paper: #eff2f1;
+  --muted: #4c6468;
+  --rule: #c6d0cf;
+  --petrol-light: #1f4d57;
+
+  color-scheme: light;
+  font-family: 'Archivo Variable', 'Arial Nova', Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--petrol);
+  background: var(--paper);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--petrol);
+  outline-offset: 3px;
+}
+
+.button {
+  display: inline-block;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 2px solid var(--petrol);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--petrol);
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.button:disabled {
+  opacity: 0.55;
+}
+
+.button-strong {
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.button-strong:hover:not(:disabled) {
+  background: var(--petrol-light);
+  border-color: var(--petrol-light);
+}
+
+.link {
+  min-height: 24px;
+  padding: 2px 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

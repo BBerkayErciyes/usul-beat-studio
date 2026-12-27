@@ -1,0 +1,30 @@
+.progress {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 44ch;
+}
+
+.now {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.progress ol {
+  display: flex;
+  gap: 4px;
+}
+
+.progress li {
+  flex: 1;
+  height: 10px;
+  border: 2px solid var(--petrol);
+}
+
+.progress li[data-done] {
+  background: var(--petrol);
+}
+
+.progress li[data-now] {
+  background: var(--skin);
+}

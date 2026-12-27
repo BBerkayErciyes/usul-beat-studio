@@ -45,6 +45,14 @@ export function createTimeline(
   }
 }
 
+/**
+ * Strokes are drawn a little after the line of their beat, so that an early one stays on the right side of it.
+ * A group begins at its line. More than the largest groove offset, less than half of a 32nd note.
+ */
+export function drawingOffset(timeline: Timeline): number {
+  return timeline.ticksPerStep / 5
+}
+
 /** Reads "9/8". */
 export function parseMeter(meter: string): [number, number] {
   const [beats, unit] = meter.split('/').map(Number)

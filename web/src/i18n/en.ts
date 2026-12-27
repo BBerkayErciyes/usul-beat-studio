@@ -4,7 +4,6 @@ export const en = {
   language: 'Language',
   loading: 'Loading',
   tryAgain: 'Try again',
-  close: 'Close',
 
   rhythms: {
     'roman-9-8-2223': { title: 'Roman 9/8', detail: 'Two-dum form' },
@@ -22,13 +21,20 @@ export const en = {
   },
   notReviewed: 'No musician has reviewed this pattern yet. It is based on published sources.',
 
-  empty: 'Choose the settings and make a beat. You will see every stroke where it is played: dum in the middle of the skin, tek and ka at the rim.',
+  empty: 'Choose the settings and make a beat. Every stroke appears where it is played.',
+  places: {
+    dum: 'in the middle of the skin',
+    tek: 'at the rim',
+    ka: 'at the rim, lighter, with the other hand',
+  },
   drum: (meter: string, grouping: string) => `One bar of ${meter}, counted in groups of ${grouping}`,
 
   settings: 'Settings',
   rhythm: 'Rhythm',
   tempo: 'Tempo',
   tempoUnit: 'Counted note',
+  amounts: (density: number, variation: number, groove: number) =>
+    `density ${density.toFixed(2)}, variation ${variation.toFixed(2)}, groove ${groove.toFixed(2)}`,
   perMinute: { quarter: 'quarter notes a minute', eighth: 'eighth notes a minute' },
   units: { quarter: 'Quarter', eighth: 'Eighth' },
   range: (min: number, max: number) => `${min} to ${max}`,
@@ -59,7 +65,6 @@ export const en = {
 
   play: 'Play',
   stop: 'Stop',
-  spaceHint: 'or press space',
   loadingSound: 'Loading the sound',
   volume: 'Volume',
   anotherTake: 'Another take',
@@ -75,8 +80,8 @@ export const en = {
 
   recent: 'Recent beats',
   noRecent: 'Your beats will be listed here.',
-  open: (beat: string) => `Open ${beat}`,
-  reuse: 'Reuse settings',
+  open: 'Open',
+  reuse: 'Reuse',
   reuseOf: (beat: string) => `Reuse the settings of ${beat}`,
 
   code: (code: string) => `Code: ${code}`,
