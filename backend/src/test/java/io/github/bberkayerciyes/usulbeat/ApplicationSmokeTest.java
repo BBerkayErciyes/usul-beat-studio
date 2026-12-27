@@ -1,35 +1,12 @@
 package io.github.bberkayerciyes.usulbeat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.web.servlet.client.RestTestClient;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.rabbitmq.RabbitMQContainer;
 
-/** Starts the application against the same image versions as docker-compose.yml. */
-@Testcontainers(parallel = true)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-@AutoConfigureRestTestClient
-class ApplicationSmokeTest {
-
-  @Container @ServiceConnection
-  static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.7-alpine3.25");
-
-  @Container @ServiceConnection
-  static final RabbitMQContainer RABBITMQ =
-      new RabbitMQContainer("rabbitmq:4.4.2-management-alpine");
-
-  @Autowired private RestTestClient client;
-  @Autowired private JdbcClient jdbc;
+class ApplicationSmokeTest extends BackendTest {
 
   @Test
   void healthReportsDatabaseAndBroker() {
@@ -49,11 +26,67 @@ class ApplicationSmokeTest {
   }
 
   @Test
-  void flywayMigratesTheDatabase() {
-    var applied =
-        jdbc.sql("SELECT success FROM flyway_schema_history WHERE version = '1'")
-            .query(Boolean.class)
-            .single();
-    assertThat(applied).isTrue();
+  void readinessDoesNotDependOnTheBroker() {
+    client
+        .get()
+        .uri("/actuator/health/readiness")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$.components.db.status")
+        .isEqualTo("UP")
+        .jsonPath("$.components.rabbit")
+        .doesNotExist();
+  }
+
+  @Test
+  void openApiDescribesTheEndpoints() {
+    client
+        .get()
+        .uri("/v3/api-docs")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$.paths['/api/v1/usuls'].get")
+        .exists()
+        .jsonPath("$.paths['/api/v1/jobs'].post.responses['202']")
+        .exists()
+        .jsonPath("$.paths['/api/v1/jobs/{id}/events'].get")
+        .exists()
+        .jsonPath("$.paths['/api/v1/jobs/{id}/artifacts/{type}'].get.responses['206']")
+        .exists()
+        .jsonPath("$.components.schemas.TempoInput.properties.unit.enum[0]")
+        .isEqualTo("quarter")
+        .jsonPath(
+            "$.paths['/api/v1/jobs/{id}/artifacts/{type}'].get.parameters[?(@.name=='type')]"
+                + ".schema.enum[0]")
+        .isEqualTo("midi");
+  }
+
+  @Test
+  void metricsCoverJobsQueueWaitAndOutbox() {
+    createJob();
+    await()
+        .atMost(Duration.ofSeconds(15))
+        .untilAsserted(() ->
+            assertThat(prometheus())
+                .contains("usul_jobs{state=\"QUEUED\"} 1.0")
+                .contains("usul_outbox_backlog 0.0")
+                .contains("usul_job_queue_wait_seconds_count")
+                .contains("usul_job_processing_seconds_count"));
+  }
+
+  private String prometheus() {
+    return client
+        .get()
+        .uri("/actuator/prometheus")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody(String.class)
+        .returnResult()
+        .getResponseBody();
   }
 }
