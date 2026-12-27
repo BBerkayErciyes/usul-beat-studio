@@ -1,15 +1,15 @@
 # Architecture
 
 This describes the target design. What exists today: the rule based generator with a sampler
-([design](design/phase-1-generator.md)), and the job API, messaging and storage around it
-([design](design/phase-3-jobs.md)). The web app only shows the backend health, and there is no trained groove
-model. The [roadmap](roadmap.md) says when the rest is built.
+([design](design/phase-1-generator.md)), the job API, messaging and storage around it
+([design](design/phase-3-jobs.md)), and the web studio ([design](design/phase-4a-web.md)). There is no trained
+groove model, and beats cannot be edited yet. The [roadmap](roadmap.md) says when the rest is built.
 
 ## Components
 
 | Component | Responsibility |
 | --- | --- |
-| `web` | Starts jobs, shows progress, plays and edits the result |
+| `web` | Starts jobs, shows progress, plays the result and shows its strokes. Editing comes later. The container serves the page and passes `/api` to the backend on the same origin |
 | `backend` | Job API, job state, outbox, SSE. The only component that writes to PostgreSQL |
 | `worker` | Turns a job into MIDI and WAV. Has no database access |
 | `ml` | Offline: dataset preparation, training, evaluation. Produces model weights for the worker |
@@ -68,7 +68,11 @@ sequenceDiagram
   A-->>B: SSE state change
 ```
 
-Message formats: [contracts](../contracts/README.md).
+After `completed` the browser reads both files through the backend: it plays the WAV file and draws the strokes of
+the MIDI file.
+
+Message formats: [contracts](../contracts/README.md). The web client is generated from the
+[OpenAPI document](../contracts/openapi/backend.v1.json).
 
 ## Job states
 
@@ -127,12 +131,13 @@ version and platform, because of floating point differences.
 | An event reaches the backend twice | The inbox drops it, and the state machine would ignore it |
 | PostgreSQL is down | The API returns an error. Events are not acked and stay in the queue |
 | Job stays in a non-final state too long | A scheduled check in the backend marks it `FAILED` |
+| Backend is down while the page is open | The page says so, keeps the settings and asks again every 3 seconds |
 | Browser loses the SSE connection | It reconnects, and the first event of a stream is always the current state |
 | Message does not match its schema | Not retried. It goes to the dead letter queue, and a known job becomes `FAILED` |
 
 ## Local environment
 
-`docker-compose.yml` runs PostgreSQL, RabbitMQ and SeaweedFS. The profile `app` adds backend and worker. All
+`docker-compose.yml` runs PostgreSQL, RabbitMQ and SeaweedFS. The profile `app` adds backend, worker and web. All
 ports are published on 127.0.0.1 only, because the API has no authentication yet. Ports and credentials have
 defaults for local use, and `.env` can change them. Backend, worker and web read the same file when they run
 outside Docker, and environment variables take precedence.

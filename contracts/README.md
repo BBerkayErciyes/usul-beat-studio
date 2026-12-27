@@ -1,6 +1,9 @@
-# Message contracts
+# Contracts
 
-JSON Schemas (draft 2020-12) for the messages between backend and worker. These files are the single
+`openapi/backend.v1.json` describes the HTTP API. The backend writes it, a backend test fails when the file differs,
+and the web client is generated from it.
+
+The rest of this file is about the messages: JSON Schemas (draft 2020-12) for the messages between backend and worker. These files are the single
 source of truth. Neither side keeps its own copy.
 
 | Message | Direction | Meaning |

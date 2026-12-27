@@ -25,7 +25,8 @@ page must know the grid position and role of every stroke, and the worker must r
 The user test belongs to 4b, because it includes editing.
 
 Phase 3 met its criterion on 2026-12-27, see
-[the results](design/phase-3-jobs.md#results-of-the-failure-cases).
+[the results](design/phase-3-jobs.md#results-of-the-failure-cases). Phase 4a met its criterion on 2026-12-28 with
+`e2e/run.py studio`.
 
 ## Known risks
 

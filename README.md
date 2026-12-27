@@ -2,11 +2,17 @@
 
 A web app that generates editable percussion beats based on Turkish and Anatolian rhythms.
 
-**Status: early development.** A job API and a command line tool generate beats with fixed rules and synthesized
-sounds. The web app cannot start jobs yet. See the [roadmap](docs/roadmap.md).
+![The studio with a 9/8 beat: the drum shows one bar in groups of 2+2+2+3, the grid below shows all eight
+bars](docs/screenshots/ready-9-8-1440.png)
+
+The drum is a darbuka seen from above. A dum is drawn near the middle and a tek at the rim, where they are played,
+and the hoop is cut into the beat groups. The grid below is the same hoop, unrolled eight times.
+
+**Status: early development.** Beats are generated with fixed rules and synthesized sounds. They can be played and
+downloaded, but not edited yet. See the [roadmap](docs/roadmap.md).
 
 The patterns come from published sources, listed in [the design note](docs/design/phase-1-generator.md#pattern-sources).
-No musician has reviewed them yet. The API shows this as `verifiedByMusician: false`.
+No musician has reviewed them yet. The studio says so, and the API has the flag `verifiedByMusician: false`.
 
 MVP scope: two rhythms (9/8 roman grouped 2+2+2+3, and 4/4 darbuka with trap drums), 8 bars, percussion
 only, MIDI and WAV export. Vocals, melody, accounts and payments are out of scope.
@@ -27,7 +33,7 @@ flowchart LR
   ml["ml<br/>training, offline"] -.->|"model weights"| worker
 ```
 
-The web app and the training part are not built yet. Details: [docs/architecture.md](docs/architecture.md), decisions:
+The training part is not built yet. Details: [docs/architecture.md](docs/architecture.md), decisions:
 [docs/adr](docs/adr).
 
 | Directory | Content |
@@ -36,7 +42,7 @@ The web app and the training part are not built yet. Details: [docs/architecture
 | `worker/` | Python 3.12, generation and rendering |
 | `ml/` | Python 3.12, dataset preparation, training, evaluation |
 | `web/` | React, TypeScript, Vite |
-| `contracts/` | JSON Schemas for the messages between backend and worker |
+| `contracts/` | JSON Schemas for the messages between backend and worker, and the OpenAPI document |
 | `usul/` | Usul template format and templates |
 | `e2e/` | End to end test and failure cases with the real containers |
 | `data/` | Manifest of external sources and their licenses |
@@ -49,10 +55,13 @@ Needs only Docker. The commands are for PowerShell.
 docker compose --profile app up -d --build --wait
 ```
 
-This starts PostgreSQL, RabbitMQ, SeaweedFS, backend and worker, and creates tables, queues and the bucket. If a
-port is taken, copy `.env.example` to `.env`, change the port and check with `node scripts/check-ports.mjs`.
+Then open the studio at http://127.0.0.1:15173.
 
-Create a 9/8 beat, follow it and download the files:
+The command starts PostgreSQL, RabbitMQ, SeaweedFS, backend, worker and web, and creates tables, queues and the
+bucket. If a port is taken, copy `.env.example` to `.env`, change the port and check with
+`node scripts/check-ports.mjs`.
+
+The same without the page, for example a 9/8 beat:
 
 ```powershell
 $api = "http://127.0.0.1:18080/api/v1"
@@ -88,7 +97,7 @@ cd worker; uv run usul-worker
 cd web; npm ci; npm run dev
 ```
 
-The page at http://127.0.0.1:15173 shows the backend health.
+The dev server is at http://127.0.0.1:15174, so it can run next to the web container.
 
 ## Generate beats from the command line
 
@@ -110,8 +119,11 @@ cd backend; .\mvnw.cmd verify     # needs Docker, does not use the Compose servi
 cd worker;  uv run ruff check .; uv run pytest
 cd ml;      uv run ruff check .; uv run pytest; uv run usul-ml-check-manifest
 cd web;     npm run lint; npm test; npm run build
-python e2e/run.py                 # from the root. The real stack with own ports and data, about 5 minutes
+python e2e/run.py                 # from the root. The real stack with own ports and data, about 6 minutes
 ```
+
+The end to end tests also open the studio in a browser. Once before the first run:
+`cd web; npm ci; npx playwright install chromium`.
 
 ## License
 
