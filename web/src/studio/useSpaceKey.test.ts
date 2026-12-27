@@ -1,6 +1,6 @@
 import { fireEvent, renderHook } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { useSpaceKey } from './useSpaceKey.ts'
+import { needsSpace, useSpaceKey } from './useSpaceKey.ts'
 
 afterEach(() => document.body.replaceChildren())
 
@@ -34,4 +34,10 @@ test('space plays while a slider is focused', () => {
   renderHook(() => useSpaceKey(act))
   fireEvent.keyDown(add('<input type="range">'), { code: 'Space' })
   expect(act).toHaveBeenCalledTimes(1)
+})
+
+test('a button keeps the key only when it was reached with the keyboard', () => {
+  const button = add('<button></button>')
+  expect(needsSpace(button, true)).toBe(true)
+  expect(needsSpace(button, false)).toBe(false)
 })

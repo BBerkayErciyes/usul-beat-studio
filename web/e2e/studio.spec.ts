@@ -89,11 +89,24 @@ test('can be used with the keyboard, in Turkish too', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Tempo' }).focus()
   await page.keyboard.press('Space')
   await expect(play(page)).toBeVisible()
-  // A focused button takes the key for itself, once.
+  // After a mouse click on a button, space still plays.
+  await page.getByRole('button', { name: 'Start at bar 3' }).click()
+  await page.keyboard.press('Space')
+  await expect(playheadIn(page, 3)).toBeAttached()
+  await page.keyboard.press('Space')
+  await expect(play(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Start at bar 1' }).click()
+  // A button that was reached with the keyboard takes the key for itself, once.
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Start at bar 2' })).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('button', { name: 'Start at bar 2' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(play(page)).toBeVisible()
   await play(page).focus()
   await page.keyboard.press('Space')
-  await expect(playheadIn(page, 1)).toBeAttached()
+  await expect(playheadIn(page, 2)).toBeAttached()
   await page.keyboard.press('Space')
+  await expect(play(page)).toBeVisible()
 
   await page.getByRole('button', { name: 'Türkçe' }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'tr')
