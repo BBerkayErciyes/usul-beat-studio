@@ -53,3 +53,10 @@ coverage/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Generated beats and kits
+/output/
+/worker/kits/
+
+# Hypothesis
+.hypothesis/
