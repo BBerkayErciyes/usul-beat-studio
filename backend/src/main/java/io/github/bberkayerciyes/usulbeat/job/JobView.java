@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** The job as the API and the event stream show it. */
 record JobView(
@@ -24,13 +25,18 @@ record JobView(
     String modelVersion,
     Instant createdAt,
     Instant updatedAt,
-    Instant finishedAt,
-    ErrorView error,
+    @Nullable Instant finishedAt,
+    @Nullable ErrorView error,
     List<ArtifactView> artifacts) {
 
   record ErrorView(String code, String message) {}
 
-  record ArtifactView(String type, String url, String contentType, Long sizeBytes, String sha256) {}
+  record ArtifactView(
+      String type,
+      String url,
+      String contentType,
+      @Nullable Long sizeBytes,
+      @Nullable String sha256) {}
 
   static JobView of(Job job, boolean verifiedByMusician) {
     JobParameters parameters = job.parameters();

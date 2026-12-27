@@ -1,0 +1,620 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "usul-beat-studio",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "paths" : {
+    "/api/v1/jobs" : {
+      "get" : {
+        "tags" : [ "jobs" ],
+        "summary" : "List jobs, newest first",
+        "operationId" : "list",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        }, {
+          "name" : "state",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "QUEUED", "GENERATING", "RENDERING", "COMPLETED", "FAILED" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Create a beat",
+        "description" : "Returns at once. Follow the job with its event stream. A repeated Idempotency-Key with the same request returns the first job.",
+        "operationId" : "create",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateJobRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Accepted. Location is the job.",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Invalid request, unknown usul or tempo",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Idempotency-Key used with another request",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many active jobs",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usuls" : {
+      "get" : {
+        "tags" : [ "usuls" ],
+        "summary" : "List the playable usul templates",
+        "description" : "The patterns come from published sources. verifiedByMusician says whether a musician has checked the template.",
+        "operationId" : "list_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Usul"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}" : {
+      "get" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Get a job",
+        "operationId" : "get",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/events" : {
+      "get" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Follow a job",
+        "description" : "Server-Sent Events named 'state'. The first one is the current state. The stream closes after COMPLETED or FAILED.",
+        "operationId" : "events",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Last-Event-ID",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Event stream",
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SseEmitter"
+                }
+              }
+            }
+          },
+          "204" : {
+            "description" : "The client already has the final state",
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SseEmitter"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/artifacts/{type}" : {
+      "get" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Download a file of a completed job",
+        "description" : "Supports a single byte range. A request for several gets the whole file.",
+        "operationId" : "download",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "type",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "midi", "wav", "metadata" ]
+          }
+        }, {
+          "name" : "Range",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "If-Range",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "206" : {
+            "description" : "The requested range",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "The job is not completed",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "416" : {
+            "description" : "The range is outside the file",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "CreateJobRequest" : {
+        "type" : "object",
+        "properties" : {
+          "usulId" : {
+            "type" : "string",
+            "example" : "roman-9-8-2223"
+          },
+          "tempo" : {
+            "$ref" : "#/components/schemas/TempoInput"
+          },
+          "density" : {
+            "type" : "number",
+            "format" : "double",
+            "default" : "0.5",
+            "maximum" : 1,
+            "minimum" : 0
+          },
+          "variation" : {
+            "type" : "number",
+            "format" : "double",
+            "default" : "0.4",
+            "maximum" : 1,
+            "minimum" : 0
+          },
+          "groove" : {
+            "type" : "number",
+            "format" : "double",
+            "default" : "0.5",
+            "maximum" : 1,
+            "minimum" : 0
+          },
+          "seed" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The server creates one if it is missing.",
+            "example" : 1,
+            "maximum" : 4294967295,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "tempo", "usulId" ]
+      },
+      "TempoInput" : {
+        "type" : "object",
+        "properties" : {
+          "bpm" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 110,
+            "exclusiveMinimum" : 0
+          },
+          "unit" : {
+            "type" : "string",
+            "enum" : [ "quarter", "eighth" ]
+          }
+        },
+        "required" : [ "bpm", "unit" ]
+      },
+      "ArtifactView" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "contentType" : {
+            "type" : "string"
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sha256" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "contentType", "type", "url" ]
+      },
+      "ErrorView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "message" ]
+      },
+      "JobView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "QUEUED", "GENERATING", "RENDERING", "COMPLETED", "FAILED" ]
+          },
+          "attempt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "usulId" : {
+            "type" : "string"
+          },
+          "verifiedByMusician" : {
+            "type" : "boolean",
+            "description" : "False: no musician has checked the pattern of this usul yet."
+          },
+          "tempo" : {
+            "$ref" : "#/components/schemas/Tempo"
+          },
+          "bars" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "density" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "variation" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "groove" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "seed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "modelVersion" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "finishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/ErrorView"
+          },
+          "artifacts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ArtifactView"
+            }
+          }
+        },
+        "required" : [ "artifacts", "attempt", "bars", "createdAt", "density", "groove", "id", "modelVersion", "seed", "state", "tempo", "updatedAt", "usulId", "variation", "verifiedByMusician", "version" ]
+      },
+      "Tempo" : {
+        "type" : "object",
+        "properties" : {
+          "bpm" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unit" : {
+            "type" : "string",
+            "enum" : [ "quarter", "eighth" ]
+          }
+        },
+        "required" : [ "bpm", "unit" ]
+      },
+      "TempoRange" : {
+        "type" : "object",
+        "properties" : {
+          "unit" : {
+            "type" : "string",
+            "enum" : [ "quarter", "eighth" ]
+          },
+          "min" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "max" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "max", "min", "unit" ]
+      },
+      "Usul" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "meter" : {
+            "type" : "string"
+          },
+          "grouping" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "tempo" : {
+            "$ref" : "#/components/schemas/TempoRange"
+          },
+          "verifiedByMusician" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "grouping", "id", "meter", "name", "tempo", "verifiedByMusician", "version" ]
+      },
+      "JobPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/JobView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "page", "size", "totalItems", "totalPages" ]
+      },
+      "SseEmitter" : {
+        "type" : "object",
+        "properties" : {
+          "timeout" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "InvalidField" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "field", "message" ]
+      },
+      "Problem" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "instance" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "errors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/InvalidField"
+            }
+          }
+        },
+        "required" : [ "code", "status" ]
+      }
+    }
+  }
+}
