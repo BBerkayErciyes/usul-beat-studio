@@ -53,6 +53,29 @@ jobs:
       - run: uv run --locked ruff format --check .
       - run: uv run --locked pytest
       - run: uv build
+      - if: matrix.project == 'worker'
+        run: uv run --locked ruff check ../e2e && uv run --locked ruff format --check ../e2e
+
+  end-to-end:
+    name: end-to-end (${{ matrix.group }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: services
+            cases: happy broker-down storage-down
+          - group: worker
+            cases: worker-killed duplicate poison
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+          working-directory: worker
+      - name: Start the real stack and run the cases
+        run: python3 e2e/run.py ${{ matrix.cases }}
 
   data-manifest:
     runs-on: ubuntu-24.04

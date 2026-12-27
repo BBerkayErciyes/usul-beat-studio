@@ -1,0 +1,6 @@
+# Added to the main Compose file by run.py. The worker image is the real one, only its start command differs.
+services:
+  worker:
+    entrypoint: ["python", "/e2e/faulty_worker.py"]
+    volumes:
+      - ./e2e/faulty_worker.py:/e2e/faulty_worker.py:ro
