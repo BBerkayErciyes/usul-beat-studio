@@ -39,7 +39,9 @@ to `output/player-files/`. Send the two numbered folders. Do not send the answer
 ## Kits
 
 A kit is a folder with `kit.yaml` and WAV files (44100 Hz, 16 or 24 bit, mono or stereo). The default kit is
-built on first use in `kits/synth-basic/` and shows the full format.
+built on first use in `kits/synth-basic/` and shows the full format. `uv run usul-beat kit-comparison` writes the
+same two beats with this kit and two other synthesized darbukas, see
+[phase-4b-kits.md](../docs/design/phase-4b-kits.md).
 
 ```yaml
 format_version: 1

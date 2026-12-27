@@ -1,4 +1,4 @@
-"""Command line: one beat, the listening set, or the files for a darbuka player."""
+"""Command line: one beat, the listening set, the files for a darbuka player, or the kit comparison."""
 
 import argparse
 import sys
@@ -10,6 +10,7 @@ from usul_worker.beat.model import GENERATOR_VERSION, BeatParameters, ParameterE
 from usul_worker.config import REPO_ROOT
 from usul_worker.export import export_beat
 from usul_worker.kit import KitError, load_kit
+from usul_worker.kit_comparison import write_kit_comparison
 from usul_worker.listening_set import SCORE_SHEET, ListeningSetError, write_listening_set
 from usul_worker.player_files import PlayerFilesError, write_player_files
 from usul_worker.sampler import Sampler
@@ -46,6 +47,9 @@ def _parser() -> argparse.ArgumentParser:
     player = commands.add_parser("player-files", help="pattern comparison and click tracks for a player")
     player.add_argument("--out", type=Path, default=OUTPUT_DIR / "player-files")
 
+    kits = commands.add_parser("kit-comparison", help="the same beats with every synthesized kit")
+    kits.add_argument("--out", type=Path, default=OUTPUT_DIR / "kit-comparison")
+
     for command in (one, many, player):
         command.add_argument("--kit", type=Path, help="kit folder. Default: the synthesized kit")
     return parser
@@ -58,8 +62,11 @@ def main(argv: list[str] | None = None) -> int:
             _generate(arguments)
         elif arguments.command == "listening-set":
             _listening_set(arguments)
-        else:
+        elif arguments.command == "player-files":
             _player_files(arguments)
+        else:
+            level = write_kit_comparison(arguments.out)
+            print(f"{arguments.out.resolve()}, all files at {level:.1f} LUFS")
     except (
         ParameterError,
         UsulTemplateError,
