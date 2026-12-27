@@ -1,4 +1,5 @@
 """End to end test and failure cases with the real containers. Needs Docker and uv, no other packages.
+The cases "studio" and "screenshots" also need Node.js and in web/: npm ci, npx playwright install chromium.
 
 Usage: python e2e/run.py [--no-build] [--keep] CASE...
 
@@ -29,7 +30,14 @@ MAX_ATTEMPTS = 5
 class Stack:
     def __init__(self) -> None:
         self.project = f"usul-e2e-{uuid4().hex[:8]}"
-        names = ("POSTGRES_PORT", "RABBITMQ_PORT", "RABBITMQ_MANAGEMENT_PORT", "S3_PORT", "BACKEND_PORT")
+        names = (
+            "POSTGRES_PORT",
+            "RABBITMQ_PORT",
+            "RABBITMQ_MANAGEMENT_PORT",
+            "S3_PORT",
+            "BACKEND_PORT",
+            "WEB_PORT",
+        )
         self.ports = dict(zip(names, free_ports(len(names)), strict=True))
         self.api = f"http://127.0.0.1:{self.ports['BACKEND_PORT']}/api/v1"
         settings = {"JOB_RETRY_MIN": "2s", "JOB_RETRY_MAX": "8s", "JOB_MAX_ATTEMPTS": str(MAX_ATTEMPTS)}
@@ -309,6 +317,31 @@ def hundred_jobs(stack: Stack) -> str:
     )
 
 
+def playwright(stack: Stack, project: str) -> str:
+    """Runs the browser tests in web/. They get the addresses and the backend container to stop and start."""
+    env = os.environ | {
+        "STUDIO_URL": f"http://127.0.0.1:{stack.ports['WEB_PORT']}",
+        "BACKEND_CONTAINER": stack.compose("ps", "-q", "backend").strip(),
+    }
+    # npx is a script on Windows, so it needs a shell there.
+    command = f"npx playwright test --project={project}"
+    result = subprocess.run(
+        command, cwd=ROOT / "web", env=env, shell=True, capture_output=True, encoding="utf-8"
+    )
+    expect(result.returncode == 0, f"browser tests\n{result.stdout[-6000:]}{result.stderr[-2000:]}")
+    return next((line.strip() for line in result.stdout.splitlines() if " passed" in line), "passed")
+
+
+def studio(stack: Stack) -> str:
+    """The web studio in a real browser."""
+    return playwright(stack, "studio")
+
+
+def screenshots(stack: Stack) -> str:
+    """Writes docs/screenshots. Not a test, so it only runs when it is named."""
+    return playwright(stack, "screenshots")
+
+
 CASES = {
     "happy": happy,
     "broker-down": broker_down,
@@ -317,25 +350,32 @@ CASES = {
     "storage-down": storage_down,
     "poison": poison,
     "hundred-jobs": hundred_jobs,
+    "studio": studio,
+    "screenshots": screenshots,
 }
+DEFAULT_CASES = [name for name in CASES if name != "screenshots"]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("cases", nargs="*", metavar="CASE", help=f"default: all of {', '.join(CASES)}")
+    parser.add_argument(
+        "cases", nargs="*", metavar="CASE", help=f"default: all of {', '.join(DEFAULT_CASES)}"
+    )
     parser.add_argument("--no-build", action="store_true", help="use the images that exist already")
     parser.add_argument("--keep", action="store_true", help="do not remove the containers")
     options = parser.parse_args()
     if unknown := set(options.cases) - set(CASES):
         parser.error(f"unknown case: {', '.join(unknown)}")
 
+    # A Windows console cannot print every character of a test report.
+    sys.stdout.reconfigure(errors="replace")
     stack = Stack()
     failed = False
     try:
         started = time.monotonic()
         stack.compose("up", "-d", "--wait", *([] if options.no_build else ["--build"]))
         print(f"ok    start          {time.monotonic() - started:4.0f} s  {stack.project}", flush=True)
-        for name in options.cases or CASES:
+        for name in options.cases or DEFAULT_CASES:
             started = time.monotonic()
             try:
                 result = CASES[name](stack)

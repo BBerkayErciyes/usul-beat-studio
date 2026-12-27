@@ -1,4 +1,4 @@
-"""Starts the real worker, but two seeds make its renderer slow or deadly. For run.py only."""
+"""Starts the real worker, but three seeds make its renderer slow, deadly or broken. For run.py only."""
 
 import os
 import time
@@ -7,6 +7,7 @@ from usul_worker import job, service
 
 SLOW_SEED = 1001
 DEADLY_SEED = 1002
+BROKEN_SEED = 1003
 
 encode_beat = job.encode_beat
 
@@ -18,6 +19,8 @@ def faulty_encode_beat(beat, sampler):
         time.sleep(5)
     if seed == DEADLY_SEED:
         os._exit(139)
+    if seed == BROKEN_SEED:
+        raise ValueError("broken on purpose")
     return encode_beat(beat, sampler)
 
 

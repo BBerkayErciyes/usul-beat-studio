@@ -68,12 +68,23 @@ jobs:
             cases: happy broker-down storage-down
           - group: worker
             cases: worker-killed duplicate poison hundred-jobs
+          - group: studio
+            cases: studio
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.13"
           working-directory: worker
+      - if: matrix.group == 'studio'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - if: matrix.group == 'studio'
+        working-directory: web
+        run: npm ci && npx playwright install --with-deps chromium
       - name: Start the real stack and run the cases
         run: python3 e2e/run.py ${{ matrix.cases }}
 

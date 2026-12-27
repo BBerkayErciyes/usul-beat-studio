@@ -45,6 +45,8 @@ dist/
 # Node
 node_modules/
 *.tsbuildinfo
+/web/test-results/
+/web/playwright-report/
 coverage/
 
 # Editors and OS
