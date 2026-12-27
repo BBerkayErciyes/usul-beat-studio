@@ -1,4 +1,4 @@
-# Only what the two images need. Secrets and local files never enter a build.
+# Only what the images need. Secrets and local files never enter a build.
 *
 !backend/.mvn
 !backend/mvnw
@@ -8,6 +8,14 @@
 !worker/uv.lock
 !worker/README.md
 !worker/src
+!web/.npmrc
+!web/index.html
+!web/nginx.conf
+!web/package.json
+!web/package-lock.json
+!web/src
+!web/tsconfig*.json
+!web/vite.config.ts
 !usul
 !contracts/schemas
 **/__pycache__
