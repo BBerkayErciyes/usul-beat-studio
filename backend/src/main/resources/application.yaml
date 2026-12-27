@@ -8,11 +8,36 @@ spring:
     url: "jdbc:postgresql://${POSTGRES_HOST:127.0.0.1}:${POSTGRES_PORT:15432}/${POSTGRES_DB:usul}"
     username: "${POSTGRES_USER:usul}"
     password: "${POSTGRES_PASSWORD:}"
+    hikari:
+      connection-timeout: 5000
   rabbitmq:
     host: "${RABBITMQ_HOST:127.0.0.1}"
     port: "${RABBITMQ_PORT:25672}"
     username: "${RABBITMQ_USER:usul}"
     password: "${RABBITMQ_PASSWORD:}"
+    connection-timeout: 3s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    listener:
+      simple:
+        prefetch: 10
+        # The application also starts while the broker is down.
+        missing-queues-fatal: false
+  jackson:
+    # A typing mistake in a request must be an error, not a silent default or a rounded number.
+    deserialization:
+      fail-on-unknown-properties: true
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
+    default-property-inclusion: non_null
+  mvc:
+    problemdetails:
+      enabled: true
+  task:
+    scheduling:
+      pool:
+        size: 4
 
 server:
   address: "${BACKEND_ADDRESS:127.0.0.1}"
@@ -22,8 +47,44 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       show-components: always
       show-details: never
+      group:
+        # The API accepts jobs while the broker or the storage is down, so they are not part of it.
+        readiness:
+          include: readinessState,db
+
+logging:
+  pattern:
+    level: "%5p [job=%X{jobId:--}]"
+
+springdoc:
+  packages-to-scan: io.github.bberkayerciyes.usulbeat
+
+usul:
+  jobs:
+    model-version: rule-v1
+    max-active: "${JOB_MAX_ACTIVE:20}"
+    queued-timeout: "${JOB_QUEUED_TIMEOUT:30m}"
+    running-timeout: "${JOB_RUNNING_TIMEOUT:10m}"
+    watchdog-interval: 30s
+    metrics-interval: 5s
+    stream-heartbeat: 15s
+    stream-max-age: 30m
+  messaging:
+    # These become arguments of existing queues. RabbitMQ refuses to change them, see docs/adr/0008.
+    max-attempts: "${JOB_MAX_ATTEMPTS:5}"
+    retry-min: "${JOB_RETRY_MIN:5s}"
+    retry-max: "${JOB_RETRY_MAX:60s}"
+    outbox-interval: 500ms
+    outbox-pause: 2s
+    confirm-timeout: 5s
+  storage:
+    endpoint: "http://${S3_HOST:127.0.0.1}:${S3_PORT:18333}"
+    region: us-east-1
+    bucket: "${S3_BUCKET:usul-artifacts}"
+    access-key: "${S3_ACCESS_KEY:}"
+    secret-key: "${S3_SECRET_KEY:}"

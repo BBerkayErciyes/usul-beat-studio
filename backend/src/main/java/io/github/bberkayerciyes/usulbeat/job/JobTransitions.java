@@ -1,0 +1,45 @@
+package io.github.bberkayerciyes.usulbeat.job;
+
+import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent;
+import java.time.Instant;
+import java.util.Optional;
+
+/**
+ * The state machine. Returns the changed job, or nothing when the event is late, repeated or out of
+ * order. No terminal state is ever left, and an attempt never goes back.
+ */
+final class JobTransitions {
+
+  private JobTransitions() {}
+
+  static Optional<Job> apply(Job job, WorkerEvent event, Instant now) {
+    if (job.state().isTerminal()) {
+      return Optional.empty();
+    }
+    return switch (event) {
+      case WorkerEvent.Progressed progressed -> progress(job, progressed, now);
+      // A progress event can be lost or late, so a result is accepted from every open state.
+      case WorkerEvent.Completed completed ->
+          Optional.of(job.completedWith(completed.midi(), completed.wav(), now));
+      case WorkerEvent.Failed failed ->
+          Optional.of(job.failedWith(failed.code(), failed.detail(), now));
+      case WorkerEvent.DeadLettered dead ->
+          Optional.of(job.failedWith(FailureCodes.ofDeadLetter(dead.reason()), "dead letter", now));
+    };
+  }
+
+  static Optional<Job> timeOut(Job job, Instant now) {
+    return job.state().isTerminal()
+        ? Optional.empty()
+        : Optional.of(
+            job.failedWith(FailureCodes.TIMED_OUT, "no progress in state " + job.state(), now));
+  }
+
+  private static Optional<Job> progress(Job job, WorkerEvent.Progressed event, Instant now) {
+    JobState next = JobState.valueOf(event.state());
+    boolean isLater =
+        event.attempt() > job.attempt()
+            || (event.attempt() == job.attempt() && next.compareTo(job.state()) > 0);
+    return isLater ? Optional.of(job.progressedTo(next, event.attempt(), now)) : Optional.empty();
+  }
+}
