@@ -6,7 +6,7 @@ One exit criterion per phase. A phase is done when its criterion is met, not whe
 | --- | --- | --- |
 | 0 Validation | Foundation, and the [listening test](validation/suno-listening-test.md) of an existing service | All 10 beats are scored and the main selling point is chosen by the decision rule |
 | 1 Rule based baseline | Usul templates for both rhythms, checked by a musician. Pattern generator, sampler, MIDI and WAV from the command line | 100 of 100 seeds per rhythm give 8 bars with the correct meter and grouping in an automated check, using only templates with `verified_by_musician: true` |
-| 2 Groove model | Data preparation, training, evaluation against phase 1 | The groove model beats the baseline in a blind listening test. **Otherwise stop and fix the data** |
+| 2 Groove model | Darbuka recordings for both rhythms, data preparation, training, evaluation against phase 1. Data per rhythm: [ADR 0007](adr/0007-groove-data-per-rhythm.md) | The groove model beats the baseline in a blind listening test, scored separately for 9/8 and 4/4. **Otherwise stop and fix the data for that rhythm** |
 | 3 API and queue | Job API, outbox, RabbitMQ, worker, SSE, dead letter queue | 100 jobs finish with no lost job and no duplicate artifact while the worker is killed and restarted during the run |
 | 4 Web UI | Start a job, see progress, play, edit the pattern, export | 5 of 5 test users create, edit and export a beat without help |
 | 5 ACE-Step experiment | ACE-Step behind the audio interface, off by default | A written keep or drop decision, based on a blind comparison with the sampler and measured render time |
@@ -14,11 +14,13 @@ One exit criterion per phase. A phase is done when its criterion is met, not whe
 
 ## Known risks
 
-- **Phase 2, data.** The Groove MIDI Dataset has 1150 performances: 1138 in 4/4, none in 9/8. It was played on
-  an electronic drum kit, not on a darbuka. It may help the 4/4 rhythm and may not help 9/8 at all. The blind
-  test should therefore score both rhythms separately, and recordings by darbuka players should be planned
-  before training starts.
-- **Phase 1, templates.** Work stops without a musician who can check the patterns.
-- **Phase 1, samples.** Darbuka samples need a license that allows use inside a commercial product.
+- **Phase 2, data.** The Groove MIDI Dataset covers only the trap drums. Darbuka groove needs our own
+  recordings, so training for it cannot start before a player is found. See
+  [the recording guide](data/darbuka-recording-guide.md).
+- **Phase 1, templates.** The generator works, but the exit criterion needs a musician who checks the
+  patterns. The sources disagree about the 9/8 roman pattern, see
+  [the design note](design/phase-1-generator.md#pattern-sources).
+- **Phase 1, samples.** The first kit is synthesized. A recorded darbuka kit needs a permission or license
+  that allows use inside a commercial product.
 - **Phase 5, licenses.** Check the ACE-Step code and weight licenses against
   [ADR 0006](adr/0006-data-licensing-policy.md) before the experiment.
