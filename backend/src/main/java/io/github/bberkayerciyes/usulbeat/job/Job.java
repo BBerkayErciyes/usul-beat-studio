@@ -4,7 +4,7 @@ import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent.StoredFile;
 import java.time.Instant;
 import java.util.UUID;
 
-/** One row of the job table. Fields that do not apply to the state are null. */
+/** One row of the job table. Fields that do not apply are null. */
 record Job(
     UUID id,
     JobState state,
@@ -13,6 +13,7 @@ record Job(
     JobParameters parameters,
     long seed,
     String modelVersion,
+    UUID parentId,
     Instant createdAt,
     Instant updatedAt,
     Instant startedAt,
@@ -23,7 +24,12 @@ record Job(
     StoredFile wav) {
 
   static Job queued(
-      UUID id, JobParameters parameters, long seed, String modelVersion, Instant now) {
+      UUID id,
+      JobParameters parameters,
+      long seed,
+      String modelVersion,
+      UUID parentId,
+      Instant now) {
     return new Job(
         id,
         JobState.QUEUED,
@@ -32,6 +38,7 @@ record Job(
         parameters,
         seed,
         modelVersion,
+        parentId,
         now,
         now,
         null,
@@ -51,6 +58,7 @@ record Job(
         parameters,
         seed,
         modelVersion,
+        parentId,
         createdAt,
         now,
         startedAt == null ? now : startedAt,
@@ -70,6 +78,7 @@ record Job(
         parameters,
         seed,
         modelVersion,
+        parentId,
         createdAt,
         now,
         startedAt,
@@ -89,6 +98,7 @@ record Job(
         parameters,
         seed,
         modelVersion,
+        parentId,
         createdAt,
         now,
         startedAt,

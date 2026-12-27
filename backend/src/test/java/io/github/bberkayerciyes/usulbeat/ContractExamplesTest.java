@@ -27,7 +27,11 @@ class ContractExamplesTest {
           "beat.job.requested.v2",
           "beat.job.progressed.v1",
           "beat.job.completed.v1",
-          "beat.job.failed.v1");
+          "beat.job.failed.v1",
+          "beat.render.requested.v1");
+
+  /** Not a message. The worker writes it and checks its files against the schema. */
+  private static final String FILE = "beat.file.v2";
 
   // Draft 2020-12 does not check "format" unless this is enabled.
   private static final SchemaRegistry REGISTRY =
@@ -41,6 +45,8 @@ class ContractExamplesTest {
   void everySchemaHasExamples() {
     assertThat(list(CONTRACTS.resolve("schemas")))
         .extracting(path -> path.getFileName().toString().replace(".schema.json", ""))
+        .contains(FILE)
+        .filteredOn(name -> !name.equals(FILE))
         .containsExactlyInAnyOrderElementsOf(MESSAGES);
     for (String message : MESSAGES) {
       assertThat(examples(message, "valid")).as("%s valid", message).isNotEmpty();

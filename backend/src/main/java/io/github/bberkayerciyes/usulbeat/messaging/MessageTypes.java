@@ -4,6 +4,7 @@ package io.github.bberkayerciyes.usulbeat.messaging;
 final class MessageTypes {
 
   static final String REQUESTED = "beat.job.requested.v2";
+  static final String RENDER_REQUESTED = "beat.render.requested.v1";
   static final String PROGRESSED = "beat.job.progressed.v1";
   static final String COMPLETED = "beat.job.completed.v1";
   static final String FAILED = "beat.job.failed.v1";

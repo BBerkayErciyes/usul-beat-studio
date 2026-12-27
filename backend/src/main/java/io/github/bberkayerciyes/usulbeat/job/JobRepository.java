@@ -40,9 +40,9 @@ class JobRepository {
     jdbc.sql(
             """
             INSERT INTO job (id, state, attempt, version, usul_id, tempo_bpm, tempo_unit, density,
-              variation, groove, seed, model_version, idempotency_key, request_hash, created_at,
-              updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              variation, groove, seed, model_version, parent_id, idempotency_key, request_hash,
+              created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """)
         .params(
             job.id(),
@@ -57,11 +57,25 @@ class JobRepository {
             parameters.groove(),
             job.seed(),
             job.modelVersion(),
+            job.parentId(),
             idempotencyKey,
             requestHash,
             timestamp(job.createdAt()),
             timestamp(job.updatedAt()))
         .update();
+  }
+
+  void insertEdit(UUID jobId, String content) {
+    jdbc.sql("INSERT INTO job_edit (job_id, content) VALUES (?, CAST(? AS jsonb))")
+        .params(jobId, content)
+        .update();
+  }
+
+  Optional<String> findEdit(UUID jobId) {
+    return jdbc.sql("SELECT content FROM job_edit WHERE job_id = ?")
+        .param(jobId)
+        .query(String.class)
+        .optional();
   }
 
   /** Saves what can change. Call it only with a job that was read with a lock. */
@@ -177,6 +191,7 @@ class JobRepository {
             rs.getDouble("groove")),
         rs.getLong("seed"),
         rs.getString("model_version"),
+        rs.getObject("parent_id", UUID.class),
         instant(rs, "created_at"),
         instant(rs, "updated_at"),
         instant(rs, "started_at"),

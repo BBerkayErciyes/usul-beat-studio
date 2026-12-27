@@ -43,12 +43,15 @@ enum ArtifactType {
   /** The name that the worker's command line gives the same beat. */
   String fileName(Job job) {
     JobParameters parameters = job.parameters();
-    return "%s-%d-%s-seed%d.%s"
+    // The seed names a generated beat, but many edits can start from it.
+    String edit = job.parentId() == null ? "" : "-edit-" + job.id().toString().substring(0, 8);
+    return "%s-%d-%s-seed%d%s.%s"
         .formatted(
             parameters.usulId(),
             parameters.tempo().bpm(),
             parameters.tempo().unit().label(),
             job.seed(),
+            edit,
             extension);
   }
 

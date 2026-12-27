@@ -23,6 +23,10 @@ record JobView(
     double groove,
     long seed,
     String modelVersion,
+    @Schema(description = "The beat that was edited. Missing for a generated beat.")
+        @Nullable UUID parentId,
+    @Schema(description = "False: another model version made it, so an edit would sound different.")
+        boolean editable,
     Instant createdAt,
     Instant updatedAt,
     @Nullable Instant finishedAt,
@@ -38,7 +42,7 @@ record JobView(
       @Nullable Long sizeBytes,
       @Nullable String sha256) {}
 
-  static JobView of(Job job, boolean verifiedByMusician) {
+  static JobView of(Job job, boolean verifiedByMusician, boolean editable) {
     JobParameters parameters = job.parameters();
     return new JobView(
         job.id(),
@@ -54,6 +58,8 @@ record JobView(
         parameters.groove(),
         job.seed(),
         job.modelVersion(),
+        job.parentId(),
+        editable,
         job.createdAt(),
         job.updatedAt(),
         job.finishedAt(),

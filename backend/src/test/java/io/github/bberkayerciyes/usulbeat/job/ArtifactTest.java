@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.bberkayerciyes.usulbeat.BackendTest;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -172,6 +173,37 @@ class ArtifactTest extends BackendTest {
     assertThat(new String(body, StandardCharsets.UTF_8))
         .contains("STORAGE_UNAVAILABLE")
         .doesNotContain("localhost", "usul-artifacts", "Exception", "jobs/" + id + "/beat");
+  }
+
+  @Test
+  void kitIsServedForeverAndOnlyIfItExists() {
+    String kit = "cd".repeat(32);
+    s3.putObject(
+        request -> request.bucket("usul-artifacts").key("kits/" + kit + "/kit.wav"),
+        RequestBody.fromString(CONTENT));
+    client
+        .get()
+        .uri("/api/v1/kits/" + kit + "/kit.wav")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectHeader()
+        .valueEquals("Content-Type", "audio/wav")
+        .expectHeader()
+        .valueEquals("Cache-Control", "max-age=31536000, public, immutable")
+        .expectBody(String.class)
+        .isEqualTo(CONTENT);
+    for (String missing : List.of(kit + "/kit.json", "ef".repeat(32) + "/kit.wav", "x/kit.wav")) {
+      client
+          .get()
+          .uri("/api/v1/kits/" + missing)
+          .exchange()
+          .expectStatus()
+          .isNotFound()
+          .expectBody()
+          .jsonPath("$.code")
+          .isEqualTo("KIT_NOT_FOUND");
+    }
   }
 
   private String url(String type) {
