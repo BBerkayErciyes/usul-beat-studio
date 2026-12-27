@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/beat.job.completed.v1.schema.json",
+  "title": "Beat job completed",
+  "description": "Worker to backend. Terminal. Sent only after both artifacts are stored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageId",
+    "type",
+    "occurredAt",
+    "jobId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per logical message. A redelivery keeps the same id."
+    },
+    "type": {
+      "const": "beat.job.completed.v1"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "jobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seed",
+        "modelVersion",
+        "artifacts"
+      ],
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Unsigned 32-bit, so it survives JSON parsing in JavaScript and fits common RNG seeds."
+        },
+        "modelVersion": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "Identifies one generator release: rules, weights, usul templates and samples. Together with the request and seed it reproduces a beat."
+        },
+        "artifacts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "midi",
+            "wav"
+          ],
+          "properties": {
+            "midi": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "contentType",
+                "sizeBytes",
+                "sha256"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/beat\\.mid$",
+                  "description": "Object key derived from the job id only, so a redelivery overwrites the same object."
+                },
+                "contentType": {
+                  "const": "audio/midi"
+                },
+                "sizeBytes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "wav": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "contentType",
+                "sizeBytes",
+                "sha256"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/beat\\.wav$",
+                  "description": "Object key derived from the job id only, so a redelivery overwrites the same object."
+                },
+                "contentType": {
+                  "const": "audio/wav"
+                },
+                "sizeBytes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "messageId": "a1b2c3d4-0000-4000-8000-000000000003",
+  "type": "beat.job.completed.v1",
+  "occurredAt": "2026-01-15T10:00:03Z",
+  "jobId": "3f0c2b7e-6d0f-4c7a-9b53-0f6f0f1c2a11",
+  "payload": {
+    "seed": 42,
+    "modelVersion": "rules-0.1.0",
+    "artifacts": {
+      "midi": {
+        "key": "jobs/3f0c2b7e-6d0f-4c7a-9b53-0f6f0f1c2a11/beat.mid",
+        "contentType": "audio/midi",
+        "sizeBytes": 1432,
+        "sha256": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+      }
+    }
+  }
+}

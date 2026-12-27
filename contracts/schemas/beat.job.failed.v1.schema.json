@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/beat.job.failed.v1.schema.json",
+  "title": "Beat job failed",
+  "description": "Worker to backend. Terminal. Sent when the error is not retryable or the attempts are used up.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageId",
+    "type",
+    "occurredAt",
+    "jobId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per logical message. A redelivery keeps the same id."
+    },
+    "type": {
+      "const": "beat.job.failed.v1"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "jobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "errorCode",
+        "message",
+        "attempts"
+      ],
+      "properties": {
+        "errorCode": {
+          "enum": [
+            "INVALID_REQUEST",
+            "UNKNOWN_USUL",
+            "GENERATION_FAILED",
+            "RENDERING_FAILED",
+            "STORAGE_FAILED",
+            "INTERNAL_ERROR"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Short text for operators. No stack traces, credentials or internal hosts."
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

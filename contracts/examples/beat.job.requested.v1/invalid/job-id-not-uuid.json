@@ -1,0 +1,13 @@
+{
+  "messageId": "a1b2c3d4-0000-4000-8000-000000000001",
+  "type": "beat.job.requested.v1",
+  "occurredAt": "2026-01-15T10:00:01Z",
+  "jobId": "42",
+  "payload": {
+    "usulId": "example-9-8-2223",
+    "bpm": 120,
+    "bars": 8,
+    "seed": 42,
+    "modelVersion": "rules-0.1.0"
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/beat.job.requested.v1.schema.json",
+  "title": "Beat job requested",
+  "description": "Backend to worker. Asks for one beat. Everything needed to reproduce the result is in the payload.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageId",
+    "type",
+    "occurredAt",
+    "jobId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per logical message. A redelivery keeps the same id."
+    },
+    "type": {
+      "const": "beat.job.requested.v1"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "jobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "usulId",
+        "bpm",
+        "bars",
+        "seed",
+        "modelVersion"
+      ],
+      "properties": {
+        "usulId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "Usul template id: the template file name without its extension."
+        },
+        "bpm": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 240,
+          "description": "Quarter notes per minute, as in MIDI. A 9/8 bar lasts 4.5 quarter notes."
+        },
+        "bars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Unsigned 32-bit, so it survives JSON parsing in JavaScript and fits common RNG seeds."
+        },
+        "modelVersion": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "Identifies one generator release: rules, weights, usul templates and samples. Together with the request and seed it reproduces a beat."
+        }
+      }
+    }
+  }
+}

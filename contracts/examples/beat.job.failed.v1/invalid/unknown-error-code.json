@@ -1,0 +1,11 @@
+{
+  "messageId": "a1b2c3d4-0000-4000-8000-000000000004",
+  "type": "beat.job.failed.v1",
+  "occurredAt": "2026-01-15T10:00:04Z",
+  "jobId": "3f0c2b7e-6d0f-4c7a-9b53-0f6f0f1c2a11",
+  "payload": {
+    "errorCode": "OOPS",
+    "message": "Sample for stroke 'tek' not found",
+    "attempts": 3
+  }
+}

@@ -1,0 +1,28 @@
+# Message contracts
+
+JSON Schemas (draft 2020-12) for the messages between backend and worker. These files are the single
+source of truth. Neither side keeps its own copy.
+
+| Message | Direction | Meaning |
+| --- | --- | --- |
+| `beat.job.requested.v1` | backend to worker | Generate one beat |
+| `beat.job.progressed.v1` | worker to backend | Job entered `GENERATING` or `RENDERING` |
+| `beat.job.completed.v1` | worker to backend | Artifacts are stored, terminal |
+| `beat.job.failed.v1` | worker to backend | No more attempts, terminal |
+
+## Layout
+
+- `schemas/<message>.schema.json`
+- `examples/<message>/valid/*.json` must validate
+- `examples/<message>/invalid/*.json` must be rejected. Each file breaks one rule, named by the file
+
+Both `backend` and `worker` run every example in their test suites.
+
+## Rules
+
+- A schema does not change once a release uses it. Any change, including a new optional field, is a new
+  version (`.v2`), because unknown properties are rejected. During a migration the consumer accepts both
+  versions, then the producer switches.
+- Validators must enable `format` assertions. Draft 2020-12 treats `format` as an annotation by default.
+- Two rules cannot be expressed in the schema and belong in code: the job id inside an artifact key must
+  equal `jobId`, and `usulId` must name an existing template.
