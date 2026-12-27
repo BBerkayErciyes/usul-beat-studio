@@ -3,8 +3,10 @@
 import json
 
 import pytest
+from beats import make_beat
 from jsonschema import Draft202012Validator
 
+from usul_worker.beat.model import BARS, GENERATOR_VERSION
 from usul_worker.config import REPO_ROOT
 
 CONTRACTS = REPO_ROOT / "contracts"
@@ -48,3 +50,19 @@ def test_valid_example_is_accepted(path):
 @pytest.mark.parametrize("path", examples("invalid"))
 def test_invalid_example_is_rejected_for_one_reason(path):
     assert len(list(validator(path.parts[-3]).iter_errors(load(path)))) == 1
+
+
+def test_beat_parameters_fit_the_request():
+    """v1 has no field for density, variation, groove and tempo unit. See docs/design/phase-1-generator.md."""
+    beat = make_beat(bpm=110, unit="quarter")
+    message = load(CONTRACTS / "examples" / "beat.job.requested.v1" / "valid" / "minimal.json")
+    message["payload"] = {
+        "usulId": beat.parameters.usul_id,
+        "bpm": int(beat.parameters.tempo.quarter_bpm),
+        "bars": BARS,
+        "seed": beat.parameters.seed,
+        "modelVersion": GENERATOR_VERSION,
+    }
+    assert list(validator("beat.job.requested.v1").iter_errors(message)) == []
+    message["payload"]["density"] = beat.parameters.density
+    assert len(list(validator("beat.job.requested.v1").iter_errors(message))) == 1
