@@ -21,8 +21,8 @@ yarım gün ayırın.
 | `normal` | Bir şarkıya eşlik eder gibi |
 | `suslu` | Bol süsleme, 4 ve 8 ölçüde bir geçiş |
 
-- Ritmi **kendi bildiğiniz gibi** çalın. Kalıbı biz tarif etmiyoruz. 9/8'de ikinci dümü nerede çaldığınızı (3.
-  veya 5. sekizlikte) not edin. Kaynaklar bu konuda anlaşamıyor.
+- Ritmi **kendi bildiğiniz gibi** çalın. Kalıbı biz tarif etmiyoruz. 9/8'in hangi vuruşlarında düm, hangilerinde
+  tek çaldığınızı not edin.
 - Bir tempo size doğal gelmiyorsa zorlamayın. Çalabildiğiniz en yakın tempoyu seçip not edin.
 - Küçük hatalar sorun değil, durmayın. Ritim tamamen koparsa kaydı baştan alın.
 
@@ -35,9 +35,19 @@ yarım gün ayırın.
 
 - Klik **yalnızca kulaklıkta** olsun. Mikrofona klik sesi karışan kayıt kullanılamaz. Kapalı kulaklık veya
   kulak içi kulaklık kullanın, sesi gerektiği kadar açın.
-- Klik dosyalarını proje sahibi gönderir. Her kayıtta o tempoya ait dosyayı kullanın.
-- Her kaydın başında kulaklığı mikrofona yaklaştırın ve **4 klik kaydedin**. Sonra kulaklığı takın, kaydı
-  durdurmadan çalmaya başlayın. Zamanlamayı bu kliklere göre ölçeriz.
+- Klik dosyalarını proje sahibi gönderir. Her kayıtta o ritim ve tempoya ait dosyayı kullanın:
+
+| Ritim | Klik dosyaları |
+| --- | --- |
+| 9/8 roman | `klik_roman98_80.wav`, `klik_roman98_100.wav`, `klik_roman98_120.wav`, `klik_roman98_140.wav` |
+| 4/4 maksum | `klik_maksum44_75.wav`, `klik_maksum44_95.wav`, `klik_maksum44_120.wav`, `klik_maksum44_150.wav` |
+
+- Dosyada önce 2 ölçü sayma, sonra 2 dakika klik var. 9/8'de her sekizlikte, 4/4'te her dörtlükte bir klik
+  duyulur. Ölçünün ilk vuruşu en tiz ve en güçlü, grupların başı orta, diğerleri hafiftir.
+- Önce kaydı, sonra klik dosyasını başlatın. **Saymadaki 2 ölçüyü kaydedin:** kulaklığı mikrofona yaklaştırın.
+  Sonra kaydı durdurmadan kulaklığı takın ve hazır olunca bir ölçü başında girin. Hemen girmeniz gerekmez.
+  Zamanlamayı bu kliklere göre ölçeriz.
+- Klik bitene kadar çalın. Klik dosyasını değiştirmeyin, MP3'e çevirmeyin.
 - Kliği çalan cihaz ile kaydeden cihaz farklı olabilir. Bluetooth kulaklık kullanmayın, sesi geciktirir.
 
 ## 3. Oda ve mikrofon
@@ -63,7 +73,7 @@ Küçük harf kullanın. Türkçe karakter ve boşluk kullanmayın. Sondaki say�
 
 | Tür | Biçim | Örnek |
 | --- | --- | --- |
-| Ritim | `oyuncu_ritim_tempo_stil_deneme.wav` | `ayse_roman98_120_normal_1.wav` |
+| Ritim | `oyuncu_ritim_tempo_stil_deneme.wav` | `ayse_roman98_120_normal_1.wav`, `ayse_maksum44_95_sade_1.wav` |
 | Tek vuruş | `oyuncu_vurus_guc_deneme.wav` | `ayse_dum_3_1.wav` (güç 1 ile 5 arası) |
 
 Tempo her zaman dörtlük nota sayısıdır. Yanına bir `notlar.txt` ekleyin: tarih, darbukanın markası ve boyu,
