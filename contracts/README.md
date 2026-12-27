@@ -5,7 +5,8 @@ source of truth. Neither side keeps its own copy.
 
 | Message | Direction | Meaning |
 | --- | --- | --- |
-| `beat.job.requested.v1` | backend to worker | Generate one beat |
+| `beat.job.requested.v2` | backend to worker | Generate one beat |
+| `beat.job.requested.v1` | none | **Deprecated.** Has no density, variation or groove. Never sent. The worker does not accept it |
 | `beat.job.progressed.v1` | worker to backend | Job entered `GENERATING` or `RENDERING` |
 | `beat.job.completed.v1` | worker to backend | Artifacts are stored, terminal |
 | `beat.job.failed.v1` | worker to backend | No more attempts, terminal |
@@ -24,5 +25,6 @@ Both `backend` and `worker` run every example in their test suites.
   version (`.v2`), because unknown properties are rejected. During a migration the consumer accepts both
   versions, then the producer switches.
 - Validators must enable `format` assertions. Draft 2020-12 treats `format` as an annotation by default.
+- The producer names the version in the routing key, which equals `type`.
 - Two rules cannot be expressed in the schema and belong in code: the job id inside an artifact key must
   equal `jobId`, and `usulId` must name an existing template.

@@ -24,6 +24,7 @@ class ContractExamplesTest {
   private static final List<String> MESSAGES =
       List.of(
           "beat.job.requested.v1",
+          "beat.job.requested.v2",
           "beat.job.progressed.v1",
           "beat.job.completed.v1",
           "beat.job.failed.v1");

@@ -12,6 +12,7 @@ from usul_worker.config import REPO_ROOT
 CONTRACTS = REPO_ROOT / "contracts"
 MESSAGES = [
     "beat.job.requested.v1",
+    "beat.job.requested.v2",
     "beat.job.progressed.v1",
     "beat.job.completed.v1",
     "beat.job.failed.v1",
