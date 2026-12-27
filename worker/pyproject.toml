@@ -5,21 +5,26 @@ description = "Beat generation and rendering worker"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "boto3==1.45.8",
     "jsonschema[format-nongpl]==4.26.0",
     "mido==1.3.3",
     "numpy==2.5.5",
+    "pika==1.5.2",
+    "prometheus-client==0.27.0",
     "pydantic-settings==2.16.4",
     "pyyaml==6.0.5",
 ]
 
 [project.scripts]
 usul-beat = "usul_worker.cli:main"
+usul-worker = "usul_worker.service:main"
 
 [dependency-groups]
 dev = [
     "hypothesis==6.179.0",
     "pytest==9.2.0",
     "ruff==0.17.8",
+    "testcontainers==4.16.0",
 ]
 
 [build-system]

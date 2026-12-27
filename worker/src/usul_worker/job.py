@@ -1,0 +1,87 @@
+"""One job from request to stored files. Knows neither the message broker nor the storage library."""
+
+import logging
+from collections.abc import Callable
+from typing import Protocol
+
+from usul_worker import metrics
+from usul_worker.beat.generate import generate_beat
+from usul_worker.beat.groove import GROOVE_MODELS
+from usul_worker.beat.model import GENERATOR_VERSION, Beat, ParameterError
+from usul_worker.export import EncodedBeat, encode_beat
+from usul_worker.messages import Event, JobRequest, StoredBeat, completed, progressed
+from usul_worker.sampler import Sampler
+from usul_worker.usul_template import UsulTemplateError, load_usul, playable_usuls
+
+LOG = logging.getLogger(__name__)
+
+GROOVE_MODEL = "rule-based"  # Part of rule-v1.
+
+
+class JobError(Exception):
+    """The job failed. The text goes into an event, so it names no host, path or library."""
+
+    def __init__(self, code: str, text: str, *, transient: bool = False) -> None:
+        super().__init__(text)
+        self.code = code
+        self.transient = transient
+
+
+class BeatStore(Protocol):
+    """Raises a transient JobError when the storage does not answer."""
+
+    def find(self, job_id: str) -> StoredBeat | None:
+        """The files of a job that was already completed."""
+        ...
+
+    def save(self, job_id: str, beat: EncodedBeat) -> StoredBeat: ...
+
+
+class JobProcessor:
+    def __init__(self, store: BeatStore, sampler: Sampler, publish: Callable[[Event], None]) -> None:
+        self._store = store
+        self._sampler = sampler
+        self._publish = publish
+
+    def process(self, request: JobRequest, attempt: int) -> None:
+        """Returns after the broker has confirmed the completed event."""
+        stored = self._store.find(request.job_id)
+        if stored:
+            LOG.info("Files exist already, sending the result again")
+        else:
+            self._publish(progressed(request.job_id, "GENERATING", attempt))
+            beat = self._generate(request)
+            self._publish(progressed(request.job_id, "RENDERING", attempt))
+            encoded = self._render(beat)
+            stored = self._store.save(request.job_id, encoded)
+        self._publish(completed(request, stored))
+
+    @staticmethod
+    def _generate(request: JobRequest) -> Beat:
+        if request.model_version != GENERATOR_VERSION:
+            raise JobError(
+                "INVALID_REQUEST", f"this worker is {GENERATOR_VERSION}, not the requested version"
+            )
+        if request.usul_id not in playable_usuls():
+            raise JobError("UNKNOWN_USUL", "no playable template with this id")
+        try:
+            return generate_beat(
+                load_usul(request.usul_id), request.parameters(), GROOVE_MODELS[GROOVE_MODEL]
+            )
+        except ParameterError as error:
+            raise JobError("INVALID_REQUEST", str(error)) from error
+        except UsulTemplateError as error:
+            raise JobError("GENERATION_FAILED", "the template is not valid") from error
+        except (OSError, MemoryError) as error:
+            raise JobError("INTERNAL_ERROR", "system error while generating", transient=True) from error
+        except Exception as error:
+            raise JobError("GENERATION_FAILED", "the generator failed") from error
+
+    def _render(self, beat: Beat) -> EncodedBeat:
+        try:
+            with metrics.RENDER_SECONDS.time():
+                return encode_beat(beat, self._sampler)
+        except (OSError, MemoryError) as error:
+            raise JobError("INTERNAL_ERROR", "system error while rendering", transient=True) from error
+        except Exception as error:
+            raise JobError("RENDERING_FAILED", "the renderer failed") from error
