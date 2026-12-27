@@ -1,15 +1,20 @@
 """The service with a real RabbitMQ and a real SeaweedFS. The test plays the backend."""
 
 import json
+import os
+import subprocess
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
+from pathlib import Path
 from uuid import uuid4
 
 import pika
 import pytest
 from job_requests import request_message
+from pydantic import SecretStr
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import HttpWaitStrategy, LogMessageWaitStrategy
 
@@ -340,6 +345,31 @@ def test_stop_returns_a_job_that_takes_too_long(broker, start, kit):
     thread.join(15)
     properties, _body = broker.next(REQUEST_QUEUE, 3)
     assert "x-delivery-count" not in properties.headers, "a shutdown is not a failed attempt"
+
+
+def test_stuck_render_ends_the_process_and_counts_as_a_failed_attempt(broker, start, settings):
+    """The guard ends the whole process, so the worker needs its own one here."""
+    assert Settings.model_fields["worker_job_timeout"].default == 120
+    broker.declare_requests()
+    environment = os.environ | {
+        name.upper(): value.get_secret_value() if isinstance(value, SecretStr) else str(value)
+        for name, value in settings.model_copy(update={"worker_job_timeout": 1})
+    }
+    broker.send(request_message())
+    worker = subprocess.run(
+        [sys.executable, Path(__file__).with_name("stuck_worker.py")],
+        env=environment,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=30,
+    )
+    assert worker.returncode == 70, worker.stdout + worker.stderr
+    assert "The job takes longer than 1.0 s" in worker.stdout
+
+    start()
+    events = broker.events_until("completed")
+    assert steps(events) == ["GENERATING", "RENDERING", "GENERATING", "RENDERING", "completed"]
+    assert [event["payload"].get("attempt") for event in events] == [1, 1, 2, 2, None]
 
 
 def test_worker_waits_for_a_queue_that_does_not_exist_yet(broker, start):
