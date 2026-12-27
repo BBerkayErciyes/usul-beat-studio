@@ -1,0 +1,14 @@
+# Only what the two images need. Secrets and local files never enter a build.
+*
+!backend/.mvn
+!backend/mvnw
+!backend/pom.xml
+!backend/src/main
+!worker/pyproject.toml
+!worker/uv.lock
+!worker/README.md
+!worker/src
+!usul
+!contracts/schemas
+**/__pycache__
+**/.env*

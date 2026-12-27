@@ -1,14 +1,28 @@
+# Infrastructure only:  docker compose up -d --wait
+# Everything:           docker compose --profile app up -d --build --wait
+# The defaults are the values of .env.example, for local use. All ports listen on 127.0.0.1 only,
+# because the API has no authentication yet.
 name: usul-beat-studio
+
+x-app: &app
+  profiles: [app]
+  restart: unless-stopped
+  # Forwards signals and lets the process be killed like any other.
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
 
 services:
   postgres:
     image: postgres:18.7-alpine3.25
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?copy .env.example to .env}
-      POSTGRES_USER: ${POSTGRES_USER:?copy .env.example to .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      POSTGRES_DB: ${POSTGRES_DB:-usul}
+      POSTGRES_USER: ${POSTGRES_USER:-usul}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-usul-local-dev}
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:?copy .env.example to .env}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
     volumes:
       # The PostgreSQL 18 image keeps its data in a versioned directory below this path.
       - postgres-data:/var/lib/postgresql
@@ -25,11 +39,11 @@ services:
     # A fixed hostname keeps the node name, and so the data directory, stable.
     hostname: rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?copy .env.example to .env}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?copy .env.example to .env}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-usul}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-usul-local-dev}
     ports:
-      - "127.0.0.1:${RABBITMQ_PORT:?copy .env.example to .env}:5672"
-      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:?copy .env.example to .env}:15672"
+      - "127.0.0.1:${RABBITMQ_PORT:-25672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-25673}:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
@@ -46,10 +60,10 @@ services:
       -master.volumeSizeLimitMB=1024 -volume.max=100 -filer -s3 -s3.port=8333
     environment:
       # Becomes the S3 admin identity. Requests without a signature are rejected.
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?copy .env.example to .env}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?copy .env.example to .env}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-usul-local}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-usul-local-dev}
     ports:
-      - "127.0.0.1:${S3_PORT:?copy .env.example to .env}:8333"
+      - "127.0.0.1:${S3_PORT:-18333}:8333"
     volumes:
       - seaweedfs-data:/data
     healthcheck:
@@ -58,6 +72,84 @@ services:
       timeout: 5s
       retries: 12
       start_period: 15s
+
+  backend:
+    <<: *app
+    image: usul-beat-studio/backend:local
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      BACKEND_ADDRESS: 0.0.0.0
+      BACKEND_PORT: "8080"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-usul}
+      POSTGRES_USER: ${POSTGRES_USER:-usul}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-usul-local-dev}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER:-usul}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-usul-local-dev}
+      S3_HOST: seaweedfs
+      S3_PORT: "8333"
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-usul-local}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-usul-local-dev}
+      S3_BUCKET: ${S3_BUCKET:-usul-artifacts}
+      JOB_MAX_ACTIVE: ${JOB_MAX_ACTIVE:-20}
+      JOB_QUEUED_TIMEOUT: ${JOB_QUEUED_TIMEOUT:-30m}
+      JOB_RUNNING_TIMEOUT: ${JOB_RUNNING_TIMEOUT:-10m}
+      JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-5}
+      JOB_RETRY_MIN: ${JOB_RETRY_MIN:-5s}
+      JOB_RETRY_MAX: ${JOB_RETRY_MAX:-60s}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-18080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  worker:
+    <<: *app
+    image: usul-beat-studio/worker:local
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER:-usul}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-usul-local-dev}
+      S3_HOST: seaweedfs
+      S3_PORT: "8333"
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-usul-local}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-usul-local-dev}
+      S3_BUCKET: ${S3_BUCKET:-usul-artifacts}
+      JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-5}
+      # Inside the Compose network only, the port is not published.
+      WORKER_METRICS_HOST: 0.0.0.0
+    # The worker finishes its job within 25 seconds.
+    stop_grace_period: 30s
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+      # The backend declares the queues.
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "usul_worker.health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+      start_interval: 1s
 
 volumes:
   postgres-data:

@@ -1,4 +1,4 @@
-// Checks that every *_PORT in .env is free, or already used by this Compose project.
+// Checks that every *_PORT in .env (or .env.example, if there is no .env) is free, or already used by this Compose project.
 // Usage: node scripts/check-ports.mjs
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -6,12 +6,7 @@ import net from 'node:net'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const envFile = `${root}/.env`
-
-if (!existsSync(envFile)) {
-  console.error('.env not found. Copy .env.example to .env first.')
-  process.exit(2)
-}
+const envFile = existsSync(`${root}/.env`) ? `${root}/.env` : `${root}/.env.example`
 
 const ports = readFileSync(envFile, 'utf8')
   .split(/\r?\n/)
@@ -86,6 +81,6 @@ for (const { name, port } of ports) {
 }
 
 if (failed) {
-  console.error('\nChange the failing ports in .env and run this check again.')
+  console.error('\nCopy .env.example to .env if needed, change the failing ports there and check again.')
   process.exit(1)
 }
