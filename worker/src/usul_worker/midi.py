@@ -5,7 +5,7 @@ from io import BytesIO
 
 from mido import Message, MetaMessage, MidiFile, MidiTrack
 
-from usul_worker.beat.model import PPQ, Beat, NoteEvent, Pattern, Stroke, Track
+from usul_worker.beat.model import PPQ, Beat, Pattern, Stroke, Track
 
 PERCUSSION_CHANNEL = 9  # Channel 10 in the General MIDI numbering that starts at 1.
 NOTE_TICKS = 60
@@ -34,7 +34,7 @@ class MidiNote:
 
 
 def write_midi(beat: Beat) -> bytes:
-    pattern = beat.pattern
+    pattern = beat.audible
     numerator, denominator = pattern.usul.meter
     midi = MidiFile(type=1, ticks_per_beat=PPQ)
 
@@ -63,18 +63,15 @@ def write_midi(beat: Beat) -> bytes:
 
 def notes_of(pattern: Pattern, track: Track) -> list[MidiNote]:
     """The notes of one track. A note ends before the next one of the same pitch and before the end."""
-    events = sorted((e for e in pattern.events if e.track is track), key=lambda event: event.tick)
+    events = sorted((e for e in pattern.events if e.track is track), key=pattern.position)
     next_tick: dict[Stroke, int] = {}
     notes = []
     for event in reversed(events):
-        limit = next_tick.get(event.stroke, pattern.total_ticks + 1) - event.tick - 1
-        notes.append(_note(event, min(NOTE_TICKS, limit)))
-        next_tick[event.stroke] = event.tick
+        tick = pattern.position(event)
+        limit = next_tick.get(event.stroke, pattern.total_ticks + 1) - tick - 1
+        notes.append(MidiNote(tick, GM_NOTES[event.stroke], event.velocity, min(NOTE_TICKS, limit)))
+        next_tick[event.stroke] = tick
     return sorted(notes)
-
-
-def _note(event: NoteEvent, duration: int) -> MidiNote:
-    return MidiNote(event.tick, GM_NOTES[event.stroke], event.velocity, duration)
 
 
 def _note_track(pattern: Pattern, track: Track) -> MidiTrack:

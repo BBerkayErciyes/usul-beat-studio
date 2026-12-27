@@ -11,6 +11,8 @@ from botocore.exceptions import BotoCoreError, ClientError
 from usul_worker.config import Settings
 from usul_worker.export import EncodedBeat
 from usul_worker.job import JobError
+from usul_worker.kit import Kit
+from usul_worker.kit_bundle import bundle
 from usul_worker.messages import StoredBeat, StoredFile
 
 LOG = logging.getLogger(__name__)
@@ -68,6 +70,21 @@ class S3Store:
         except (ClientError, BotoCoreError, OSError) as error:
             raise _unavailable(error) from error
         return StoredBeat(midi, wav)
+
+    def keep_kit(self, kit: Kit) -> None:
+        """The description is written last, like the metadata of a beat."""
+        description = f"kits/{kit.sha256}/kit.json"
+        try:
+            try:
+                self._s3.head_object(Bucket=self._bucket, Key=description)
+            except ClientError as error:
+                if error.response["Error"]["Code"] not in MISSING:
+                    raise
+                files = bundle(kit)
+                self._put(f"kits/{kit.sha256}/kit.wav", WAV, files.wav)
+                self._put(description, METADATA, files.description)
+        except (ClientError, BotoCoreError, OSError) as error:
+            raise _unavailable(error) from error
 
     def _stored(self, key: str, content_type: str, sha256: str) -> StoredFile:
         size = self._s3.head_object(Bucket=self._bucket, Key=key)["ContentLength"]

@@ -14,7 +14,9 @@ MESSAGES = [
     "beat.job.progressed.v1",
     "beat.job.completed.v1",
     "beat.job.failed.v1",
+    "beat.render.requested.v1",
 ]
+FILES = ["beat.file.v2"]  # Not a message. test_edit.py checks real files against it.
 
 
 def load(path):
@@ -34,7 +36,7 @@ def examples(kind):
 
 def test_every_schema_has_examples():
     assert sorted(p.name.removesuffix(".schema.json") for p in (CONTRACTS / "schemas").iterdir()) == sorted(
-        MESSAGES
+        MESSAGES + FILES
     )
     for message in MESSAGES:
         for kind in ("valid", "invalid"):

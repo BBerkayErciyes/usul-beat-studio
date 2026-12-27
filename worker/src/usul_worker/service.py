@@ -221,7 +221,8 @@ class Service:
             return "rejected"
 
         _job_id.set(request.job_id)
-        LOG.info("Attempt %d: %s, seed %d", attempt, request.usul_id, request.seed)
+        kind = "edited" if request.edit else "generated"
+        LOG.info("Attempt %d: %s, %s, seed %d", attempt, request.usul_id, kind, request.seed)
         try:
             try:
                 JobProcessor(self._store, self._sampler, publisher.publish).process(request, attempt)

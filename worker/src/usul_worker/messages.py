@@ -9,12 +9,24 @@ from uuid import UUID, uuid5
 
 from jsonschema import Draft202012Validator
 
-from usul_worker.beat.model import BeatParameters, ParameterError, Tempo, TempoUnit
+from usul_worker.beat.edit import track_of
+from usul_worker.beat.model import (
+    BeatParameters,
+    Mix,
+    NoteEvent,
+    ParameterError,
+    Role,
+    Stroke,
+    StrokeMix,
+    Tempo,
+    TempoUnit,
+)
 from usul_worker.config import REPO_ROOT
 
 SCHEMA_DIR = REPO_ROOT / "contracts" / "schemas"
 
 REQUESTED = "beat.job.requested.v2"
+RENDER_REQUESTED = "beat.render.requested.v1"
 PROGRESSED = "beat.job.progressed.v1"
 COMPLETED = "beat.job.completed.v1"
 FAILED = "beat.job.failed.v1"
@@ -22,6 +34,15 @@ FAILED = "beat.job.failed.v1"
 
 class InvalidMessageError(ValueError):
     """The request breaks its contract. No retry can fix it."""
+
+
+@dataclass(frozen=True, slots=True)
+class Edit:
+    """An edited beat: render these events, generate nothing."""
+
+    parent_job_id: str
+    events: tuple[NoteEvent, ...]
+    mix: Mix
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +55,7 @@ class JobRequest:
     variation: float
     groove: float
     model_version: str
+    edit: Edit | None = None
 
     def parameters(self) -> BeatParameters:
         return BeatParameters(self.usul_id, self.tempo, self.seed, self.density, self.variation, self.groove)
@@ -66,15 +88,19 @@ class Event:
 def read_request(body: bytes) -> JobRequest:
     try:
         message = json.loads(body, parse_constant=_no_constant)
-        problems = [
-            f"{error.json_path}: {error.message}" for error in _validator(REQUESTED).iter_errors(message)
-        ]
+        is_render = isinstance(message, dict) and message.get("type") == RENDER_REQUESTED
+        validator = _validator(RENDER_REQUESTED if is_render else REQUESTED)
+        problems = [f"{error.json_path}: {error.message}" for error in validator.iter_errors(message)]
     except (ValueError, OverflowError, RecursionError) as error:
         raise InvalidMessageError(f"not a JSON message: {error}") from error
     if problems:
         raise InvalidMessageError("; ".join(problems)[:1000])
 
     payload = message["payload"]
+    try:
+        edit = _edit(payload) if is_render else None
+    except ParameterError as error:
+        raise InvalidMessageError(str(error)) from error
     request = JobRequest(
         job_id=str(UUID(message["jobId"])),
         usul_id=payload["usulId"],
@@ -84,12 +110,38 @@ def read_request(body: bytes) -> JobRequest:
         variation=payload["variation"],
         groove=payload["groove"],
         model_version=payload["modelVersion"],
+        edit=edit,
     )
     try:
         request.parameters()
     except ParameterError as error:
         raise InvalidMessageError(str(error)) from error
     return request
+
+
+def _edit(payload: dict[str, Any]) -> Edit:
+    events = tuple(
+        NoteEvent(
+            grid_tick=int(event["gridTick"]),
+            track=track_of(Stroke(event["stroke"])),
+            stroke=Stroke(event["stroke"]),
+            role=Role(event["role"]),
+            velocity=int(event["velocity"]),
+            offset=int(event["offset"]),
+        )
+        for event in payload["events"]
+    )
+    mix = Mix(
+        float(payload["mix"]["darbukaSemitones"]),
+        tuple(
+            (
+                Stroke(control["stroke"]),
+                StrokeMix(float(control["gainDb"]), float(control["semitones"]), control["muted"]),
+            )
+            for control in payload["mix"]["strokes"]
+        ),
+    )
+    return Edit(str(UUID(payload["parentJobId"])), events, mix)
 
 
 def progressed(job_id: str, state: str, attempt: int) -> Event:
