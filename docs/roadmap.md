@@ -2,12 +2,18 @@
 
 One exit criterion per phase. A phase is done when its criterion is met, not when its code is written.
 
+The table is in working order. Phase 3 runs before phase 2: phase 2 waits for darbuka recordings, and the API
+and queue do not depend on the final pattern. The numbers stay, because other documents use them.
+
+Phase 1 stays open until a musician approves the templates. Phase 3 can start before that, but no template is
+released or presented as verified.
+
 | Phase | Content | Exit criterion |
 | --- | --- | --- |
 | 0 Validation | Foundation, and the [listening test](validation/suno-listening-test.md) of an existing service | All 10 beats are scored and the main selling point is chosen by the decision rule |
 | 1 Rule based baseline | Usul templates for both rhythms, checked by a musician. Pattern generator, sampler, MIDI and WAV from the command line | 100 of 100 seeds per rhythm give 8 bars with the correct meter and grouping in an automated check, using only templates with `verified_by_musician: true` |
-| 2 Groove model | Darbuka recordings for both rhythms, data preparation, training, evaluation against phase 1. Data per rhythm: [ADR 0007](adr/0007-groove-data-per-rhythm.md) | The groove model beats the baseline in a blind listening test, scored separately for 9/8 and 4/4. **Otherwise stop and fix the data for that rhythm** |
 | 3 API and queue | Job API, outbox, RabbitMQ, worker, SSE, dead letter queue | 100 jobs finish with no lost job and no duplicate artifact while the worker is killed and restarted during the run |
+| 2 Groove model | Darbuka recordings for both rhythms, data preparation, training, evaluation against phase 1. Data per rhythm: [ADR 0007](adr/0007-groove-data-per-rhythm.md) | The groove model beats the baseline in a blind listening test, scored separately for 9/8 and 4/4. **Otherwise stop and fix the data for that rhythm** |
 | 4 Web UI | Start a job, see progress, play, edit the pattern, export | 5 of 5 test users create, edit and export a beat without help |
 | 5 ACE-Step experiment | ACE-Step behind the audio interface, off by default | A written keep or drop decision, based on a blind comparison with the sampler and measured render time |
 | 6 Commercial decision | Interviews and hands-on tests with beat makers | Of 10 beat makers, at least 5 would use it and at least 3 would pay |
@@ -19,7 +25,9 @@ One exit criterion per phase. A phase is done when its criterion is met, not whe
   [the recording guide](data/darbuka-recording-guide.md).
 - **Phase 1, templates.** The generator works, but the exit criterion needs a musician who checks the
   patterns. The sources disagree about the 9/8 roman pattern, see
-  [the design note](design/phase-1-generator.md#pattern-sources).
+  [the design note](design/phase-1-generator.md#pattern-sources). A player can compare the candidates blind,
+  see [the files for a player](design/phase-1-generator.md#files-for-a-darbuka-player). If the answer changes a
+  template, the generator version changes too.
 - **Phase 1, samples.** The first kit is synthesized. A recorded darbuka kit needs a permission or license
   that allows use inside a commercial product.
 - **Phase 5, licenses.** Check the ACE-Step code and weight licenses against

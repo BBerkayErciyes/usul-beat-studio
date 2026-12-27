@@ -147,6 +147,24 @@ timestamp, so the same input gives the same file.
 `rule-v1` covers rules, templates and the synthesized kit. After its release, a change to any of them is a
 new version.
 
+## Files for a darbuka player
+
+`usul-beat player-files` writes a blind pattern comparison and the click tracks for the
+[recording guide](../data/darbuka-recording-guide.md).
+
+- **Candidates.** The sources disagree on counts 3 and 5, so there are three candidates: dum on 3, dum on 5,
+  dum on both. The other of the two is a tek. They are made from the real template in memory and are not
+  template files, so the generator never offers them.
+- **What they leave out.** Everything except these two strokes is identical. The candidates are therefore not
+  full copies of the sources: Aydın also has a tek on 4, and Ritmik has teks on 2 and 4.
+- **Sound.** Anchors only, groove `straight`, about 20 seconds in whole bars. Each stroke uses one take of the
+  kit, because rotating takes would change the sound of strokes that all candidates share.
+- **Blind.** The files are named A, B and C in a shuffled order. The order is fixed, so a second run cannot
+  change the letters of files that were already sent. The answer key is outside the folder to send.
+- **Click tracks.** One click per beat of the meter, with three levels: first beat, group start, other. Two bars
+  of count-in, then two minutes, rounded up to a full bar. Clicks are placed with exact fractions, because a
+  MIDI tempo is rounded and the error adds up. A click starts on its exact sample.
+
 ## Contract fit
 
 `beat.job.requested.v1` carries usul, bpm, bars, seed and model version. It has no density, variation or
