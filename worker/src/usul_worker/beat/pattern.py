@@ -33,21 +33,26 @@ def generate_darbuka(usul: Usul, parameters: BeatParameters, rng: Random) -> lis
             strokes = [stroke for stroke in strokes if stroke.step not in usul.big_fill]
             fill = _big_fill(usul, rng)
 
-        bar_events = [
-            _event(
-                anchor.step * usul.step_ticks,
-                anchor.stroke,
-                Role.ANCHOR,
-                ACCENT_VELOCITY if anchor.accent else ANCHOR_VELOCITY,
-            )
-            for anchor in usul.anchors
-        ]
-        bar_events += [
+        fillers = [
             _event(stroke.step * usul.step_ticks, stroke.stroke, Role.OPTIONAL, OPTIONAL_VELOCITY)
             for stroke in strokes
         ]
-        events += [_move(event, bar * usul.bar_ticks) for event in bar_events + fill]
+        events += anchor_events(usul, bar)
+        events += [_move(event, bar * usul.bar_ticks) for event in fillers + fill]
     return events
+
+
+def anchor_events(usul: Usul, bar: int) -> list[NoteEvent]:
+    """The strokes that every bar has."""
+    return [
+        _event(
+            bar * usul.bar_ticks + anchor.step * usul.step_ticks,
+            anchor.stroke,
+            Role.ANCHOR,
+            ACCENT_VELOCITY if anchor.accent else ANCHOR_VELOCITY,
+        )
+        for anchor in usul.anchors
+    ]
 
 
 def _main_phrase(usul: Usul, density: float, rng: Random) -> list[OptionalStroke]:

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from usul_worker.beat.model import BARS, PPQ, Beat
+from usul_worker.beat.model import PPQ, Beat
 from usul_worker.midi import GM_NOTES, PERCUSSION_CHANNEL, TRACK_NAMES, write_midi
 from usul_worker.sampler import Sampler, sample_position
 from usul_worker.wav import SAMPLE_RATE, encode_wav
@@ -60,7 +60,7 @@ def describe(beat: Beat, sampler: Sampler, midi: bytes, wav: bytes) -> dict[str,
             "sha256": sampler.kit.sha256,
         },
         "timing": {
-            "bars": BARS,
+            "bars": pattern.bars,
             "meter": f"{usul.meter[0]}/{usul.meter[1]}",
             "grouping": list(usul.grouping),
             "ppq": PPQ,

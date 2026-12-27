@@ -182,15 +182,16 @@ class BeatParameters:
 
 @dataclass(frozen=True, slots=True)
 class Pattern:
-    """Eight bars of events, sorted by grid tick."""
+    """Whole bars of events, sorted by grid tick. A generated beat has eight."""
 
     usul: Usul
     tempo: Tempo
     events: tuple[NoteEvent, ...]
+    bars: int = BARS
 
     @property
     def total_ticks(self) -> int:
-        return BARS * self.usul.bar_ticks
+        return self.bars * self.usul.bar_ticks
 
     @property
     def seconds(self) -> Fraction:
