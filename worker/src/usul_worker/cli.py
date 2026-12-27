@@ -1,4 +1,4 @@
-"""Command line: one beat, or the listening set."""
+"""Command line: one beat, the listening set, or the files for a darbuka player."""
 
 import argparse
 import sys
@@ -11,6 +11,7 @@ from usul_worker.config import REPO_ROOT
 from usul_worker.export import export_beat
 from usul_worker.kit import KitError, load_kit
 from usul_worker.listening_set import SCORE_SHEET, ListeningSetError, write_listening_set
+from usul_worker.player_files import PlayerFilesError, write_player_files
 from usul_worker.sampler import Sampler
 from usul_worker.synth_kit import ensure_synth_kit
 from usul_worker.usul_template import UsulTemplateError, load_usul, playable_usuls
@@ -42,7 +43,10 @@ def _parser() -> argparse.ArgumentParser:
     many = commands.add_parser("listening-set", help="generate 5 beats per rhythm and a score sheet")
     many.add_argument("--out", type=Path, default=OUTPUT_DIR / f"listening-set-{GENERATOR_VERSION}")
 
-    for command in (one, many):
+    player = commands.add_parser("player-files", help="pattern comparison and click tracks for a player")
+    player.add_argument("--out", type=Path, default=OUTPUT_DIR / "player-files")
+
+    for command in (one, many, player):
         command.add_argument("--kit", type=Path, help="kit folder. Default: the synthesized kit")
     return parser
 
@@ -52,9 +56,18 @@ def main(argv: list[str] | None = None) -> int:
         arguments = _parser().parse_args(argv)
         if arguments.command == "generate":
             _generate(arguments)
-        else:
+        elif arguments.command == "listening-set":
             _listening_set(arguments)
-    except (ParameterError, UsulTemplateError, KitError, ListeningSetError, OSError) as error:
+        else:
+            _player_files(arguments)
+    except (
+        ParameterError,
+        UsulTemplateError,
+        KitError,
+        ListeningSetError,
+        PlayerFilesError,
+        OSError,
+    ) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0
@@ -87,6 +100,13 @@ def _listening_set(arguments: argparse.Namespace) -> None:
     print(f"{len(files)} beats in {arguments.out.resolve()}")
     print(f"Scores: {(arguments.out / SCORE_SHEET).resolve()}")
     print("Note: no musician has verified the templates yet.")
+
+
+def _player_files(arguments: argparse.Namespace) -> None:
+    files = write_player_files(arguments.out, load_kit(arguments.kit or ensure_synth_kit()))
+    print(f"Send, pattern comparison: {files.comparison.resolve()}")
+    print(f"Send, click tracks:       {files.clicks.resolve()}")
+    print(f"Do not send or open yet:  {files.answer_key.resolve()}")
 
 
 def _sampler(kit: Path | None) -> Sampler:

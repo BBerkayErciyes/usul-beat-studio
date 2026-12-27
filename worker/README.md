@@ -7,6 +7,7 @@ Generation and rendering. So far it is a command line tool. It does not consume 
 uv sync
 uv run usul-beat listening-set
 uv run usul-beat generate --usul roman-9-8-2223 --tempo 110 --tempo-unit quarter --seed 1
+uv run usul-beat player-files
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
@@ -16,6 +17,9 @@ uv run ruff format --check .
 
 `listening-set` writes 5 beats per rhythm and `scores.md` to `output/listening-set-rule-v1/`. It does not
 overwrite a score sheet that has been filled in.
+
+`player-files` writes a blind comparison of 9/8 patterns with an answer sheet, and click tracks for recordings,
+to `output/player-files/`. Send the two numbered folders. Do not send the answer key.
 
 `generate` writes `<name>.mid`, `<name>.wav` and `<name>.json` to `output/beats/`.
 
