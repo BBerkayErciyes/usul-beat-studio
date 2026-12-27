@@ -1,0 +1,55 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Raw data: only the manifest and its README are tracked
+/data/*
+!/data/manifest.yaml
+!/data/README.md
+
+# Model weights
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.h5
+*.npz
+*.joblib
+*.pkl
+
+# Audio and sample libraries
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.aiff
+*.aif
+*.m4a
+*.sf2
+*.sf3
+*.sfz
+
+# Java
+target/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+
+# Node
+node_modules/
+*.tsbuildinfo
+coverage/
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
