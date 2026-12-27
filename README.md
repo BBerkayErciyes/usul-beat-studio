@@ -2,8 +2,9 @@
 
 A web app that generates editable percussion beats based on Turkish and Anatolian rhythms.
 
-**Status: early development.** The repository has the architecture, project skeletons, local
-infrastructure and CI. It does not generate beats yet. See the [roadmap](docs/roadmap.md).
+**Status: early development.** A command line tool generates beats with fixed rules and synthesized sounds.
+No musician has checked the patterns yet. The web app does not generate beats yet. See the
+[roadmap](docs/roadmap.md).
 
 MVP scope: two rhythms (9/8 roman grouped 2+2+2+3, and 4/4 darbuka with trap drums), 8 bars, percussion
 only, MIDI and WAV export. Vocals, melody, accounts and payments are out of scope.
@@ -60,6 +61,19 @@ http://127.0.0.1:25673, with the credentials from `.env`.
 
 `docker compose down` stops the infrastructure and keeps the data. The named volumes are only removed
 with `docker compose down -v`.
+
+## Generate beats
+
+Needs only uv, no Docker:
+
+```powershell
+cd worker
+uv run usul-beat listening-set
+uv run usul-beat generate --usul roman-9-8-2223 --tempo 110 --tempo-unit quarter --seed 1
+```
+
+Each beat is a MIDI file, a WAV loop and a JSON file with all parameters, in `output/`. More options:
+[worker/README.md](worker/README.md).
 
 ## Tests
 

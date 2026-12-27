@@ -1,7 +1,8 @@
 # Architecture
 
-This describes the target design. What exists today: skeletons, contracts, the usul format and local
-infrastructure. The [roadmap](roadmap.md) says when the rest is built.
+This describes the target design. What exists today: skeletons, contracts, local infrastructure, and the
+rule based generator with a sampler as a command line tool ([design](design/phase-1-generator.md)). The
+[roadmap](roadmap.md) says when the rest is built.
 
 ## Components
 
