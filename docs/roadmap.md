@@ -5,8 +5,9 @@ One exit criterion per phase. A phase is done when its criterion is met, not whe
 The table is in working order. Phase 3 runs before phase 2: phase 2 waits for darbuka recordings, and the API
 and queue do not depend on the final pattern. The numbers stay, because other documents use them.
 
-Phase 1 stays open until a musician approves the templates. Phase 3 can start before that, but no template is
-released or presented as verified.
+The musician review is postponed, not dropped. It is required before any commercial use. Until then phase 1 stays
+open, the templates keep `verified_by_musician: false`, the API shows this flag, and no pattern is presented as
+authentic or verified.
 
 | Phase | Content | Exit criterion |
 | --- | --- | --- |
@@ -16,7 +17,10 @@ released or presented as verified.
 | 2 Groove model | Darbuka recordings for both rhythms, data preparation, training, evaluation against phase 1. Data per rhythm: [ADR 0007](adr/0007-groove-data-per-rhythm.md) | The groove model beats the baseline in a blind listening test, scored separately for 9/8 and 4/4. **Otherwise stop and fix the data for that rhythm** |
 | 4 Web UI | Start a job, see progress, play, edit the pattern, export | 5 of 5 test users create, edit and export a beat without help |
 | 5 ACE-Step experiment | ACE-Step behind the audio interface, off by default | A written keep or drop decision, based on a blind comparison with the sampler and measured render time |
-| 6 Commercial decision | Interviews and hands-on tests with beat makers | Of 10 beat makers, at least 5 would use it and at least 3 would pay |
+| 6 Commercial decision | Interviews and hands-on tests with beat makers | Of 10 beat makers, at least 5 would use it and at least 3 would pay. A musician has approved every template in use |
+
+Phase 3 met its criterion on 2026-12-27, see
+[the results](design/phase-3-jobs.md#results-of-the-failure-cases).
 
 ## Known risks
 

@@ -1,7 +1,12 @@
 # Backend
 
-Spring Boot modular monolith. So far it starts, connects to PostgreSQL and RabbitMQ, runs Flyway and
-exposes `/actuator/health`.
+Spring Boot modular monolith with the job API. Design: [docs/design/phase-3-jobs.md](../docs/design/phase-3-jobs.md).
+
+| Path | Content |
+| --- | --- |
+| `/api/v1` | Usuls, jobs, event streams, artifacts |
+| `/swagger-ui.html`, `/v3/api-docs` | API description |
+| `/actuator/health`, `/actuator/prometheus` | Health and metrics |
 
 ```
 ./mvnw verify            # build, tests, format check. Needs Docker for Testcontainers
@@ -9,5 +14,5 @@ exposes `/actuator/health`.
 ./mvnw spring-boot:run   # needs docker compose up and .env in the repository root
 ```
 
-In PowerShell use `.\mvnw.cmd`. Run the commands in this directory, because `../.env` and `../contracts`
-are relative paths.
+In PowerShell use `.\mvnw.cmd`. Run the commands in this directory, because `../.env`, `../contracts` and `../usul`
+are relative paths. The build packs the schemas and the templates into the jar.

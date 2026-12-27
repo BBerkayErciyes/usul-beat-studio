@@ -1,8 +1,9 @@
 # Architecture
 
-This describes the target design. What exists today: skeletons, contracts, local infrastructure, and the
-rule based generator with a sampler as a command line tool ([design](design/phase-1-generator.md)). The
-[roadmap](roadmap.md) says when the rest is built.
+This describes the target design. What exists today: the rule based generator with a sampler
+([design](design/phase-1-generator.md)), and the job API, messaging and storage around it
+([design](design/phase-3-jobs.md)). The web app only shows the backend health, and there is no trained groove
+model. The [roadmap](roadmap.md) says when the rest is built.
 
 ## Components
 
@@ -12,7 +13,7 @@ rule based generator with a sampler as a command line tool ([design](design/phas
 | `backend` | Job API, job state, outbox, SSE. The only component that writes to PostgreSQL |
 | `worker` | Turns a job into MIDI and WAV. Has no database access |
 | `ml` | Offline: dataset preparation, training, evaluation. Produces model weights for the worker |
-| PostgreSQL | Jobs and outbox. Source of truth for job state |
+| PostgreSQL | Jobs, outbox, inbox, dead letters. Source of truth for job state |
 | RabbitMQ | Transport between backend and worker |
 | SeaweedFS | Artifacts, through its S3 API only |
 
@@ -23,7 +24,7 @@ Backend modules, checked by a test (`ModuleStructureTest`):
 | `job` | Lifecycle, state transitions, job API | `catalog`, `storage`, `messaging` |
 | `catalog` | Usul templates a job can use | none |
 | `storage` | Artifact access | none |
-| `messaging` | Outbox, publishing, consuming worker events | none |
+| `messaging` | Outbox, inbox, publishing, consuming worker events and dead letters | none |
 
 `messaging` hands worker events to `job` through application events, so the dependency goes one way.
 
@@ -55,11 +56,11 @@ sequenceDiagram
   A->>D: insert job (QUEUED) and outbox row, one transaction
   A-->>B: 202 and job id
   B->>A: open SSE stream
-  A->>Q: outbox publisher sends beat.job.requested.v1
+  A->>Q: outbox publisher sends beat.job.requested.v2
   Q->>W: deliver
   W->>Q: progressed (GENERATING)
   W->>Q: progressed (RENDERING)
-  W->>S: put beat.mid and beat.wav
+  W->>S: put beat.mid, beat.wav, then beat.json
   W->>Q: completed
   W->>Q: ack the request
   Q->>A: events
@@ -100,13 +101,17 @@ version and platform, because of floating point differences.
 
 ## Idempotency and retries
 
-- Object keys depend only on the job id: `jobs/<jobId>/beat.mid` and `jobs/<jobId>/beat.wav`.
-- On delivery the worker first checks whether both objects exist. If so, it skips generation and sends
-  `completed` again.
+- Object keys depend only on the job id: `jobs/<jobId>/beat.mid`, `beat.wav` and `beat.json`.
+- `beat.json` is written last and marks the job as complete. On delivery the worker first looks for it. If it
+  exists, the worker skips generation and sends `completed` again. See
+  [ADR 0009](adr/0009-artifacts-and-completion-marker.md).
+- Event ids follow from the job id and the meaning of the event. The backend stores them in an inbox table and
+  drops a repeated event.
 - Two workers handling the same job write the same content to the same keys.
 - The worker acks the request after the final event is confirmed by the broker, not before.
-- Retryable errors are retried up to a limit, with a delay. Then the worker sends `failed` and the message
-  goes to the dead letter queue. Errors that a retry cannot fix, such as an unknown usul, skip the retries.
+- Retryable errors are retried up to a limit, with a rising delay. Then the worker sends `failed`. Errors that a
+  retry cannot fix, such as an unknown usul, skip the retries. Only messages that the worker could not handle go
+  to the dead letter queue. See [ADR 0008](adr/0008-broker-native-retries.md).
 
 ## Failure scenarios
 
@@ -117,15 +122,17 @@ version and platform, because of floating point differences.
 | RabbitMQ is down | Jobs are accepted and stay `QUEUED`. The outbox drains when the broker is back |
 | Worker stops during a job | No ack, so RabbitMQ redelivers. The attempt number rises |
 | A message crashes the worker every time | The queue's delivery limit moves it to the dead letter queue. The worker cannot send `failed`, so the backend also consumes the dead letter queue and fails the job |
-| Worker stops after the upload, before `completed` | Redelivery finds both objects and sends `completed` |
+| Worker stops after the upload, before `completed` | Redelivery finds `beat.json` and sends `completed` |
 | S3 is down | Retry with delay, then `FAILED` with `STORAGE_FAILED` |
-| An event reaches the backend twice | The state machine ignores it |
+| An event reaches the backend twice | The inbox drops it, and the state machine would ignore it |
 | PostgreSQL is down | The API returns an error. Events are not acked and stay in the queue |
 | Job stays in a non-final state too long | A scheduled check in the backend marks it `FAILED` |
 | Browser loses the SSE connection | It reconnects, and the first event of a stream is always the current state |
-| Message does not match its schema | Not retried. It goes to the dead letter queue and is logged |
+| Message does not match its schema | Not retried. It goes to the dead letter queue, and a known job becomes `FAILED` |
 
 ## Local environment
 
-`docker-compose.yml` runs PostgreSQL, RabbitMQ and SeaweedFS on 127.0.0.1. Ports and credentials come from
-`.env`. Backend, worker and web read the same file, and environment variables take precedence.
+`docker-compose.yml` runs PostgreSQL, RabbitMQ and SeaweedFS. The profile `app` adds backend and worker. All
+ports are published on 127.0.0.1 only, because the API has no authentication yet. Ports and credentials have
+defaults for local use, and `.env` can change them. Backend, worker and web read the same file when they run
+outside Docker, and environment variables take precedence.

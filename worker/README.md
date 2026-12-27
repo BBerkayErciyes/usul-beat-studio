@@ -1,14 +1,15 @@
 # Worker
 
-Generation and rendering. So far it is a command line tool. It does not consume messages yet. Design:
-[docs/design/phase-1-generator.md](../docs/design/phase-1-generator.md).
+Generation and rendering, as a service that takes jobs from RabbitMQ and as a command line tool. Design:
+[generator](../docs/design/phase-1-generator.md), [jobs](../docs/design/phase-3-jobs.md).
 
 ```
 uv sync
+uv run usul-worker                # the service, needs docker compose up, a running backend and .env
 uv run usul-beat listening-set
 uv run usul-beat generate --usul roman-9-8-2223 --tempo 110 --tempo-unit quarter --seed 1
 uv run usul-beat player-files
-uv run pytest
+uv run pytest                     # needs Docker for test_service.py
 uv run ruff check .
 uv run ruff format --check .
 ```
@@ -65,4 +66,4 @@ sounds:
 ## Settings
 
 Settings for RabbitMQ and S3 come from environment variables, then from `../.env`. See
-`src/usul_worker/config.py`. The commands above do not need them.
+`src/usul_worker/config.py`. Only the service needs them. It serves metrics on port 9100.

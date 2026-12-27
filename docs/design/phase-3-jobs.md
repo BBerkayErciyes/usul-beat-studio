@@ -219,4 +219,23 @@ Compose network, so that several workers can run.
 
 ## Results of the failure cases
 
-To be filled in after the runs.
+Run on 2026-12-27 with `e2e/run.py` against the real images, PostgreSQL 18.7, RabbitMQ 4.4.2 and SeaweedFS 4.59 on
+Docker Desktop. The retry delays were 2 to 8 s instead of 5 to 60 s, with the same 5 attempts. CI repeats all cases.
+For b and e, `e2e/faulty_worker.py` makes the renderer slow or deadly for one seed. The rest of the worker is the
+real one.
+
+| Case | What was done | Observed |
+| --- | --- | --- |
+| a) RabbitMQ down during POST | Broker stopped, job created, broker started | 202. The job stayed `QUEUED` with one unsent outbox row. `COMPLETED` on attempt 1, 11 s after the restart began |
+| b) Worker killed while rendering | SIGKILL while the job was `RENDERING` | Docker restarted the worker. `RENDERING/1`, `GENERATING/2`, `RENDERING/2`, `COMPLETED/2`, one `completed` event handled |
+| c) Same request twice | The stored message was published again after the job had ended | 2 deliveries, 1 render, 1 `completed` event handled. The job and the WAV file did not change |
+| d) SeaweedFS down | Storage stopped, job created, storage started after 2 failed attempts | `COMPLETED` on attempt 3 |
+| e) Message that always crashes the worker | The process ended itself in every render | 5 crashes, then the dead letter queue with `delivery_limit`. Job `FAILED` with `WORKER_CRASHED`. The next job completed |
+
+The exit criterion of the [roadmap](../roadmap.md): 100 jobs while the worker was killed 5 times. All 100 were
+`COMPLETED`, 3 of them on a later attempt, with one `completed` event per job and correct checksums for all files.
+
+In the normal case, the MIDI file from the API was byte for byte the one that the command line makes from the same
+parameters and seed, for a tempo in quarter notes and for one in eighth notes.
+
+Not covered: several backend or worker instances at once in the real stack, and a full disk.
