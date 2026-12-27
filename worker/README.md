@@ -1,13 +1,64 @@
 # Worker
 
-Generation and rendering. So far it has configuration, usul template validation and the contract tests.
-It does not consume messages yet.
+Generation and rendering. So far it is a command line tool. It does not consume messages yet. Design:
+[docs/design/phase-1-generator.md](../docs/design/phase-1-generator.md).
 
 ```
 uv sync
+uv run usul-beat listening-set
+uv run usul-beat generate --usul roman-9-8-2223 --tempo 110 --tempo-unit quarter --seed 1
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 ```
 
-Settings come from environment variables, then from `../.env`. See `src/usul_worker/config.py`.
+## Commands
+
+`listening-set` writes 5 beats per rhythm and `scores.md` to `output/listening-set-rule-v1/`. It does not
+overwrite a score sheet that has been filled in.
+
+`generate` writes `<name>.mid`, `<name>.wav` and `<name>.json` to `output/beats/`.
+
+| Option | Meaning |
+| --- | --- |
+| `--usul` | Template id: `roman-9-8-2223` or `darbuka-4-4-maqsum` |
+| `--tempo`, `--tempo-unit` | Notes per minute and the note that is counted, `quarter` or `eighth`. A DAW shows quarter notes. 110 quarter equals 220 eighth |
+| `--seed` | 0 to 4294967295. The same input gives the same files |
+| `--density` | Number of filler strokes, 0 to 1. Default 0.5 |
+| `--variation` | Difference between bars, 0 to 1. Default 0.4 |
+| `--groove` | Strength of the groove model, 0 to 1. Default 0.5 |
+| `--groove-model` | `rule-based` (default) or `straight` |
+| `--kit` | Kit folder. Default: the synthesized kit |
+| `--name`, `--out` | File name and output folder |
+
+## Kits
+
+A kit is a folder with `kit.yaml` and WAV files (44100 Hz, 16 or 24 bit, mono or stereo). The default kit is
+built on first use in `kits/synth-basic/` and shows the full format.
+
+```yaml
+format_version: 1
+name: my-darbuka
+version: "1"
+source: "Recorded on 2027-01-15 by ..., permission in ..."
+sounds:
+  dum:            # dum, tek, ka, kick, snare, clap, closed_hat, open_hat
+    gain_db: 0    # optional, -60 to 12
+    pan: 0        # optional, -1 left to 1 right
+    layers:       # from soft to hard, the last max_velocity is 127
+      - max_velocity: 60
+        files: [dum-soft-1.wav, dum-soft-2.wav]
+      - max_velocity: 127
+        files: [dum-hard-1.wav, dum-hard-2.wav]
+```
+
+- Cut every file so that the stroke starts at the first sample. Silence before it makes the stroke late.
+- The loader brings every file to the same peak level. `gain_db` sets the balance between strokes.
+- The files of a layer take turns, so repeated strokes do not sound identical.
+- A 9/8 beat needs only `dum`, `tek` and `ka`.
+- Samples from other people need an entry in [data/manifest.yaml](../data/manifest.yaml) first.
+
+## Settings
+
+Settings for RabbitMQ and S3 come from environment variables, then from `../.env`. See
+`src/usul_worker/config.py`. The commands above do not need them.

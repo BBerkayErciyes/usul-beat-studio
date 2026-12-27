@@ -1,0 +1,97 @@
+"""Command line: one beat, or the listening set."""
+
+import argparse
+import sys
+from pathlib import Path
+
+from usul_worker.beat.generate import generate_beat
+from usul_worker.beat.groove import GROOVE_MODELS
+from usul_worker.beat.model import GENERATOR_VERSION, BeatParameters, ParameterError, Tempo, TempoUnit
+from usul_worker.config import REPO_ROOT
+from usul_worker.export import export_beat
+from usul_worker.kit import KitError, load_kit
+from usul_worker.listening_set import SCORE_SHEET, ListeningSetError, write_listening_set
+from usul_worker.sampler import Sampler
+from usul_worker.synth_kit import ensure_synth_kit
+from usul_worker.usul_template import UsulTemplateError, load_usul, playable_usuls
+
+OUTPUT_DIR = REPO_ROOT / "output"
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="usul-beat", description="Generate 8 bar percussion beats.")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    one = commands.add_parser("generate", help="generate one beat as MIDI, WAV and JSON")
+    one.add_argument("--usul", required=True, help=f"template id: {', '.join(playable_usuls())}")
+    one.add_argument("--tempo", required=True, type=int, help="notes per minute, counted in --tempo-unit")
+    one.add_argument(
+        "--tempo-unit",
+        required=True,
+        choices=[unit.value for unit in TempoUnit],
+        help="the note value that --tempo counts. A DAW shows quarter notes",
+    )
+    one.add_argument("--seed", required=True, type=int, help="0 to 4294967295")
+    one.add_argument("--density", type=float, default=0.5, help="number of filler strokes, 0 to 1")
+    one.add_argument("--variation", type=float, default=0.4, help="difference between bars, 0 to 1")
+    one.add_argument("--groove", type=float, default=0.5, help="strength of the groove model, 0 to 1")
+    one.add_argument("--groove-model", choices=sorted(GROOVE_MODELS), default="rule-based")
+    one.add_argument("--name", help="file name without extension")
+    one.add_argument("--out", type=Path, default=OUTPUT_DIR / "beats", help="output folder")
+
+    many = commands.add_parser("listening-set", help="generate 5 beats per rhythm and a score sheet")
+    many.add_argument("--out", type=Path, default=OUTPUT_DIR / f"listening-set-{GENERATOR_VERSION}")
+
+    for command in (one, many):
+        command.add_argument("--kit", type=Path, help="kit folder. Default: the synthesized kit")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        arguments = _parser().parse_args(argv)
+        if arguments.command == "generate":
+            _generate(arguments)
+        else:
+            _listening_set(arguments)
+    except (ParameterError, UsulTemplateError, KitError, ListeningSetError, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _generate(arguments: argparse.Namespace) -> None:
+    usul = load_usul(arguments.usul)
+    parameters = BeatParameters(
+        usul_id=usul.id,
+        tempo=Tempo(arguments.tempo, TempoUnit(arguments.tempo_unit)),
+        seed=arguments.seed,
+        density=arguments.density,
+        variation=arguments.variation,
+        groove=arguments.groove,
+    )
+    beat = generate_beat(usul, parameters, GROOVE_MODELS[arguments.groove_model])
+    name = arguments.name or f"{usul.id}-{arguments.tempo}-{arguments.tempo_unit}-seed{arguments.seed}"
+    if Path(name).name != name:
+        raise ParameterError(f"name must be a file name without a folder, got {name!r}")
+
+    files = export_beat(beat, _sampler(arguments.kit), arguments.out, name)
+    for path in (files.midi, files.wav, files.metadata):
+        print(path.resolve())
+    if not usul.verified_by_musician:
+        print(f"Note: no musician has verified the template {usul.id} yet.")
+
+
+def _listening_set(arguments: argparse.Namespace) -> None:
+    files = write_listening_set(arguments.out, _sampler(arguments.kit))
+    print(f"{len(files)} beats in {arguments.out.resolve()}")
+    print(f"Scores: {(arguments.out / SCORE_SHEET).resolve()}")
+    print("Note: no musician has verified the templates yet.")
+
+
+def _sampler(kit: Path | None) -> Sampler:
+    return Sampler(load_kit(kit or ensure_synth_kit()))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
