@@ -15,9 +15,14 @@ authentic or verified.
 | 1 Rule based baseline | Usul templates for both rhythms, checked by a musician. Pattern generator, sampler, MIDI and WAV from the command line | 100 of 100 seeds per rhythm give 8 bars with the correct meter and grouping in an automated check, using only templates with `verified_by_musician: true` |
 | 3 API and queue | Job API, outbox, RabbitMQ, worker, SSE, dead letter queue | 100 jobs finish with no lost job and no duplicate artifact while the worker is killed and restarted during the run |
 | 2 Groove model | Darbuka recordings for both rhythms, data preparation, training, evaluation against phase 1. Data per rhythm: [ADR 0007](adr/0007-groove-data-per-rhythm.md) | The groove model beats the baseline in a blind listening test, scored separately for 9/8 and 4/4. **Otherwise stop and fix the data for that rhythm** |
-| 4 Web UI | Start a job, see progress, play, edit the pattern, export | 5 of 5 test users create, edit and export a beat without help |
+| 4a Web studio | One page: start a job, follow it, play the loop, see the rhythm, export. [Design](design/phase-4a-web.md) | The Playwright tests pass against the real stack: a 9/8 beat is made, played and exported, and every failure has a message and a next step |
+| 4b Pattern editing | Edit strokes in the grid, render the edited pattern | 5 of 5 test users create, edit and export a beat without help |
 | 5 ACE-Step experiment | ACE-Step behind the audio interface, off by default | A written keep or drop decision, based on a blind comparison with the sampler and measured render time |
 | 6 Commercial decision | Interviews and hands-on tests with beat makers | Of 10 beat makers, at least 5 would use it and at least 3 would pay. A musician has approved every template in use |
+
+Phase 4 was split on 2026-12-27. Playing and seeing a beat needs no change to the generator. Editing does: the
+page must know the grid position and role of every stroke, and the worker must render a pattern it did not make.
+The user test belongs to 4b, because it includes editing.
 
 Phase 3 met its criterion on 2026-12-27, see
 [the results](design/phase-3-jobs.md#results-of-the-failure-cases).
