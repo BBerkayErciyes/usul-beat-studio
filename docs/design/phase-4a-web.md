@@ -227,3 +227,13 @@ Second round:
 - Download links had the blue of the browser, and could be torn apart by a line break.
 
 Third round: the drum gives room to the trap ring only when there are trap drums, so the 9/8 drum is larger.
+
+## Changes after the first use (phase 4b, part 1)
+
+- 4/4 beats with an open hat have seven rows, and the last ones were below a 900 px window. The grid now takes
+  the height of its rows and the drum fills what is left, so the drum gets smaller and not the grid
+- Play, stop and volume are in a bar above the grid. The bar sticks to the top while the grid scrolls, so play is
+  in reach on a 650 px window and on a phone
+- The settings are headed "Settings for the next beat". When their rhythm differs from the open beat, a note
+  says so next to the choice
+- `web/e2e/layout.spec.ts` measures the rows, the play button and the space next to the labels

@@ -1,4 +1,11 @@
-import { QueryClient, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import {
+  QueryClient,
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { patternFromMidi } from '../beat/pattern.ts'
 import { isFinal, type BeatRequest, type Job } from './beatApi.ts'
@@ -69,22 +76,22 @@ function store(client: QueryClient, job: Job): void {
   )
 }
 
-/** A job that stays current until it is final. */
-export function useJob(id: string) {
+/** A job that stays current until it is final. Without an id nothing is asked. */
+export function useJob(id: string | null) {
   const api = useApi()
   const client = useQueryClient()
   const [connected, setConnected] = useState(true)
   const query = useQuery({
-    queryKey: jobKey(id),
-    queryFn: async ({ signal }) => newest(client, await api.getJob(id, signal)),
+    queryKey: jobKey(id ?? ''),
+    queryFn: id === null ? skipToken : async ({ signal }) => newest(client, await api.getJob(id, signal)),
     staleTime: Infinity,
     ...untilItAnswers,
   })
   const isOpen = query.data !== undefined && !isFinal(query.data)
 
   useEffect(() => {
-    if (!isOpen) return
-    return api.followJob(id, {
+    if (!isOpen || id === null) return
+    const stop = api.followJob(id, {
       onJob: (job) => {
         store(client, job)
         if (isFinal(job)) void client.invalidateQueries({ queryKey: JOBS })
@@ -93,6 +100,10 @@ export function useJob(id: string) {
       // Asking once more puts the reason into the query.
       onError: () => void client.invalidateQueries({ queryKey: jobKey(id) }),
     })
+    return () => {
+      stop()
+      setConnected(true)
+    }
   }, [api, client, id, isOpen])
 
   return { ...query, connected }

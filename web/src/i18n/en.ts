@@ -30,6 +30,9 @@ export const en = {
   drum: (meter: string, grouping: string) => `One bar of ${meter}, counted in groups of ${grouping}`,
 
   settings: 'Settings',
+  nextBeat: 'Settings for the next beat',
+  otherRhythmOpen: (rhythm: string) =>
+    `The open beat is still ${rhythm}. This choice is for the next one, make a new beat to hear it.`,
   rhythm: 'Rhythm',
   tempo: 'Tempo',
   tempoUnit: 'Counted note',

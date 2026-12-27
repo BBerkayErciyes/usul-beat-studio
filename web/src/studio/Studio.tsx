@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { BeatRequest } from '../api/beatApi.ts'
 import { ApiError } from '../api/errors.ts'
-import { useCreateBeat, useRetry, useUsuls } from '../api/queries.ts'
+import { useCreateBeat, useJob, useRetry, useUsuls } from '../api/queries.ts'
 import { LoopPlayer } from '../audio/loopPlayer.ts'
 import { BARS } from '../beat/pattern.ts'
 import { createTimeline, parseMeter } from '../beat/timeline.ts'
@@ -49,6 +49,7 @@ export function Studio() {
   const retry = useRetry()
   const usuls = useUsuls()
   const [beatId, openBeat] = useOpenBeat()
+  const job = useJob(beatId)
   const [edited, setEdited] = useState<Settings | null>(null)
   const create = useCreateBeat(openBeat)
   const [volume, setVolume] = useState(DEFAULTS.volume)
@@ -107,6 +108,7 @@ export function Studio() {
           <OpenBeat
             key={beatId}
             id={beatId}
+            job={job}
             usuls={usuls.data}
             player={player}
             volume={volume}
@@ -158,6 +160,7 @@ export function Studio() {
               onChange={change}
               refused={refusedFields(create.error)}
               busy={create.isPending}
+              openUsul={usuls.data.find((each) => each.id === job.data?.usulId)}
               onSubmit={() => make(toRequest(settings))}
             />
             <RecentBeats

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { fileUrl, isFinal, type BeatRequest, type Job, type Usul } from '../api/beatApi.ts'
-import { useJob, usePattern, useRetry, useSound } from '../api/queries.ts'
+import { usePattern, useRetry, useSound, type useJob } from '../api/queries.ts'
 import type { LoopPlayer } from '../audio/loopPlayer.ts'
 import { BARS } from '../beat/pattern.ts'
 import { barSeconds, createTimeline, parseMeter, type Timeline } from '../beat/timeline.ts'
@@ -31,10 +31,11 @@ type Common = {
   onLockSeed: (seed: number) => void
 }
 
-export function OpenBeat({ id, usuls, ...common }: Common & { id: string; usuls: readonly Usul[] }) {
+type OpenProps = Common & { id: string; job: ReturnType<typeof useJob>; usuls: readonly Usul[] }
+
+export function OpenBeat({ id, job, usuls, ...common }: OpenProps) {
   const t = useTexts()
   const retry = useRetry()
-  const job = useJob(id)
   const usul = usuls.find((each) => each.id === job.data?.usulId)
   const timeline = useMemo(() => createTimeline(parseMeter(usul?.meter ?? '4/4'), usul?.grouping ?? [], BARS), [usul])
   const problem = job.error ?? (job.data ? null : job.failureReason)
@@ -168,23 +169,6 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
           </Notice>
         )}
 
-        <div className={styles.transport}>
-          <button type="button" className={styles.play} aria-keyshortcuts="Space" disabled={!sound.data} onClick={toggle}>
-            <svg viewBox="-12 -12 24 24" aria-hidden="true">
-              <path d={isPlaying ? 'M-7-7H7V7H-7Z' : 'M-5-9L10 0L-5 9Z'} />
-            </svg>
-            {isPlaying ? t.stop : sound.isPending ? t.loadingSound : t.play}
-          </button>
-          <Slider
-            label={t.volume}
-            value={volume}
-            min={0}
-            max={1}
-            hideValue
-            onChange={onVolume}
-          />
-        </div>
-
         <dl className={styles.facts}>
           <div>
             <dt>{t.tempo}</dt>
@@ -230,6 +214,22 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
           </span>
         </div>
       </Stage>
+      <div className={styles.transport}>
+        <button type="button" className={styles.play} aria-keyshortcuts="Space" disabled={!sound.data} onClick={toggle}>
+          <svg viewBox="-12 -12 24 24" aria-hidden="true">
+            <path d={isPlaying ? 'M-7-7H7V7H-7Z' : 'M-5-9L10 0L-5 9Z'} />
+          </svg>
+          {isPlaying ? t.stop : sound.isPending ? t.loadingSound : t.play}
+        </button>
+        <Slider
+          label={t.volume}
+          value={volume}
+          min={0}
+          max={1}
+          hideValue
+          onChange={onVolume}
+        />
+      </div>
       <Grid
         timeline={timeline}
         notes={notes}

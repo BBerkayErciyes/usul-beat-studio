@@ -24,13 +24,15 @@ type Props = {
   /** Fields that the server refused. */
   refused: readonly InvalidField[]
   busy: boolean
+  /** The rhythm of the beat on the stage. */
+  openUsul?: Usul
   onSubmit: () => void
 }
 
 const UNITS: readonly TempoUnit[] = ['quarter', 'eighth']
 const AMOUNTS = ['density', 'variation', 'groove'] as const
 
-export function SettingsPanel({ usuls, settings, onChange, refused, busy, onSubmit }: Props) {
+export function SettingsPanel({ usuls, settings, onChange, refused, busy, openUsul, onSubmit }: Props) {
   const t = useTexts()
   // A field is judged after it was left, not while a number is being typed.
   const [visited, setVisited] = useState<ReadonlySet<InvalidField>>(new Set())
@@ -49,7 +51,8 @@ export function SettingsPanel({ usuls, settings, onChange, refused, busy, onSubm
   }
 
   return (
-    <form className={styles.panel} onSubmit={submit} noValidate aria-label={t.settings}>
+    <form className={styles.panel} onSubmit={submit} noValidate aria-labelledby="next-beat">
+      <h2 id="next-beat">{t.nextBeat}</h2>
       <fieldset>
         <legend>{t.rhythm}</legend>
         {usuls.map((each) => (
@@ -68,6 +71,9 @@ export function SettingsPanel({ usuls, settings, onChange, refused, busy, onSubm
           </label>
         ))}
       </fieldset>
+      <p className={styles.note} role="status">
+        {openUsul && openUsul.id !== usul.id && t.otherRhythmOpen(t.rhythms[openUsul.id]?.title ?? openUsul.name)}
+      </p>
 
       <div className={styles.tempo}>
         <label htmlFor="bpm">{t.tempo}</label>

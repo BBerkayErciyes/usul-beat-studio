@@ -31,6 +31,9 @@ export const tr: Texts = {
   drum: (meter, grouping) => `${meter} bir ölçü, ${grouping} diye sayılır`,
 
   settings: 'Ayarlar',
+  nextBeat: 'Sıradaki beatin ayarları',
+  otherRhythmOpen: (rhythm) =>
+    `Açık olan beat hâlâ ${rhythm}. Bu seçim sıradaki beat için, duymak için yeni bir beat oluştur.`,
   rhythm: 'Ritim',
   tempo: 'Tempo',
   tempoUnit: 'Sayılan nota',
@@ -68,7 +71,7 @@ export const tr: Texts = {
   stop: 'Durdur',
   loadingSound: 'Ses yükleniyor',
   volume: 'Ses',
-  anotherTake: 'Yeni yorum',
+  anotherTake: 'Bir tane daha',
   keepSeed: "Bu seed'i kilitle",
   seedKept: 'Ayarlarda kilitli',
   downloadMidi: 'MIDI indir',
@@ -76,7 +79,7 @@ export const tr: Texts = {
 
   grid: 'Sekiz ölçü',
   bar: (bar) => `${bar}. ölçü`,
-  fill: 'geçiş',
+  fill: 'atak',
   startAt: (bar) => `${bar}. ölçüden başla`,
 
   recent: 'Son beatler',
@@ -139,15 +142,15 @@ export const tr: Texts = {
     },
     GENERATION_FAILED: {
       title: 'Kalıp yazılamadı',
-      text: 'Yeni bir yorum oluştur. Aynı ayarları ve yeni bir seed kullanır.',
+      text: 'Bir tane daha oluştur. Aynı ayarları ve yeni bir seed kullanır.',
     },
     RENDERING_FAILED: {
       title: 'Ses işlenemedi',
-      text: 'Yeni bir yorum oluştur. Aynı ayarları ve yeni bir seed kullanır.',
+      text: 'Bir tane daha oluştur. Aynı ayarları ve yeni bir seed kullanır.',
     },
     WORKER_CRASHED: {
       title: 'Worker bu beatte birkaç kez durdu',
-      text: 'Yeni bir yorum oluştur. Aynı ayarları ve yeni bir seed kullanır.',
+      text: 'Bir tane daha oluştur. Aynı ayarları ve yeni bir seed kullanır.',
     },
     STORAGE_FAILED: {
       title: 'Dosyalar kaydedilemedi',
