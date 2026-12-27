@@ -1,0 +1,13 @@
+# Example of the file format. This is NOT a traditional pattern.
+# The strokes only mark where each beat group starts.
+name: "Format example, 9/8 grouped 2+2+2+3"
+meter: "9/8"
+grouping: [2, 2, 2, 3]
+steps: 18
+strokes:
+  - { step: 0, stroke: dum, accent: true }
+  - { step: 4, stroke: tek }
+  - { step: 8, stroke: tek }
+  - { step: 12, stroke: tek }
+source: "Placeholder written for this repository. Not taken from a musician or a publication."
+verified_by_musician: false

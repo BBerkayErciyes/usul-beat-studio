@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/usul-template.v1.schema.json",
+  "title": "Usul template",
+  "description": "One bar of an usul. The template id is the file name without its extension.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "meter",
+    "grouping",
+    "steps",
+    "strokes",
+    "source",
+    "verified_by_musician"
+  ],
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "meter": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]?/(2|4|8|16)$",
+      "description": "Quoted time signature, for example \"9/8\"."
+    },
+    "grouping": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer", "minimum": 1, "maximum": 4 },
+      "description": "Beat groups in order. The sum must equal the meter numerator."
+    },
+    "steps": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 192,
+      "description": "Equal grid steps per bar. Must be a multiple of the meter numerator."
+    },
+    "strokes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["step", "stroke"],
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based grid step, lower than steps."
+          },
+          "stroke": {
+            "enum": ["dum", "tek", "ka"],
+            "description": "dum: low stroke. tek: high stroke, strong hand. ka: high stroke, weak hand."
+          },
+          "accent": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Where the pattern comes from: a publication, a named musician, or a statement that it is a placeholder."
+    },
+    "verified_by_musician": {
+      "type": "boolean",
+      "description": "True only after a musician who plays the style has checked the pattern."
+    }
+  }
+}
