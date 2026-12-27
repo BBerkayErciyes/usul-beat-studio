@@ -1,0 +1,17 @@
+# Every dataset, sample pack and other external source used for training or rendering.
+# Policy: docs/adr/0006-data-licensing-policy.md
+# Checked in CI by: usul-ml-check-manifest
+sources:
+  - name: Groove MIDI Dataset v1.0.0 (MIDI only)
+    url: https://magenta.tensorflow.org/datasets/groove
+    license: CC-BY-4.0
+    commercial_use: true
+    attribution: >-
+      Groove MIDI Dataset by Google LLC, licensed under CC BY 4.0
+      (https://creativecommons.org/licenses/by/4.0/). Jon Gillick, Adam Roberts, Jesse Engel, Douglas Eck
+      and David Bamman, "Learning to Groove with Inverse Sequence Transformations", ICML 2019.
+    checksum: sha256:651cbc524ffb891be1a3e46d89dc82a1cecb09a57c748c7b45b844c4841dcc1e
+    notes: >-
+      License read on the official page on 2026-12-27. The checksum is for groove-v1.0.0-midionly.zip and
+      matches both the page and a downloaded copy. Drum kit performances, no darbuka. Of 1150 files, 1138
+      are in 4/4 and none is in 9/8.
