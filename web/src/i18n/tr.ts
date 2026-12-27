@@ -1,0 +1,168 @@
+import type { Texts } from './en.ts'
+
+export const tr: Texts = {
+  title: 'Usul beat studio',
+  language: 'Dil',
+  loading: 'Yükleniyor',
+  tryAgain: 'Tekrar dene',
+  close: 'Kapat',
+
+  rhythms: {
+    'roman-9-8-2223': { title: 'Roman 9/8', detail: 'İki dümlü biçim' },
+    'darbuka-4-4-maqsum': { title: 'Darbuka 4/4', detail: 'Maksum (düyek), trap davullarıyla' },
+  },
+  strokes: {
+    dum: 'Düm',
+    tek: 'Tek',
+    ka: 'Ka',
+    kick: 'Kick',
+    snare: 'Trampet',
+    clap: 'Clap',
+    closed_hat: 'Hat',
+    open_hat: 'Açık hat',
+  },
+  notReviewed: 'Bu kalıbı henüz bir müzisyen incelemedi. Yayımlanmış kaynaklara dayanıyor.',
+
+  empty: 'Ayarları seç ve bir beat oluştur. Her vuruşu çalındığı yerde göreceksin: düm derinin ortasında, tek ve ka kenarda.',
+  drum: (meter, grouping) => `${meter} bir ölçü, ${grouping} diye sayılır`,
+
+  settings: 'Ayarlar',
+  rhythm: 'Ritim',
+  tempo: 'Tempo',
+  tempoUnit: 'Sayılan nota',
+  perMinute: { quarter: 'dörtlük / dakika', eighth: 'sekizlik / dakika' },
+  units: { quarter: 'Dörtlük', eighth: 'Sekizlik' },
+  range: (min, max) => `${min} ile ${max} arası`,
+  tempoInvalid: (min, max) => `${min} ile ${max} arasında bir tam sayı gir.`,
+  density: 'Yoğunluk',
+  densityHint: 'Boşlukları kaç hafif vuruş dolduruyor',
+  variation: 'Çeşitlilik',
+  variationHint: 'Ölçüler birbirinden ne kadar farklı',
+  groove: 'Groove',
+  grooveHint: 'Zamanlama ve ses şiddeti ızgaradan ne kadar ayrılıyor',
+  seed: 'Seed',
+  lockSeed: "Seed'i kilitle",
+  seedHint: 'Kapalıyken her beat yeni bir seed alır.',
+  seedInvalid: (max) => `0 ile ${max} arasında bir tam sayı gir.`,
+  make: 'Beat oluştur',
+  making: 'Gönderiliyor',
+
+  states: {
+    QUEUED: 'Sırasını bekliyor',
+    GENERATING: 'Kalıp yazılıyor',
+    RENDERING: 'Ses işleniyor',
+    COMPLETED: 'Hazır',
+    FAILED: 'Başarısız',
+  },
+  attempt: (attempt) => `${attempt}. deneme. Önceki tamamlanmadı.`,
+  slow: 'Bu, normalden uzun sürüyor. Beat sırasını kaybetmez, son beatlerde bulabilirsin. Hiçbir şey olmazsa worker çalışıyor mu diye bak.',
+  reconnecting: 'Bağlantı koptu. Sayfa kendisi yeniden bağlanıyor.',
+
+  play: 'Çal',
+  stop: 'Durdur',
+  spaceHint: 'veya boşluk tuşu',
+  loadingSound: 'Ses yükleniyor',
+  volume: 'Ses',
+  anotherTake: 'Yeni yorum',
+  keepSeed: "Bu seed'i kilitle",
+  seedKept: 'Ayarlarda kilitli',
+  downloadMidi: 'MIDI indir',
+  downloadWav: 'WAV indir',
+
+  grid: 'Sekiz ölçü',
+  bar: (bar) => `${bar}. ölçü`,
+  fill: 'geçiş',
+  startAt: (bar) => `${bar}. ölçüden başla`,
+
+  recent: 'Son beatler',
+  noRecent: 'Beatlerin burada listelenecek.',
+  open: (beat) => `Aç: ${beat}`,
+  reuse: 'Ayarları kullan',
+  reuseOf: (beat) => `Şu beatin ayarlarını kullan: ${beat}`,
+
+  code: (code) => `Kod: ${code}`,
+  unreachable: {
+    title: 'Sunucu yanıt vermiyor',
+    text: 'Backend çalışıyor mu bak, sonra tekrar dene. Ayarların duruyor.',
+  },
+  unknownProblem: {
+    title: 'Sunucu bunu yapamadı',
+    text: "Tekrar dene. Yine olursa backend log'unda bu kodu ara.",
+  },
+  problems: {
+    INVALID_REQUEST: {
+      title: 'Sunucu ayarları kabul etmedi',
+      text: "Tempo ve seed'i kontrol et, sonra beati yeniden oluştur.",
+    },
+    TEMPO_OUT_OF_RANGE: {
+      title: 'Bu tempo aralığın dışında',
+      text: 'Alanın yanındaki aralıktan bir tempo seç.',
+    },
+    UNKNOWN_USUL: {
+      title: 'Bu ritim artık yok',
+      text: 'Sayfayı yenile ve başka bir ritim seç.',
+    },
+    TOO_MANY_ACTIVE_JOBS: {
+      title: 'Aynı anda çok fazla beat oluşturuluyor',
+      text: 'Biri bitene kadar bekle, sonra tekrar dene.',
+    },
+    JOB_NOT_FOUND: {
+      title: 'Böyle bir beat yok',
+      text: 'Yeni bir beat oluştur veya son beatlerden birini aç.',
+    },
+    STORAGE_UNAVAILABLE: {
+      title: 'Dosyalar şu an okunamıyor',
+      text: 'Depolama çalışıyor mu bak, sonra tekrar dene. Beat kaybolmadı.',
+    },
+    SERVICE_UNAVAILABLE: {
+      title: 'Sunucu hazır değil',
+      text: 'Veritabanı çalışıyor mu bak, sonra tekrar dene. Ayarların duruyor.',
+    },
+  },
+  failures: {
+    INVALID_REQUEST: {
+      title: 'Worker bu beati kabul etmedi',
+      text: 'Backend ve worker sürümleri farklı olabilir. İkisini de yeniden derle, sonra tekrar dene.',
+    },
+    UNKNOWN_USUL: {
+      title: 'Worker bu ritmi tanımıyor',
+      text: 'Backend ve worker sürümleri farklı olabilir. İkisini de yeniden derle, sonra tekrar dene.',
+    },
+    MESSAGE_REJECTED: {
+      title: 'Worker isteği okuyamadı',
+      text: 'Backend ve worker sürümleri farklı olabilir. İkisini de yeniden derle, sonra tekrar dene.',
+    },
+    GENERATION_FAILED: {
+      title: 'Kalıp yazılamadı',
+      text: 'Yeni bir yorum oluştur. Aynı ayarları ve yeni bir seed kullanır.',
+    },
+    RENDERING_FAILED: {
+      title: 'Ses işlenemedi',
+      text: 'Yeni bir yorum oluştur. Aynı ayarları ve yeni bir seed kullanır.',
+    },
+    WORKER_CRASHED: {
+      title: 'Worker bu beatte birkaç kez durdu',
+      text: 'Yeni bir yorum oluştur. Aynı ayarları ve yeni bir seed kullanır.',
+    },
+    STORAGE_FAILED: {
+      title: 'Dosyalar kaydedilemedi',
+      text: 'Depolama çalışıyor mu bak, sonra tekrar dene.',
+    },
+    TIMED_OUT: {
+      title: 'Beat çok uzun sürdü',
+      text: 'Worker çalışıyor mu bak, sonra tekrar dene.',
+    },
+    INTERNAL_ERROR: {
+      title: 'Worker içinde bir hata oluştu',
+      text: "Tekrar dene. Yine olursa worker log'una bak.",
+    },
+  },
+  decodeFailed: {
+    title: 'Bu tarayıcı sesi çalamıyor',
+    text: 'WAV dosyasını indir ve başka bir programda aç.',
+  },
+  strokesUnreadable: {
+    title: 'Vuruşlar gösterilemiyor',
+    text: 'MIDI dosyası okunamıyor. Beati yine de çalabilir ve indirebilirsin.',
+  },
+}

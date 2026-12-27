@@ -1,0 +1,15 @@
+import type { Tempo } from '../api/beatApi.ts'
+
+/** The first values of the form. This is the only place to tune them. Limits come from the backend. */
+export const DEFAULTS = {
+  usulId: 'roman-9-8-2223',
+  density: 0.5,
+  variation: 0.4,
+  groove: 0.5,
+  /** A rhythm that is not listed starts in the middle of its range. */
+  tempo: {
+    'roman-9-8-2223': { bpm: 110, unit: 'quarter' },
+    'darbuka-4-4-maqsum': { bpm: 95, unit: 'quarter' },
+  } as Readonly<Record<string, Tempo>>,
+  volume: 0.8,
+}

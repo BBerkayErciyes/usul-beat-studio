@@ -158,7 +158,7 @@ For phase 4b this is not enough: to edit a stroke and keep the groove, the page 
 - Position = (`currentTime` − start − output latency + offset) modulo the loop length. `outputLatency` is used where
   it exists, `baseLatency` otherwise. `requestAnimationFrame` only asks for the position, it does not count time.
 - One player exists per page. Opening another beat stops it, and a decode that finishes too late is ignored.
-- Start and stop have a 10 ms fade against clicks. Volume is a gain node with a squared curve.
+- A fade of 3 ms at the start and 10 ms at the stop avoids clicks. Volume is a gain node with a squared curve.
 - Space plays and stops. It keeps its normal meaning in a text field and on a control that was reached with the
   keyboard. After a mouse click on a button, space still plays.
 
