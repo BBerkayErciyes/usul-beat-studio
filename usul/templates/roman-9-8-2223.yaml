@@ -1,0 +1,43 @@
+# Counts below are eighth notes. One step is a 16th note, so count n is on step 2 * (n - 1).
+# Anchors: D . D . T . T T .
+# Density values, tempo range and fill zones are choices of this project, not taken from a source.
+# Comparison of the sources: docs/design/phase-1-generator.md
+format_version: 2
+name: "Roman 9/8, two-dum form, 2+2+2+3"
+version: 1
+meter: "9/8"
+grouping: [2, 2, 2, 3]
+steps: 18
+tempo: { unit: quarter, min: 60, max: 160 }
+anchors:
+  - { step: 0, stroke: dum, accent: true } # 1
+  - { step: 4, stroke: dum } # 3
+  - { step: 8, stroke: tek } # 5
+  - { step: 12, stroke: tek, accent: true } # 7
+  - { step: 14, stroke: tek } # 8
+optional:
+  - { step: 10, stroke: tek, density: 0.2 }
+  - { step: 11, stroke: ka, density: 0.3 }
+  - { step: 9, stroke: ka, density: 0.5 }
+  - { step: 6, stroke: tek, density: 0.45 }
+  - { step: 7, stroke: ka, density: 0.6 }
+  - { step: 2, stroke: dum, density: 0.75 }
+  - { step: 16, stroke: tek, density: 0.9 }
+  - { step: 17, stroke: ka, density: 0.95 }
+fills:
+  short: { from: 8, to: 12 }
+  big: { from: 2, to: 12 }
+sources:
+  - title: "Darbukastan Hafla Songbook, spring 2025, PDF page 23, \"Gypsy 9\""
+    url: https://darbukastan.com/wp-content/uploads/2025/03/DID-Hafla-Songbook-spring-2025-small.pdf
+    note: "All anchors, and the fillers on 4, 6 and 9. The dum on 2 is from its variant with three dums."
+  - title: "Baba Yaga Music, rhythm diagrams, \"Romany 9\""
+    url: https://www.babayagamusic.com/Music/oriental-dance-rhythm-diagrams-and-descriptions.htm
+    note: "All anchors, the fillers on 5 and 6 and the dum on 2. Keeps 9 silent."
+  - title: "Aydın, E. (2016). The cultural significance of the Turkish 9 rhythm. IJHS 13(1), p. 2274, table 4"
+    url: https://www.j-humansciences.com/index.php/IJHS/article/download/3785/1788/12460
+    note: "Same anchor positions and the same ending. DIFFERS: tek on 3 and dum on 5 (usul Evfer)."
+  - title: "Ritmik, Roman Havası: 9/8'in Darbukadaki Hali"
+    url: https://ritmik.net/tr/blog/roman-havasi-9-8
+    note: "Grouping 2+2+2+3, dum on 3 and silence on 9. DIFFERS: dum on 5, plain teks on 2 and 4."
+verified_by_musician: false

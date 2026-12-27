@@ -1,0 +1,37 @@
+# One step is a 16th note. Anchors in eighth notes: D T . T D . T .
+# Density values, tempo range and fill zones are choices of this project, not taken from a source.
+# Comparison of the sources: docs/design/phase-1-generator.md
+format_version: 2
+name: "Darbuka 4/4, maqsum (duyek)"
+version: 1
+meter: "4/4"
+grouping: [2, 2]
+steps: 16
+tempo: { unit: quarter, min: 60, max: 170 }
+anchors:
+  - { step: 0, stroke: dum, accent: true }
+  - { step: 2, stroke: tek }
+  - { step: 6, stroke: tek }
+  - { step: 8, stroke: dum, accent: true }
+  - { step: 12, stroke: tek }
+optional:
+  - { step: 14, stroke: tek, density: 0.35 }
+  - { step: 15, stroke: ka, density: 0.25 }
+  - { step: 4, stroke: tek, density: 0.55 }
+  - { step: 5, stroke: ka, density: 0.45 }
+  - { step: 10, stroke: tek, density: 0.8 }
+  - { step: 11, stroke: ka, density: 0.65 }
+fills:
+  short: { from: 12, to: 16 }
+  big: { from: 8, to: 16 }
+sources:
+  - title: "Jas, Middle Eastern Rhythms FAQ, \"maqsuum 4/4\", basic, filled and accented form"
+    url: https://khafif.pages.dev/rhy
+    note: "All anchors and all fillers."
+  - title: "Frishkopf, M. (2009). Some Arab rhythmic cycles, University of Alberta, \"Maqsum (wahda wa nisf, duwayk)\""
+    url: https://sites.ualberta.ca/~michaelf/Theory/Durub%20chart%20rev%202009.pdf
+    note: "All anchors. Gives duwayk as another name."
+  - title: "Ritmik, Darbuka Ritimleri, \"Maksum\""
+    url: https://ritmik.net/tr/blog/darbuka-ritimleri
+    note: "All anchors. Says that the pattern is also common in Turkish popular music."
+verified_by_musician: false

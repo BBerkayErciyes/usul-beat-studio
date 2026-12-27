@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/usul-template.v2.schema.json",
+  "title": "Usul template, format 2",
+  "description": "One bar of an usul that the pattern generator can play. The template id is the file name without its extension.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "name",
+    "version",
+    "meter",
+    "grouping",
+    "steps",
+    "tempo",
+    "anchors",
+    "optional",
+    "fills",
+    "sources",
+    "verified_by_musician"
+  ],
+  "properties": {
+    "format_version": { "const": 2 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Raised with every change to this template after a release has used it."
+    },
+    "meter": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]?/(2|4|8|16)$",
+      "description": "Quoted time signature, for example \"9/8\"."
+    },
+    "grouping": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer", "minimum": 1, "maximum": 4 },
+      "description": "Beat groups in order. The sum must equal the meter numerator."
+    },
+    "steps": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 192,
+      "description": "Equal grid steps per bar. Must be a multiple of the meter numerator."
+    },
+    "tempo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "min", "max"],
+      "properties": {
+        "unit": {
+          "enum": ["quarter", "eighth"],
+          "description": "The note value that min and max count per minute."
+        },
+        "min": { "type": "integer", "minimum": 20, "maximum": 480 },
+        "max": { "type": "integer", "minimum": 20, "maximum": 480 }
+      }
+    },
+    "anchors": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Strokes that are in every bar. Every group start needs one.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["step", "stroke"],
+        "properties": {
+          "step": { "$ref": "#/$defs/step" },
+          "stroke": { "$ref": "#/$defs/stroke" },
+          "accent": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    "optional": {
+      "type": "array",
+      "description": "Strokes that the generator may add on steps without an anchor.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["step", "stroke", "density"],
+        "properties": {
+          "step": { "$ref": "#/$defs/step" },
+          "stroke": { "$ref": "#/$defs/stroke" },
+          "density": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "description": "The density from which the main phrase has this stroke. The seed moves it a little."
+          }
+        }
+      }
+    },
+    "fills": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["short", "big"],
+      "properties": {
+        "short": { "$ref": "#/$defs/zone" },
+        "big": { "$ref": "#/$defs/zone" }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Where the anchors and optional strokes come from.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "note"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "pattern": "^https://" },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What the source supports, and where it differs."
+          }
+        }
+      }
+    },
+    "verified_by_musician": {
+      "type": "boolean",
+      "description": "True only after a musician who plays the style has checked the pattern."
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Zero-based grid step, lower than steps."
+    },
+    "stroke": {
+      "enum": ["dum", "tek", "ka"],
+      "description": "dum: low stroke. tek: high stroke, strong hand. ka: high stroke, weak hand."
+    },
+    "zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to"],
+      "description": "Steps that a fill may use: from is included, to is not.",
+      "properties": {
+        "from": { "type": "integer", "minimum": 0 },
+        "to": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}
