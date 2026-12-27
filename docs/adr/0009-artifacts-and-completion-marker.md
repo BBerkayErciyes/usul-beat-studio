@@ -21,4 +21,5 @@ The worker has no database access.
 - All downloads pass through the backend. A beat is a few megabytes, so this is acceptable for now. Presigned
   links behind the same URL remain possible.
 - A crash between two uploads leaves files without a marker. The next attempt overwrites them with equal content.
-- If someone deletes only the MIDI or WAV file, the marker is wrong. Nothing in the system does that.
+- If only the MIDI or WAV file is missing, the worker ignores the marker and makes all files again. It does not
+  compare the content with the checksums.

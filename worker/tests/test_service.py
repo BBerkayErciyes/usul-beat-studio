@@ -15,6 +15,7 @@ from testcontainers.core.wait_strategies import HttpWaitStrategy, LogMessageWait
 
 from usul_worker import service as service_module
 from usul_worker.config import Settings
+from usul_worker.export import EncodedBeat
 from usul_worker.job import JobError
 from usul_worker.sampler import Sampler
 from usul_worker.service import EXCHANGE, REQUEST_QUEUE, Service
@@ -269,6 +270,18 @@ def test_unreadable_request_is_dead_lettered_and_the_next_one_works(broker, star
     assert body == b"\x00 not json"
     assert properties.headers["x-first-death-reason"] == "rejected"
     broker.events_until("completed")
+
+
+def test_marker_counts_only_with_both_files(infrastructure, settings):
+    store = S3Store(settings)
+    job_id = str(uuid4())
+    assert store.find(job_id) is None
+    beat = EncodedBeat(b"midi", b"wav", b'{"midi": {"sha256": "a"}, "wav": {"sha256": "b"}}')
+    store.save(job_id, beat)
+    found = store.find(job_id)
+    assert (found.midi.sha256, found.wav.sha256, found.wav.size) == ("a", "b", 3)
+    store._s3.delete_object(Bucket=settings.s3_bucket, Key=found.wav.key)
+    assert store.find(job_id) is None
 
 
 def test_unreachable_storage_is_a_transient_error(settings):

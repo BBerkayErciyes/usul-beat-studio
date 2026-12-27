@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from base64 import b64encode
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -223,10 +224,11 @@ def duplicate(stack: Stack) -> str:
         "payload": body,
         "payload_encoding": "string",
     }
+    login = b64encode(b"usul:usul-local-dev").decode()  # From .env.example.
     request = Request(
         f"http://127.0.0.1:{stack.ports['RABBITMQ_MANAGEMENT_PORT']}/api/exchanges/%2F/usul.messages/publish",
         json.dumps(message).encode(),
-        {"Content-Type": "application/json", "Authorization": "Basic dXN1bDp1c3VsLWxvY2FsLWRldg=="},
+        {"Content-Type": "application/json", "Authorization": f"Basic {login}"},
     )
     with urlopen(request, timeout=10) as response:
         expect(json.loads(response.read())["routed"], "second message is in the queue")
