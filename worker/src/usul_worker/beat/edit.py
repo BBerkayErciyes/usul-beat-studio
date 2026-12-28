@@ -6,6 +6,7 @@ from usul_worker.beat.model import (
     Beat,
     BeatParameters,
     Mix,
+    MixPreset,
     NoteEvent,
     ParameterError,
     Pattern,
@@ -33,13 +34,14 @@ def edited_beat(
     events: list[NoteEvent],
     mix: Mix,
     parent_job_id: str,
+    preset: MixPreset | None = None,
 ) -> Beat:
     """The beat with exactly these events. Raises ParameterError if one breaks the rules."""
     parameters.check_against(usul)
     pattern = Pattern(usul, parameters.tempo, sort_events(events))
     if problem := _problem(pattern, mix):
         raise ParameterError(problem)
-    return Beat(parameters, groove_model, pattern, mix=mix, parent_job_id=parent_job_id)
+    return Beat(parameters, groove_model, pattern, mix=mix, parent_job_id=parent_job_id, preset=preset)
 
 
 def _problem(pattern: Pattern, mix: Mix) -> str | None:

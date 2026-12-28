@@ -15,4 +15,4 @@ class StuckSampler:
 if __name__ == "__main__":
     service.configure_logging()
     settings = Settings(_env_file=None)
-    service.Service(settings, S3Store(settings), StuckSampler()).run()
+    service.Service(settings, S3Store(settings), lambda _: StuckSampler()).run()

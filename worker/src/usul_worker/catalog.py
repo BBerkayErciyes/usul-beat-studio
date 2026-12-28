@@ -1,5 +1,6 @@
 """The kits and mix presets in sound/catalog.yaml, and how each kit is made."""
 
+import threading
 from functools import cache
 from pathlib import Path
 from typing import Annotated
@@ -15,6 +16,7 @@ from usul_worker.synth_kit import DEFAULT_KIT, METAL_KIT, ensure_synth_kit
 
 CATALOG = REPO_ROOT / "sound" / "catalog.yaml"
 RECORDED = REPO_ROOT / "worker" / "recorded"
+_LOADING = threading.Lock()
 SYNTHESIZED = {kit.name: kit for kit in (DEFAULT_KIT, METAL_KIT)}
 
 Id = Annotated[str, Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=64)]
@@ -101,11 +103,16 @@ def catalog() -> Catalog:
     return Catalog()
 
 
-@cache
 def service_kit(kit_id: str) -> Kit:
     """A recorded darbuka gets the trap drums of synth-basic, so these are the same in all kits."""
+    with _LOADING:  # A second thread waits instead of building the same kit.
+        return _load(kit_id)
+
+
+@cache
+def _load(kit_id: str) -> Kit:
     if kit_id not in catalog().kits:
         raise CatalogError(f"there is no kit {kit_id}")
     if kit_id in SYNTHESIZED:
         return load_kit(ensure_synth_kit(kit=SYNTHESIZED[kit_id]))
-    return load_kit(RECORDED / kit_id).with_drums_of(service_kit(DEFAULT_KIT.name))
+    return load_kit(RECORDED / kit_id).with_drums_of(_load(DEFAULT_KIT.name))

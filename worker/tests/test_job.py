@@ -6,13 +6,16 @@ from hashlib import sha256
 import pytest
 from beats import DARBUKA, ROMAN, make_beat
 from job_requests import render_body, request_body
+from test_contracts import validator
 
 from usul_worker import job as job_module
+from usul_worker.catalog import catalog, service_kit
 from usul_worker.cli import main
 from usul_worker.export import encode_beat
 from usul_worker.job import JobError, JobProcessor
 from usul_worker.messages import StoredBeat, StoredFile, read_request
 from usul_worker.sampler import Sampler
+from usul_worker.usul_template import load_usul
 
 
 class MemoryStore:
@@ -52,7 +55,9 @@ def events():
 
 @pytest.fixture
 def processor(store, events, kit):
-    return JobProcessor(store, Sampler(kit), events.append)
+    return JobProcessor(
+        store, lambda name: Sampler(kit if name == "synth-basic" else service_kit(name)), events.append
+    )
 
 
 def steps(events):
@@ -107,6 +112,10 @@ def test_finished_job_is_not_rendered_again(processor, events, monkeypatch):
         ({"usulId": "example-9-8-2223"}, "UNKNOWN_USUL"),
         ({"modelVersion": "rule-v2"}, "INVALID_REQUEST"),
         ({"bpm": 200}, "INVALID_REQUEST"),
+        ({"kit": "synth-clay"}, "INVALID_REQUEST"),
+        ({"kit": "darbuka-deep", "mixPreset": "trap-v3-1"}, "INVALID_REQUEST"),
+        ({"usulId": DARBUKA, "bpm": 95, "mixPreset": "trap-v3-1"}, "INVALID_REQUEST"),
+        ({"usulId": DARBUKA, "bpm": 95, "kit": "darbuka-deep", "mixPreset": "trap-v9-1"}, "INVALID_REQUEST"),
     ],
 )
 def test_wrong_requests_are_permanent_errors(processor, store, changes, code):
@@ -146,6 +155,24 @@ def test_unchanged_edit_makes_the_same_files(processor, store, events, kit, usul
     beat = store.beats[request.job_id]
     assert (beat.midi, beat.wav) == (original.midi, original.wav)
     assert store.kits == {kit.sha256}
+
+
+@pytest.mark.parametrize("usul_id", [ROMAN, DARBUKA])
+@pytest.mark.parametrize("kit_id", catalog().offered)
+def test_a_new_beat_and_its_unchanged_edit_are_equal_with_every_kit(processor, store, usul_id, kit_id):
+    preset = catalog().preset_for(load_usul(usul_id), kit_id)
+    sound = {"kit": kit_id, "mixPreset": preset and preset.id}
+    beat = make_beat(usul_id, bpm=95, seed=9)
+    new = read_request(request_body(usulId=usul_id, bpm=95, seed=9, **sound))
+    again = read_request(render_body(beat, **sound))
+    processor.process(new, 1)
+    processor.process(again, 1)
+    first, second = store.beats[new.job_id], store.beats[again.job_id]
+    assert (first.midi, first.wav) == (second.midi, second.wav)
+    for metadata in (json.loads(first.metadata), json.loads(second.metadata)):
+        assert metadata["kit"]["name"] == kit_id
+        assert (metadata["preset"] or {}).get("id") == sound["mixPreset"]
+        assert list(validator("beat.file.v3").iter_errors(metadata)) == []
 
 
 @pytest.mark.parametrize("changes", [{"modelVersion": "rule-v2"}, {"usulId": ROMAN}])

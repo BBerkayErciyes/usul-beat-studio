@@ -1,14 +1,16 @@
 """One job from request to stored files. Knows neither the message broker nor the storage library."""
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 from typing import Protocol
 
 from usul_worker import metrics
 from usul_worker.beat.edit import edited_beat
 from usul_worker.beat.generate import generate_beat
 from usul_worker.beat.groove import GROOVE_MODELS
-from usul_worker.beat.model import GENERATOR_VERSION, Beat, ParameterError
+from usul_worker.beat.model import GENERATOR_VERSION, Beat, MixPreset, ParameterError, Usul
+from usul_worker.catalog import CatalogError, catalog
 from usul_worker.export import EncodedBeat, encode_beat
 from usul_worker.kit import Kit
 from usul_worker.messages import Event, JobRequest, StoredBeat, completed, progressed
@@ -42,11 +44,17 @@ class BeatStore(Protocol):
         """Store the sounds for the browser unless they are there already."""
         ...
 
+    def keep_kit_list(self, kits: Mapping[str, Kit]) -> None:
+        """Store all kits, and then which files belong to which id."""
+        ...
+
 
 class JobProcessor:
-    def __init__(self, store: BeatStore, sampler: Sampler, publish: Callable[[Event], None]) -> None:
+    def __init__(
+        self, store: BeatStore, sampler_for: Callable[[str], Sampler], publish: Callable[[Event], None]
+    ) -> None:
         self._store = store
-        self._sampler = sampler
+        self._sampler_for = sampler_for
         self._publish = publish
 
     def process(self, request: JobRequest, attempt: int) -> None:
@@ -59,9 +67,9 @@ class JobProcessor:
                 self._publish(progressed(request.job_id, "GENERATING", attempt))
             beat = self._beat(request)
             self._publish(progressed(request.job_id, "RENDERING", attempt))
-            encoded = self._render(beat)
+            sampler, encoded = self._render(beat, request.kit)
             # Before the beat, so whoever can read a beat can also read the sounds it was made with.
-            self._store.keep_kit(self._sampler.kit)
+            self._store.keep_kit(sampler.kit)
             stored = self._store.save(request.job_id, encoded)
         self._publish(completed(request, stored))
 
@@ -75,12 +83,13 @@ class JobProcessor:
             raise JobError("UNKNOWN_USUL", "no playable template with this id")
         try:
             usul, parameters = load_usul(request.usul_id), request.parameters()
+            preset = _preset(usul, request)
             if edit := request.edit:
                 return edited_beat(
-                    usul, parameters, GROOVE_MODEL, list(edit.events), edit.mix, edit.parent_job_id
+                    usul, parameters, GROOVE_MODEL, list(edit.events), edit.mix, edit.parent_job_id, preset
                 )
-            return generate_beat(usul, parameters, GROOVE_MODELS[GROOVE_MODEL])
-        except ParameterError as error:
+            return replace(generate_beat(usul, parameters, GROOVE_MODELS[GROOVE_MODEL]), preset=preset)
+        except (ParameterError, CatalogError) as error:
             raise JobError("INVALID_REQUEST", str(error)) from error
         except UsulTemplateError as error:
             raise JobError("GENERATION_FAILED", "the template is not valid") from error
@@ -89,11 +98,22 @@ class JobProcessor:
         except Exception as error:
             raise JobError("GENERATION_FAILED", "the generator failed") from error
 
-    def _render(self, beat: Beat) -> EncodedBeat:
+    def _render(self, beat: Beat, kit: str) -> tuple[Sampler, EncodedBeat]:
         try:
+            sampler = self._sampler_for(kit)
             with metrics.RENDER_SECONDS.time():
-                return encode_beat(beat, self._sampler)
+                return sampler, encode_beat(beat, sampler)
         except (OSError, MemoryError) as error:
             raise JobError("INTERNAL_ERROR", "system error while rendering", transient=True) from error
         except Exception as error:
             raise JobError("RENDERING_FAILED", "the renderer failed") from error
+
+
+def _preset(usul: Usul, request: JobRequest) -> MixPreset | None:
+    if request.kit not in catalog().kits:
+        raise CatalogError("there is no kit with this id")
+    if request.mix_preset is None:
+        return None
+    if not catalog().allows(usul, request.kit):
+        raise CatalogError("this beat cannot have a mix preset")
+    return catalog().preset(request.mix_preset)

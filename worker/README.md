@@ -33,7 +33,8 @@ to `output/player-files/`. Send the two numbered folders. Do not send the answer
 | `--variation` | Difference between bars, 0 to 1. Default 0.4 |
 | `--groove` | Strength of the groove model, 0 to 1. Default 0.5 |
 | `--groove-model` | `rule-based` (default) or `straight` |
-| `--kit` | Kit folder. Default: the synthesized kit |
+| `--kit` | Id from [sound/catalog.yaml](../sound/catalog.yaml), or a kit folder. Default for `generate`: the default kit of the studio, for the other commands `synth-basic` |
+| `--preset` | Mix preset for 4/4 beats, or `none`. Default: what the studio uses. For `generate` only |
 | `--name`, `--out` | File name and output folder |
 
 ## Kits
