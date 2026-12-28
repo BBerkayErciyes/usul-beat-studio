@@ -19,6 +19,7 @@
 !web/vite.config.ts
 !usul
 !sound
+!models
 !contracts/schemas
 **/__pycache__
 **/.env*

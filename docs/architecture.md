@@ -3,7 +3,8 @@
 This describes the target design. What exists today: the rule based generator with a sampler
 ([design](design/phase-1-generator.md)), the job API, messaging and storage around it
 ([design](design/phase-3-jobs.md)), the web studio ([design](design/phase-4a-web.md)), editing
-([design](design/phase-4b-editing.md)) and a static demo ([design](design/showcase-demo.md)). There is no trained groove model yet. The [roadmap](roadmap.md) says when the rest is built.
+([design](design/phase-4b-editing.md)) and a static demo ([design](design/showcase-demo.md)). A trained model can write the drum kit of a 4/4 beat. There is no trained groove
+model for the darbuka yet. The [roadmap](roadmap.md) says when the rest is built.
 
 ## Components
 
@@ -38,6 +39,11 @@ flowchart LR
 The template is rule based and fixes the meter. The groove model moves notes in time and changes their
 velocity. It does not add, remove or reorder notes, so it cannot break the meter. Reasons:
 [ADR 0003](adr/0003-two-stage-generation.md).
+
+A 4/4 beat can take its drum kit from a learned model instead of the trap rules
+([design](design/phase-2-learned-drums.md), [ADR 0013](adr/0013-learned-drum-layer.md)). The darbuka is taken from the
+finished beat with trap drums, so it is the same either way. The model has its own id, computes with integers and is
+read from `models/`.
 
 The step from pattern to audio sits behind an interface. The sampler is the first implementation. An audio
 model such as ACE-Step could be another one, but nothing may require it.
@@ -121,7 +127,8 @@ stateDiagram-v2
 ## Reproducibility
 
 Each job stores the usul id, tempo, bar count, seed, model version, kit and mix preset. The model version names a
-complete generator release: rules, weights and usul templates. If any of these changes, the model version changes. The
+complete generator release: rules, weights and usul templates. A beat with learned drums also stores the style and the
+id of the drum model, and an id never changes its output. If any of these changes, the model version changes. The
 kit and the preset name the sound. An id never changes its sound, see [ADR 0011](adr/0011-kits-and-mix-presets.md). For an
 edited beat the input is its list of events, its sound controls, its kit and its preset. The same input must give the same MIDI bytes. For WAV this holds only with the same renderer
 version and platform, because of floating point differences.

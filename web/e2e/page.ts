@@ -14,6 +14,13 @@ export async function make(page: Page, options: { rhythm: RegExp; seed?: number 
   await page.getByRole('button', { name: 'Make beat' }).click()
 }
 
+/** Chooses learned drums for the next beats. The rhythm must be one with a drum kit. */
+export async function chooseLearnedDrums(page: Page, style: string): Promise<void> {
+  await page.getByRole('radio', { name: /4\/4/ }).check({ force: true })
+  await page.getByRole('radio', { name: 'Learned (experimental)' }).check({ force: true })
+  await page.getByRole('radio', { name: style, exact: true }).check({ force: true })
+}
+
 /** Makes a beat and waits until it is open. Before that, the page still shows the beat of before. */
 export async function makeAndOpen(page: Page, options: Parameters<typeof make>[1]): Promise<void> {
   const before = page.url()

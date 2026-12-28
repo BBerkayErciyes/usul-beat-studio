@@ -5,9 +5,10 @@ from collections.abc import Callable, Mapping
 from typing import Protocol
 
 from usul_worker import metrics
+from usul_worker.beat.learned import DrumModel
 from usul_worker.beat.model import GENERATOR_VERSION, Beat, MixPreset, ParameterError, Usul
 from usul_worker.beat.request import JobRequest, beat_of
-from usul_worker.catalog import CatalogError, catalog
+from usul_worker.catalog import CatalogError, catalog, service_drum_model
 from usul_worker.export import EncodedBeat, encode_beat
 from usul_worker.kit import Kit
 from usul_worker.messages import Event, StoredBeat, completed, progressed
@@ -78,7 +79,7 @@ class JobProcessor:
             raise JobError("UNKNOWN_USUL", "no playable template with this id")
         try:
             usul = load_usul(request.usul_id)
-            return beat_of(request, usul, _preset(usul, request))
+            return beat_of(request, usul, _preset(usul, request), _drum_models(request))
         except (ParameterError, CatalogError) as error:
             raise JobError("INVALID_REQUEST", str(error)) from error
         except UsulTemplateError as error:
@@ -97,6 +98,13 @@ class JobProcessor:
             raise JobError("INTERNAL_ERROR", "system error while rendering", transient=True) from error
         except Exception as error:
             raise JobError("RENDERING_FAILED", "the renderer failed") from error
+
+
+def _drum_models(request: JobRequest) -> dict[str, DrumModel]:
+    """The model that the request needs. An edited beat needs none, its events are there."""
+    if request.drums is None or request.edit is not None:
+        return {}
+    return {request.drums.model: service_drum_model(request.drums.model)}
 
 
 def _preset(usul: Usul, request: JobRequest) -> MixPreset | None:

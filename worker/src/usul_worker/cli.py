@@ -7,9 +7,16 @@ from pathlib import Path
 
 from usul_worker.beat.generate import generate_beat
 from usul_worker.beat.groove import GROOVE_MODELS
-from usul_worker.beat.model import GENERATOR_VERSION, BeatParameters, ParameterError, Tempo, TempoUnit
+from usul_worker.beat.model import (
+    GENERATOR_VERSION,
+    BeatParameters,
+    LearnedDrums,
+    ParameterError,
+    Tempo,
+    TempoUnit,
+)
 from usul_worker.beat.trap import has_trap_layer
-from usul_worker.catalog import CatalogError, catalog, service_kit
+from usul_worker.catalog import CatalogError, catalog, service_drum_model, service_kit
 from usul_worker.config import REPO_ROOT
 from usul_worker.export import export_beat
 from usul_worker.kit import Kit, KitError, load_kit
@@ -41,6 +48,10 @@ def _parser() -> argparse.ArgumentParser:
     one.add_argument("--variation", type=float, default=0.4, help="difference between bars, 0 to 1")
     one.add_argument("--groove", type=float, default=0.5, help="strength of the groove model, 0 to 1")
     one.add_argument("--groove-model", choices=sorted(GROOVE_MODELS), default="rule-based")
+    one.add_argument("--drums", choices=("trap", "learned"), default="trap", help="4/4: who writes the kit")
+    one.add_argument(
+        "--drum-style", choices=("rock", "funk", "hiphop"), default="rock", help="of the learned drums"
+    )
     one.add_argument("--name", help="file name without extension")
     one.add_argument("--out", type=Path, default=OUTPUT_DIR / "beats", help="output folder")
 
@@ -99,7 +110,11 @@ def _generate(arguments: argparse.Namespace) -> None:
         variation=arguments.variation,
         groove=arguments.groove,
     )
-    beat = generate_beat(usul, parameters, GROOVE_MODELS[arguments.groove_model])
+    learned = None
+    if arguments.drums == "learned":
+        model_id = next(entry.id for entry in catalog().drum_models.values() if entry.offered)
+        learned = LearnedDrums(arguments.drum_style, model_id), service_drum_model(model_id)
+    beat = generate_beat(usul, parameters, GROOVE_MODELS[arguments.groove_model], learned)
     if arguments.preset is None:
         beat = replace(beat, preset=catalog().preset_for(usul, arguments.kit))
     elif arguments.preset != "none":
@@ -107,6 +122,8 @@ def _generate(arguments: argparse.Namespace) -> None:
             raise ParameterError(f"{usul.id} has no trap drums, so it has no mix preset")
         beat = replace(beat, preset=catalog().preset(arguments.preset))
     name = arguments.name or f"{usul.id}-{arguments.tempo}-{arguments.tempo_unit}-seed{arguments.seed}"
+    if learned and not arguments.name:
+        name += f"-learned-{arguments.drum_style}"
     if Path(name).name != name:
         raise ParameterError(f"name must be a file name without a folder, got {name!r}")
 

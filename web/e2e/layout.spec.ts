@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { button, cell, openEditor, save } from './editor.ts'
-import { expectReady, makeAndOpen, overlappingTexts } from './page.ts'
+import { chooseLearnedDrums, expectReady, makeAndOpen, overlappingTexts } from './page.ts'
 import { recordPreviews } from './preview.ts'
 
 /** This seed uses every drum that a generated 4/4 beat can have at once. It is also a long number. */
@@ -50,6 +50,14 @@ test.describe('all rows of all eight bars', () => {
       expect(await overlappingTexts(page)).toEqual([])
     }
   }
+
+  test('fit into 1440 x 900: 4/4 with learned drums', async ({ page }) => {
+    await page.goto('./')
+    await chooseLearnedDrums(page, 'Rock')
+    await makeAndOpen(page, { rhythm: /4\/4/, seed: MANY_ROWS })
+    await expectReady(page)
+    await expectAllRows(page, 6)
+  })
 
   for (const { name, rhythm, seed, rows, added, rowsAfter } of [
     { name: '9/8', rhythm: /9\/8/, seed: MANY_ROWS, rows: 3, added: 'ka', rowsAfter: 3 },

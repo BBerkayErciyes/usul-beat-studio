@@ -17,7 +17,7 @@ const settings = initialSettings([MAQSUM, ROMAN])
 test('the form starts with values the backend accepts', () => {
   expect(settings.usulId).toBe(ROMAN.id)
   expect(invalidFields(settings, ROMAN)).toEqual([])
-  expect(toRequest(settings)).not.toHaveProperty('seed')
+  expect(toRequest(settings, ROMAN)).not.toHaveProperty('seed')
 })
 
 test('an unknown rhythm starts in the middle of its range', () => {
@@ -44,8 +44,8 @@ describe('tempo', () => {
 
 describe('seed', () => {
   test('is sent only when it is locked', () => {
-    expect(toRequest(withLockedSeed(settings, 0))).toMatchObject({ seed: 0 })
-    expect(toRequest({ ...settings, seed: '5' })).not.toHaveProperty('seed')
+    expect(toRequest(withLockedSeed(settings, 0), ROMAN)).toMatchObject({ seed: 0 })
+    expect(toRequest({ ...settings, seed: '5' }, ROMAN)).not.toHaveProperty('seed')
   })
 
   test('is checked only when it is locked', () => {
@@ -81,8 +81,8 @@ test('settings of an earlier beat replace the form but not the seed', () => {
 
 describe('kit', () => {
   test('is left to the server until one is chosen', () => {
-    expect(toRequest(settings)).not.toHaveProperty('kit')
-    expect(toRequest({ ...settings, kit: 'darbuka-dry' })).toMatchObject({ kit: 'darbuka-dry' })
+    expect(toRequest(settings, ROMAN)).not.toHaveProperty('kit')
+    expect(toRequest({ ...settings, kit: 'darbuka-dry' }, ROMAN)).toMatchObject({ kit: 'darbuka-dry' })
   })
 
   test('of an earlier beat is used again only if new beats can have it', () => {
@@ -91,5 +91,25 @@ describe('kit', () => {
     expect(withJob({ ...settings, kit: 'synth-metal' }, old, KITS).kit).toBeNull()
     expect(requestOf(old, { sameSeed: true }, KITS)).not.toHaveProperty('kit')
     expect(requestOf(job(), { sameSeed: true }, undefined)).not.toHaveProperty('kit')
+  })
+})
+
+describe('drums', () => {
+  const learned = { ...settings, usulId: MAQSUM.id, drums: 'learned' as const, drumStyle: 'funk' }
+
+  test('learned drums are sent with their style, and only for a rhythm with a kit', () => {
+    expect(toRequest(learned, MAQSUM).drums).toEqual({ source: 'learned', style: 'funk' })
+    expect(toRequest({ ...learned, usulId: ROMAN.id }, ROMAN)).not.toHaveProperty('drums')
+    expect(toRequest({ ...learned, drums: 'trap' }, MAQSUM)).not.toHaveProperty('drums')
+  })
+
+  test('another take and reuse keep them', () => {
+    const made = job({ usulId: MAQSUM.id, drums: { source: 'learned', style: 'hiphop', model: 'gmd-gru-v1' } })
+    expect(requestOf(made, { sameSeed: false }, KITS).drums).toEqual({ source: 'learned', style: 'hiphop' })
+    expect(withJob(settings, made, KITS)).toMatchObject({ drums: 'learned', drumStyle: 'hiphop' })
+  })
+
+  test('a beat without a drum kit leaves the choice as it is', () => {
+    expect(withJob(learned, job({ usulId: ROMAN.id }), KITS)).toMatchObject({ drums: 'learned', drumStyle: 'funk' })
   })
 })

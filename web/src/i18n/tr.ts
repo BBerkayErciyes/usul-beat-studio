@@ -8,7 +8,7 @@ export const tr: Texts = {
 
   rhythms: {
     'roman-9-8-2223': { title: 'Roman 9/8', detail: 'İki dümlü biçim' },
-    'darbuka-4-4-maqsum': { title: 'Darbuka 4/4', detail: 'Maksum (düyek), trap davullarıyla' },
+    'darbuka-4-4-maqsum': { title: 'Darbuka 4/4', detail: 'Maksum (düyek)' },
   },
   strokes: {
     dum: 'Düm',
@@ -21,6 +21,11 @@ export const tr: Texts = {
     open_hat: 'Açık hat',
   },
   kit: 'Darbuka',
+  drums: 'Davul',
+  drumSources: { trap: 'Trap', learned: 'Öğrenilmiş (deneysel)' },
+  drumStyle: 'Öğrenilmiş davulun tarzı',
+  drumStyles: { rock: 'Rock', funk: 'Funk', hiphop: 'Hip-hop' },
+  drumAttribution: 'Model, Google Groove MIDI Dataset (CC BY 4.0) ile eğitildi',
   /** By the ids of sound/catalog.yaml. */
   kits: {
     'darbuka-dry': 'Kuru darbuka',

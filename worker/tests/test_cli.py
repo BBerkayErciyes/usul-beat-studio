@@ -103,3 +103,12 @@ def test_listening_set(tmp_path, kit_dir, capsys):
     assert main(command) == 1
     assert "has scores" in capsys.readouterr().err
     assert sheet.read_text(encoding="utf-8") == scored
+
+
+def test_learned_drums(tmp_path, kit_dir, capsys):
+    arguments = ["generate", "--usul", "darbuka-4-4-maqsum", "--tempo", "95", "--tempo-unit", "quarter"]
+    arguments += ["--seed", "3", "--drums", "learned", "--drum-style", "funk", "--out", str(tmp_path)]
+    assert main(arguments) == 0
+    metadata = json.loads(next(tmp_path.glob("*-learned-funk.json")).read_text(encoding="utf-8"))
+    assert metadata["drums"] == {"source": "learned", "style": "funk", "model": "gmd-gru-v1"}
+    assert b"Drums" in next(tmp_path.glob("*.mid")).read_bytes()

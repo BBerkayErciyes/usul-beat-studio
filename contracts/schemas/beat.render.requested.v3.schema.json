@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/beat.render.requested.v3.schema.json",
+  "title": "Beat render requested",
+  "description": "Backend to worker. Asks for the files of an edited beat. Nothing is generated: the events are rendered as they are. Answered with the same events as beat.job.requested.v3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageId",
+    "type",
+    "occurredAt",
+    "jobId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per logical message. A redelivery keeps the same id."
+    },
+    "type": {
+      "const": "beat.render.requested.v3"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "jobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parentJobId",
+        "usulId",
+        "bpm",
+        "bars",
+        "density",
+        "variation",
+        "groove",
+        "seed",
+        "modelVersion",
+        "kit",
+        "mixPreset",
+        "drums",
+        "events",
+        "mix"
+      ],
+      "properties": {
+        "parentJobId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The beat that was edited."
+        },
+        "usulId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "Usul template id: the template file name without its extension."
+        },
+        "bpm": {
+          "type": "number",
+          "minimum": 40,
+          "maximum": 240,
+          "multipleOf": 0.5,
+          "description": "Quarter notes per minute, as in MIDI. Half values are allowed, because a tempo can be counted in eighth notes: 221 eighth notes are 110.5 quarter notes."
+        },
+        "bars": {
+          "const": 8
+        },
+        "density": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Of the generated beat that the edits started from. Kept for the metadata, not used to render."
+        },
+        "variation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Of the generated beat that the edits started from. Kept for the metadata, not used to render."
+        },
+        "groove": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Of the generated beat that the edits started from. Kept for the metadata, not used to render."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Of the generated beat that the edits started from. Kept for the metadata, not used to render."
+        },
+        "modelVersion": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "Identifies one generator release: rules, weights and usul templates. The sound is covered by the kit and the mix preset."
+        },
+        "kit": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "Id of a kit in sound/catalog.yaml."
+        },
+        "mixPreset": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "Id of a mix preset in sound/catalog.yaml, or null for none. The worker does not choose a preset on its own."
+        },
+        "drums": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "Who writes the drum kit of a 4/4 beat. null: the trap rules, or a rhythm without a kit. An object: a trained model.",
+          "additionalProperties": false,
+          "required": [
+            "style",
+            "model"
+          ],
+          "properties": {
+            "style": {
+              "enum": [
+                "rock",
+                "funk",
+                "hiphop",
+                "other"
+              ]
+            },
+            "model": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "maxLength": 64,
+              "description": "Id of a drum model in sound/catalog.yaml."
+            }
+          }
+        },
+        "events": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1024,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "gridTick",
+              "offset",
+              "stroke",
+              "role",
+              "velocity"
+            ],
+            "properties": {
+              "gridTick": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 17260,
+                "multipleOf": 20,
+                "description": "Place on the grid, in ticks of 1/480 quarter note from the start of the beat. 16th notes are 120 ticks apart."
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": -59,
+                "maximum": 59,
+                "description": "Timing away from the grid. The stroke sounds at the sum of both, modulo the length of the beat."
+              },
+              "stroke": {
+                "enum": [
+                  "dum",
+                  "tek",
+                  "ka",
+                  "kick",
+                  "snare",
+                  "clap",
+                  "closed_hat",
+                  "open_hat"
+                ]
+              },
+              "role": {
+                "enum": [
+                  "anchor",
+                  "optional",
+                  "fill",
+                  "user"
+                ],
+                "description": "user: added by a person."
+              },
+              "velocity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 127
+              }
+            }
+          }
+        },
+        "mix": {
+          "type": "object",
+          "description": "Sound controls, added to the mix preset. They change the WAV file only, except muted.",
+          "additionalProperties": false,
+          "required": [
+            "darbukaSemitones",
+            "strokes"
+          ],
+          "properties": {
+            "darbukaSemitones": {
+              "type": "number",
+              "minimum": -6,
+              "maximum": 6,
+              "multipleOf": 0.5,
+              "description": "Tuning of the whole darbuka, added to the tuning of its strokes."
+            },
+            "strokes": {
+              "type": "array",
+              "maxItems": 8,
+              "description": "Strokes that are not listed are neutral. A stroke is listed once.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "stroke",
+                  "gainDb",
+                  "semitones",
+                  "muted"
+                ],
+                "properties": {
+                  "stroke": {
+                    "enum": [
+                      "dum",
+                      "tek",
+                      "ka",
+                      "kick",
+                      "snare",
+                      "clap",
+                      "closed_hat",
+                      "open_hat"
+                    ]
+                  },
+                  "gainDb": {
+                    "type": "number",
+                    "minimum": -24,
+                    "maximum": 6,
+                    "multipleOf": 0.5,
+                    "description": "Added to the level of the kit."
+                  },
+                  "semitones": {
+                    "type": "number",
+                    "minimum": -6,
+                    "maximum": 6,
+                    "multipleOf": 0.5,
+                    "description": "Tuning by resampling."
+                  },
+                  "muted": {
+                    "type": "boolean",
+                    "description": "Left out of the MIDI and the WAV file."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

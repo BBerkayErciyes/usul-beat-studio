@@ -13,6 +13,7 @@ import {
   type InvalidField,
   type Settings,
 } from '../settings/settings.ts'
+import { DrumChoice } from './DrumChoice.tsx'
 import { Grouping } from './Grouping.tsx'
 import { KitChoice } from './KitChoice.tsx'
 import { RhythmGlyph } from './RhythmGlyph.tsx'
@@ -84,6 +85,15 @@ export function SettingsPanel({ usuls, settings, kits, onChange, refused, busy, 
           kits={kits}
           value={settings.kit ?? kits.defaultKit}
           onChange={(kit) => onChange({ ...settings, kit })}
+        />
+      )}
+
+      {usul.drumStyles.length > 0 && (
+        <DrumChoice
+          styles={usul.drumStyles}
+          source={settings.drums}
+          style={settings.drumStyle}
+          onChange={(drums) => onChange({ ...settings, ...drums })}
         />
       )}
 

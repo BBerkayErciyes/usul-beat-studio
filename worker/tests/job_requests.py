@@ -16,10 +16,11 @@ def request_message(**changes) -> dict:
         "modelVersion": "rule-v1",
         "kit": "synth-basic",
         "mixPreset": None,
+        "drums": None,
     }
     return {
         "messageId": str(uuid4()),
-        "type": "beat.job.requested.v3",
+        "type": "beat.job.requested.v4",
         "occurredAt": "2026-01-15T10:00:00Z",
         "jobId": str(uuid4()),
         "payload": payload | changes,
@@ -53,7 +54,7 @@ def render_message(beat, mix=None, **changes) -> dict:
         ],
         mix=mix or {"darbukaSemitones": 0, "strokes": []},
     )
-    message["type"] = "beat.render.requested.v2"
+    message["type"] = "beat.render.requested.v3"
     message["payload"] |= changes
     return message
 
@@ -62,11 +63,24 @@ def render_body(beat, mix=None, **changes) -> bytes:
     return json.dumps(render_message(beat, mix, **changes)).encode()
 
 
+def before_drums(message: dict) -> bytes:
+    """The same request in the version without a choice of drums."""
+    old = {
+        "beat.job.requested.v4": "beat.job.requested.v3",
+        "beat.render.requested.v3": "beat.render.requested.v2",
+    }
+    return _earlier(message, old, ("drums",))
+
+
 def before_kits(message: dict) -> bytes:
     """The same request in the version without a kit."""
     old = {
-        "beat.job.requested.v3": "beat.job.requested.v2",
-        "beat.render.requested.v2": "beat.render.requested.v1",
+        "beat.job.requested.v4": "beat.job.requested.v2",
+        "beat.render.requested.v3": "beat.render.requested.v1",
     }
-    payload = {key: value for key, value in message["payload"].items() if key not in ("kit", "mixPreset")}
-    return json.dumps(message | {"type": old[message["type"]], "payload": payload}).encode()
+    return _earlier(message, old, ("kit", "mixPreset", "drums"))
+
+
+def _earlier(message: dict, types: dict, without: tuple) -> bytes:
+    payload = {key: value for key, value in message["payload"].items() if key not in without}
+    return json.dumps(message | {"type": types[message["type"]], "payload": payload}).encode()

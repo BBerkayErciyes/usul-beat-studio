@@ -6,11 +6,13 @@ import styles from './Stage.module.css'
 
 type Props = {
   usul?: Usul
+  /** Who wrote the drum kit of the open beat, if it has one. */
+  drums?: string
   drum: ReactNode
   children: ReactNode
 }
 
-export function Stage({ usul, drum, children }: Props) {
+export function Stage({ usul, drums, drum, children }: Props) {
   const t = useTexts()
   const rhythm = usul && (t.rhythms[usul.id] ?? { title: usul.name, detail: '' })
 
@@ -25,7 +27,7 @@ export function Stage({ usul, drum, children }: Props) {
             <p className={styles.grouping}>
               <Grouping sizes={usul.grouping} />
             </p>
-            <p>{rhythm.detail}</p>
+            <p>{drums ? `${rhythm.detail}. ${t.drums}: ${drums}` : rhythm.detail}</p>
           </header>
         )}
         {children}

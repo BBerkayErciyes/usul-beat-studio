@@ -34,10 +34,71 @@ class SoundApiTest extends BackendTest {
     assertThat(text(job, "mixPreset")).isEqualTo(preset);
 
     String message = new String(receiveRequest().getBody(), StandardCharsets.UTF_8);
-    assertFits("beat.job.requested.v3", message);
+    assertFits("beat.job.requested.v4", message);
     JsonNode payload = json.readTree(message).get("payload");
     assertThat(payload.get("kit").asString()).isEqualTo(kit);
     assertThat(text(payload, "mixPreset")).isEqualTo(preset);
+  }
+
+  @Test
+  void learnedDrumsAreStoredAndSentToTheWorker() {
+    UUID id =
+        createJob(
+            withDrums("darbuka-4-4-maqsum", "{\"source\": \"learned\", \"style\": \"funk\"}"));
+    JsonNode job = job(id);
+    assertThat(job.get("drums").get("source").asString()).isEqualTo("learned");
+    assertThat(job.get("drums").get("style").asString()).isEqualTo("funk");
+    assertThat(job.get("drums").get("model").asString()).isEqualTo("gmd-gru-v1");
+
+    String message = new String(receiveRequest().getBody(), StandardCharsets.UTF_8);
+    assertFits("beat.job.requested.v4", message);
+    JsonNode drums = json.readTree(message).get("payload").get("drums");
+    assertThat(drums.get("style").asString()).isEqualTo("funk");
+
+    sendCompleted(UUID.randomUUID(), id, 1, 2);
+    awaitState(id, "COMPLETED");
+    JsonNode child = body(edit(id, null).expectStatus().isAccepted());
+    assertThat(child.get("drums")).isEqualTo(job.get("drums"));
+    String render = new String(receiveRequest().getBody(), StandardCharsets.UTF_8);
+    assertFits("beat.render.requested.v3", render);
+    assertThat(json.readTree(render).get("payload").get("drums")).isEqualTo(drums);
+  }
+
+  @Test
+  void theDrumsOfOtherBeatsAreTrapOrMissing() {
+    JsonNode trap = job(createJob(request("darbuka-4-4-maqsum", null)));
+    assertThat(trap.get("drums").get("source").asString()).isEqualTo("trap");
+    assertThat(trap.get("drums").has("style")).isFalse();
+    assertThat(job(createJob(request("roman-9-8-2223", null))).has("drums")).isFalse();
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = ';',
+      value = {
+        "roman-9-8-2223; {\"source\": \"learned\", \"style\": \"rock\"}; DRUMS_NOT_AVAILABLE",
+        "darbuka-4-4-maqsum; {\"source\": \"learned\"}; UNKNOWN_DRUM_STYLE",
+        "darbuka-4-4-maqsum; {\"source\": \"learned\", \"style\": \"jazz\"}; UNKNOWN_DRUM_STYLE",
+        "darbuka-4-4-maqsum; {\"source\": \"trap\", \"style\": \"rock\"}; UNKNOWN_DRUM_STYLE",
+      })
+  void drumsThatCannotBeMadeAreRefused(String usul, String drums, String code) {
+    JsonNode problem =
+        body(
+            client
+                .post()
+                .uri(JOBS)
+                .header("Content-Type", "application/json")
+                .body(withDrums(usul, drums))
+                .exchange()
+                .expectStatus()
+                .isBadRequest());
+    assertThat(problem.get("code").asString()).isEqualTo(code);
+    assertThat(count("job")).isZero();
+  }
+
+  private static String withDrums(String usul, String drums) {
+    String request = request(usul, null).strip();
+    return request.substring(0, request.length() - 1) + ", \"drums\": " + drums + "}";
   }
 
   @ParameterizedTest
@@ -79,7 +140,7 @@ class SoundApiTest extends BackendTest {
     assertThat(child.get("kit").asString()).isEqualTo(kit);
     assertThat(text(child, "mixPreset")).isEqualTo(preset);
     String message = new String(receiveRequest().getBody(), StandardCharsets.UTF_8);
-    assertFits("beat.render.requested.v2", message);
+    assertFits("beat.render.requested.v3", message);
     JsonNode payload = json.readTree(message).get("payload");
     assertThat(payload.get("kit").asString()).isEqualTo(kit);
     assertThat(text(payload, "mixPreset")).isEqualTo(preset);

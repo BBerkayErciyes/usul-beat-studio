@@ -11,6 +11,7 @@ PERCUSSION_CHANNEL = 9  # Channel 10 in the General MIDI numbering that starts a
 NOTE_TICKS = 60
 
 TRACK_NAMES = {Track.DARBUKA: "Darbuka", Track.TRAP: "Trap Drums"}
+LEARNED_DRUMS_NAME = "Drums"  # The track of the drum kit when a model wrote it.
 
 # General MIDI has no darbuka. Its strokes use the conga notes, so any GM drum set plays them.
 GM_NOTES = {
@@ -54,11 +55,15 @@ def write_midi(beat: Beat) -> bytes:
     midi.tracks.append(conductor)
 
     for track in pattern.tracks:
-        midi.tracks.append(_note_track(pattern, track))
+        midi.tracks.append(_note_track(pattern, track, track_name(beat, track)))
 
     buffer = BytesIO()
     midi.save(file=buffer)
     return buffer.getvalue()
+
+
+def track_name(beat: Beat, track: Track) -> str:
+    return LEARNED_DRUMS_NAME if beat.drums and track is Track.TRAP else TRACK_NAMES[track]
 
 
 def notes_of(pattern: Pattern, track: Track) -> list[MidiNote]:
@@ -74,7 +79,7 @@ def notes_of(pattern: Pattern, track: Track) -> list[MidiNote]:
     return sorted(notes)
 
 
-def _note_track(pattern: Pattern, track: Track) -> MidiTrack:
+def _note_track(pattern: Pattern, track: Track, name: str) -> MidiTrack:
     messages = []
     for note in notes_of(pattern, track):
         # At the same tick, note_off comes first.
@@ -82,7 +87,7 @@ def _note_track(pattern: Pattern, track: Track) -> MidiTrack:
         messages.append((note.tick + note.duration, 0, note.note, 0))
 
     midi_track = MidiTrack()
-    midi_track.append(MetaMessage("track_name", name=TRACK_NAMES[track], time=0))
+    midi_track.append(MetaMessage("track_name", name=name, time=0))
     now = 0
     for tick, is_on, note, velocity in sorted(messages):
         kind = "note_on" if is_on else "note_off"

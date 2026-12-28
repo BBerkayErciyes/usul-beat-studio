@@ -2,7 +2,7 @@ import type { BeatEvent, Edit } from './edit.ts'
 import type { Stroke } from './pattern.ts'
 import type { MixPreset } from './preset.ts'
 
-/** The part of beat.json that an edit needs. See contracts/schemas/beat.file.v3.schema.json. */
+/** The part of beat.json that an edit needs. See contracts/schemas/beat.file.v4.schema.json. */
 export type BeatFile = {
   edit: Edit
   /** Names the files with the sounds that made the beat. */
@@ -58,7 +58,7 @@ export function parseBeatFile(data: ArrayBuffer): BeatFile | null {
   try {
     const file = JSON.parse(new TextDecoder().decode(data)) as Partial<Content>
     if (file.format_version === undefined) return null
-    if (file.format_version !== 2 && file.format_version !== 3) {
+    if (![2, 3, 4].includes(file.format_version)) {
       throw new BeatFileError(`Unknown format ${file.format_version}`)
     }
     const { kit, preset, timing, events, mix, wav } = file as Content

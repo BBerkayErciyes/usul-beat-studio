@@ -147,6 +147,7 @@ def handled_once(stack: Stack, job_id: str, event: str) -> bool:
 
 
 def run_command_line(job: dict, directory: str) -> bytes:
+    """The MIDI of this job from the command line. One directory can serve many calls."""
     uv = ["uv"] if subprocess.run("uv --version", shell=True, capture_output=True).returncode == 0 else None
     command = [*(uv or [sys.executable, "-m", "uv"]), "run", "--locked", "--no-dev", "usul-beat", "generate"]
     command += [
@@ -159,6 +160,8 @@ def run_command_line(job: dict, directory: str) -> bytes:
     ]
     for name in ("density", "variation", "groove", "seed"):
         command += [f"--{name}", str(job[name])]
+    if job.get("drums", {}).get("source") == "learned":
+        command += ["--drums", "learned", "--drum-style", job["drums"]["style"]]
     command += ["--out", directory, "--name", "beat"]
     # An own environment, so that the developer's one keeps its packages.
     env = os.environ | {"UV_PROJECT_ENVIRONMENT": str(Path(directory, "venv"))}
@@ -199,6 +202,42 @@ def happy(stack: Stack) -> str:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
             expect(run_command_line(events[-1], directory) == files["midi"], "same MIDI as the command line")
     return f"{len(requests)} jobs, MIDI equal to the command line"
+
+
+def learned_drums(stack: Stack) -> str:
+    """50 beats with learned drums: the worker and the command line of this computer give the same MIDI."""
+    styles = next(
+        usul["drumStyles"]
+        for usul in json.loads(stack.request("/usuls")[2])
+        if usul["id"] == "darbuka-4-4-maqsum"
+    )
+    jobs = []
+    for index in range(50):
+        jobs.append(
+            stack.create(
+                (index * 85_899_345) % 2**32,
+                usulId="darbuka-4-4-maqsum",
+                tempo={"bpm": 60 + index * 2, "unit": "quarter"},
+                density=index % 11 / 10,
+                variation=index % 7 / 6,
+                groove=index % 5 / 4,
+                drums={"source": "learned", "style": styles[index % len(styles)]},
+            )
+        )
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
+        for job in jobs:
+            done = stack.follow(job["id"], 600)[-1]
+            expect(done["state"] == "COMPLETED", f"job is completed, not {done}")
+            midi = stack.request(f"/jobs/{job['id']}/artifacts/midi")[2]
+            expect(run_command_line(done, directory) == midi, f"same MIDI as the command line, {done}")
+        metadata = json.loads(stack.request(f"/jobs/{job['id']}/artifacts/metadata")[2])
+        expect(metadata["drums"] == done["drums"], f"drums in beat.json, {metadata['drums']}")
+    saved = json.loads(stack.request(f"/jobs/{job['id']}/edits", edit_of(stack, done))[2])
+    after = stack.follow(saved["id"])[-1]
+    expect(after["drums"] == done["drums"], "an edit keeps the drums")
+    for one, other in zip(done["artifacts"][:2], after["artifacts"][:2], strict=True):
+        expect(one["sha256"] == other["sha256"], f"same {one['type']} as the original")
+    return f"{len(jobs)} beats in {len(styles)} styles, MIDI equal to the command line"
 
 
 def broker_down(stack: Stack) -> str:
@@ -244,7 +283,7 @@ def duplicate(stack: Stack) -> str:
     before = stack.follow(job["id"])[-1]
     body = stack.sql(f"SELECT body FROM outbox WHERE job_id = '{job['id']}'")
     modified = stack.request(f"/jobs/{job['id']}/artifacts/wav")[1]["Last-Modified"]
-    stack.publish(job["id"], "beat.job.requested.v3", body)
+    stack.publish(job["id"], "beat.job.requested.v4", body)
 
     def done() -> int:
         return sum("Done: completed" in line for line in stack.worker_log(job["id"]))
@@ -333,7 +372,7 @@ def kits(stack: Stack) -> str:
         f"SELECT '{old}', 'QUEUED', 'synth-basic', {columns} FROM job WHERE id = '{job['id']}'"
     )
     body = json.loads(stack.sql(f"SELECT body FROM outbox WHERE job_id = '{job['id']}'"))
-    del body["payload"]["kit"], body["payload"]["mixPreset"]
+    del body["payload"]["kit"], body["payload"]["mixPreset"], body["payload"]["drums"]
     body |= {"jobId": old, "messageId": str(uuid4()), "type": "beat.job.requested.v2"}
     stack.publish(old, "beat.job.requested.v2", json.dumps(body))
     before = stack.follow(old)[-1]
@@ -437,6 +476,7 @@ def screenshots(stack: Stack) -> str:
 
 CASES = {
     "happy": happy,
+    "learned-drums": learned_drums,
     "broker-down": broker_down,
     "worker-killed": worker_killed,
     "duplicate": duplicate,

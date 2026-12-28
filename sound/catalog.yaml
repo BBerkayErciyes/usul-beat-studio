@@ -42,3 +42,7 @@ presets:
       kick: {gain_db: -1.4, tail: {hold_ms: 60, decay_ms: 120}}
       closed_hat: {gain_db: -1.9}
       open_hat: {gain_db: -1.9}
+
+# Drum models of models/, for the drum kit of a 4/4 beat. An id never changes its output, see ADR 0013.
+drum_models:
+  - {id: gmd-gru-v1, offered: true, styles: [rock, funk, hiphop]}

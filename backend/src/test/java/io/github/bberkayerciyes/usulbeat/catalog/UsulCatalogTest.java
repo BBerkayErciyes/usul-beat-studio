@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class UsulCatalogTest {
 
-  private final UsulCatalog catalog = new UsulCatalog();
+  private final UsulCatalog catalog = new UsulCatalog(new SoundCatalog());
 
   UsulCatalogTest() throws IOException {}
 
@@ -37,6 +37,13 @@ class UsulCatalogTest {
     assertThat(roman.grouping()).containsExactly(2, 2, 2, 3);
     assertThat(roman.tempo()).isEqualTo(new Usul.TempoRange(TempoUnit.QUARTER, 60, 160));
     assertThat(roman.verifiedByMusician()).isFalse();
+  }
+
+  @Test
+  void onlyFourFourHasLearnedDrums() {
+    assertThat(catalog.find("darbuka-4-4-maqsum").orElseThrow().drumStyles())
+        .containsExactly("rock", "funk", "hiphop");
+    assertThat(catalog.find("roman-9-8-2223").orElseThrow().drumStyles()).isEmpty();
   }
 
   /** 60 to 160 quarter notes are 120 to 320 eighth notes. */

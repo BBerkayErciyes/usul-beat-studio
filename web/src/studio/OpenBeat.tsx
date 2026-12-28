@@ -5,6 +5,7 @@ import type { LoopPlayer } from '../audio/loopPlayer.ts'
 import { BARS } from '../beat/pattern.ts'
 import { barSeconds, createTimeline, parseMeter, type Timeline } from '../beat/timeline.ts'
 import type { Kits } from '../beat/preset.ts'
+import type { Texts } from '../i18n/en.ts'
 import { useTexts } from '../i18n/language.ts'
 import { failureOf, messageOf } from '../i18n/messages.ts'
 import { quartersPerMinute, requestOf } from '../settings/settings.ts'
@@ -111,6 +112,12 @@ function FailedJob({ job, kits, busy, onMake }: { job: Job } & Pick<Common, 'kit
   )
 }
 
+function drumsOf({ drums }: Job, t: Texts): string | undefined {
+  if (!drums) return undefined
+  if (!drums.style) return t.drumSources[drums.source]
+  return `${t.drumSources[drums.source]}, ${t.drumStyles[drums.style] ?? drums.style}`
+}
+
 type ReadyProps = Common & { job: Job; usul?: Usul; emptyTimeline: Timeline }
 
 function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice, busy, ...props }: ReadyProps) {
@@ -155,6 +162,7 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
     <>
       <Stage
         usul={usul}
+        drums={drumsOf(job, t)}
         drum={
           <DrumHead
             timeline={timeline}

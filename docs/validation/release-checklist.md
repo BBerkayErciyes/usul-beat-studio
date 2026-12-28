@@ -12,7 +12,7 @@ cd web; npm ci; npm run build:demo; npm run serve:demo   # statik demo
 
 | Bölüm | Süre | Yayın için gerekli |
 | --- | --- | --- |
-| A Dosyaları dinle: ön ayar, kit, döngü | 15 dk | Evet |
+| A Dosyaları dinle: ön ayar, kit, döngü, öğrenilmiş davul | 25 dk | Evet |
 | B Stüdyoda dinle ve çal | 25 dk | Evet |
 | C Firefox ve telefon | 15 dk | Evet |
 | D Yayın kararları | 10 dk | Evet |
@@ -21,7 +21,7 @@ cd web; npm ci; npm run build:demo; npm run serve:demo   # statik demo
 
 Süreler tahmindir.
 
-## A. Dosyaları dinle (15 dk)
+## A. Dosyaları dinle (25 dk)
 
 Klasör: `output/kit-comparison-2`. Ses yükseklikleri eşit, vuruşlar aynı. Dosyaları döngüde çal.
 
@@ -44,6 +44,21 @@ Oynatıcın araya boşluk koyuyorsa B2'de stüdyoda dinle. Ölçümde tıklama y
 bakılmadı.
 
 - Tıklama, kesilen ses veya tempo sıçraması var mı (evet / hayır, hangi dosya)? ______
+
+**A4. Öğrenilmiş davul, kör karşılaştırma, 10 dk.** Klasör: `output/learned-drums`. Dosyalar yoksa: `ml` klasöründe
+`uv run usul-ml-listening-set`. Üç set var (`1-`, `2-`, `3-`). Bir setin üç dosyasında darbuka aynı, davul farklı: biri
+kurallı trap, biri basit istatistik, biri eğitilmiş model. Hangisinin hangisi olduğu `answer-key.txt` içinde: **bütün
+cevapları yazmadan açma.** Ses yükseklikleri eşit.
+
+| Set | En iyisi (a / b / c) | En kötüsü | Darbukayı en az ezen | En "insan çalmış" gibi olan |
+| --- | --- | --- | --- | --- |
+| 1 | | | | |
+| 2 | | | | |
+| 3 | | | | |
+
+- Bu dosyalardan birinde kulağı rahatsız eden bir şey (yanlış vuruş, kayan zamanlama, fazla dolu)? ______
+- Cevaplardan sonra anahtarı aç. "Öğrenilmiş (deneysel)" seçeneği kalsın mı (kalsın / kaldır)? ______
+  Trap varsayılan olarak kalıyor; modeli varsayılan yapmak ayrı bir karar.
 
 ## B. Stüdyoda dinle ve çal (25 dk)
 

@@ -27,6 +27,8 @@ record JobView(
         String kit,
     @Schema(description = "Mix of the darbuka with trap drums. Missing if the beat has none.")
         @Nullable String mixPreset,
+    @Schema(description = "Where the drum kit comes from. Missing for a rhythm without one.")
+        @Nullable DrumsView drums,
     @Schema(description = "The beat that was edited. Missing for a generated beat.")
         @Nullable UUID parentId,
     @Schema(description = "False: another model version made it, so an edit would sound different.")
@@ -37,6 +39,9 @@ record JobView(
     @Nullable ErrorView error,
     List<ArtifactView> artifacts) {
 
+  /** Style and model exist for learned drums only. */
+  record DrumsView(DrumSource source, @Nullable String style, @Nullable String model) {}
+
   record ErrorView(String code, String message) {}
 
   record ArtifactView(
@@ -46,7 +51,16 @@ record JobView(
       @Nullable Long sizeBytes,
       @Nullable String sha256) {}
 
-  static JobView of(Job job, boolean verifiedByMusician, boolean editable) {
+  private static DrumsView drums(Job job, boolean hasDrumKit) {
+    if (!hasDrumKit) {
+      return null;
+    }
+    return job.drums() == null
+        ? new DrumsView(DrumSource.TRAP, null, null)
+        : new DrumsView(DrumSource.LEARNED, job.drums().style(), job.drums().model());
+  }
+
+  static JobView of(Job job, boolean verifiedByMusician, boolean editable, boolean hasDrumKit) {
     JobParameters parameters = job.parameters();
     return new JobView(
         job.id(),
@@ -64,6 +78,7 @@ record JobView(
         job.modelVersion(),
         job.sound().kit(),
         job.sound().mixPreset(),
+        drums(job, hasDrumKit),
         job.parentId(),
         editable,
         job.createdAt(),

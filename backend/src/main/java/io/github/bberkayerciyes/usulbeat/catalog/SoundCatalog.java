@@ -26,6 +26,8 @@ public class SoundCatalog {
   private final Map<String, Kit> kits = new LinkedHashMap<>();
   private final String defaultKit;
   private final MixPreset defaultPreset;
+  private final String drumModel;
+  private final List<String> drumStyles;
 
   /** offered: for new beats. presets: beats with trap drums get a mix preset. */
   public record Kit(String id, boolean offered, boolean presets) {}
@@ -49,6 +51,15 @@ public class SoundCatalog {
                 .map(SoundCatalog::preset)
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("the default preset does not exist"));
+    Map<?, ?> drums =
+        ((List<?>) file.get("drum_models"))
+            .stream()
+                .map(entry -> (Map<?, ?>) entry)
+                .filter(entry -> (Boolean) entry.get("offered"))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("no drum model is offered"));
+    drumModel = (String) drums.get("id");
+    drumStyles = ((List<?>) drums.get("styles")).stream().map(String.class::cast).toList();
     if (!isOffered(defaultKit)) {
       throw new IllegalStateException("the default kit is not offered");
     }
@@ -64,6 +75,16 @@ public class SoundCatalog {
 
   public MixPreset defaultPreset() {
     return defaultPreset;
+  }
+
+  /** The styles of learned drums that new beats can have. */
+  public List<String> drumStyles() {
+    return drumStyles;
+  }
+
+  /** Learned drums for a new beat in one of the styles of {@link #drumStyles}. */
+  public LearnedDrums drums(String style) {
+    return new LearnedDrums(style, drumModel);
   }
 
   public boolean isOffered(String kit) {

@@ -61,6 +61,7 @@ public class Outbox {
     // The mapper leaves out null, but the contract asks for it.
     payload.put(
         "mixPreset", request.mixPreset() == null ? NullNode.getInstance() : request.mixPreset());
+    payload.put("drums", request.drums() == null ? NullNode.getInstance() : request.drums());
     return payload;
   }
 

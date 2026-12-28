@@ -5,6 +5,7 @@ from usul_worker.beat.model import (
     PPQ,
     Beat,
     BeatParameters,
+    LearnedDrums,
     Mix,
     MixPreset,
     NoteEvent,
@@ -35,13 +36,24 @@ def edited_beat(
     mix: Mix,
     parent_job_id: str,
     preset: MixPreset | None = None,
+    drums: LearnedDrums | None = None,
 ) -> Beat:
     """The beat with exactly these events. Raises ParameterError if one breaks the rules."""
     parameters.check_against(usul)
     pattern = Pattern(usul, parameters.tempo, sort_events(events))
+    if drums and not has_trap_layer(usul):
+        raise ParameterError(f"{usul.id} has no drum kit")
     if problem := _problem(pattern, mix):
         raise ParameterError(problem)
-    return Beat(parameters, groove_model, pattern, mix=mix, parent_job_id=parent_job_id, preset=preset)
+    return Beat(
+        parameters,
+        groove_model,
+        pattern,
+        mix=mix,
+        parent_job_id=parent_job_id,
+        preset=preset,
+        drums=drums,
+    )
 
 
 def _problem(pattern: Pattern, mix: Mix) -> str | None:

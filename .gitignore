@@ -60,6 +60,9 @@ coverage/
 .DS_Store
 Thumbs.db
 
+# Training runs
+/ml/runs/
+
 # Generated beats and kits
 /output/
 /worker/kits/

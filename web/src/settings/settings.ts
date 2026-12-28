@@ -1,4 +1,4 @@
-import type { BeatRequest, Job, Tempo, TempoUnit, Usul } from '../api/beatApi.ts'
+import type { BeatRequest, DrumSource, Job, Tempo, TempoUnit, Usul } from '../api/beatApi.ts'
 import { LIMITS } from '../api/limits.ts'
 import type { Kits } from '../beat/preset.ts'
 import { DEFAULTS } from './defaults.ts'
@@ -13,6 +13,9 @@ export type Settings = {
   groove: number
   /** Null: the default of the server. */
   kit: string | null
+  /** Used by rhythms with a drum kit only, and kept while another one is chosen. */
+  drums: DrumSource
+  drumStyle: string
   /** Without it every beat gets a new seed. */
   seedLocked: boolean
   seed: string
@@ -55,6 +58,8 @@ export function initialSettings(usuls: readonly Usul[]): Settings {
     variation,
     groove,
     kit: null,
+    drums: DEFAULTS.drums,
+    drumStyle: DEFAULTS.drumStyle,
     seedLocked: false,
     seed: '',
   }
@@ -81,7 +86,9 @@ export function withLockedSeed(settings: Settings, seed: number): Settings {
 export function withJob(settings: Settings, job: Job, kits: Kits | undefined): Settings {
   const { usulId, tempo, density, variation, groove } = job
   const kit = offered(job, kits)
-  return { ...settings, usulId, bpm: String(tempo.bpm), unit: tempo.unit, density, variation, groove, kit }
+  // A beat without a drum kit says nothing about drums.
+  const drums = job.drums && { drums: job.drums.source, drumStyle: job.drums.style ?? settings.drumStyle }
+  return { ...settings, ...drums, usulId, bpm: String(tempo.bpm), unit: tempo.unit, density, variation, groove, kit }
 }
 
 /** The kit of a beat, or null for the default if new beats cannot have it. */
@@ -96,8 +103,14 @@ export function invalidFields(settings: Settings, usul: Usul): InvalidField[] {
   return invalid
 }
 
-export function toRequest(settings: Settings): BeatRequest {
-  const { usulId, bpm, unit, density, variation, groove, kit, seedLocked, seed } = settings
+/** The drums of a request. Nothing means the trap rules, or a rhythm without a drum kit. */
+function learnedDrums(style: string): Pick<BeatRequest, 'drums'> {
+  return { drums: { source: 'learned', style } }
+}
+
+export function toRequest(settings: Settings, usul: Usul): BeatRequest {
+  const { usulId, bpm, unit, density, variation, groove, kit, drums, drumStyle, seedLocked, seed } = settings
+  const learned = drums === 'learned' && usul.drumStyles.includes(drumStyle)
   return {
     usulId,
     tempo: { bpm: Number(bpm), unit },
@@ -105,6 +118,7 @@ export function toRequest(settings: Settings): BeatRequest {
     variation,
     groove,
     ...(kit !== null && { kit }),
+    ...(learned && learnedDrums(drumStyle)),
     ...(seedLocked && { seed: Number(seed) }),
   }
 }
@@ -117,6 +131,7 @@ export function requestOf(
 ): BeatRequest {
   const { usulId, tempo, density, variation, groove, seed } = job
   const kit = offered(job, kits)
+  const style = job.drums?.source === 'learned' ? job.drums.style : undefined
   return {
     usulId,
     tempo,
@@ -124,6 +139,7 @@ export function requestOf(
     variation,
     groove,
     ...(kit !== null && { kit }),
+    ...(style !== undefined && learnedDrums(style)),
     ...(sameSeed && { seed }),
   }
 }

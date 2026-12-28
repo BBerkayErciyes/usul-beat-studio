@@ -2,7 +2,7 @@ import json
 
 import pytest
 from beats import make_beat
-from job_requests import before_kits, render_message, request_body, request_message
+from job_requests import before_drums, before_kits, render_message, request_body, request_message
 from test_contracts import CONTRACTS, load, validator
 
 from usul_worker.beat.model import BARS, Tempo, TempoUnit
@@ -19,8 +19,12 @@ from usul_worker.messages import (
 JOB = "3f0c2b7e-6d0f-4c7a-9b53-0f6f0f1c2a11"
 
 
+def vars_of(drums):
+    return {"style": drums.style, "model": drums.model}
+
+
 def examples(kind):
-    return sorted((CONTRACTS / "examples" / "beat.job.requested.v3" / kind).glob("*.json"))
+    return sorted((CONTRACTS / "examples" / "beat.job.requested.v4" / kind).glob("*.json"))
 
 
 @pytest.mark.parametrize("path", examples("valid"), ids=lambda path: path.stem)
@@ -31,6 +35,15 @@ def test_valid_examples_are_read(path):
     assert (request.seed, request.density) == (payload["seed"], payload["density"])
     assert payload["bars"] == BARS
     assert (request.kit, request.mix_preset) == (payload["kit"], payload["mixPreset"])
+    assert (request.drums and vars_of(request.drums)) == payload["drums"]
+
+
+@pytest.mark.parametrize("make", [request_message, lambda: render_message(make_beat())])
+def test_requests_without_drums_mean_the_trap_rules(make):
+    message = make()
+    request = read_request(before_drums(message))
+    assert request == read_request(json.dumps(message).encode())
+    assert request.drums is None
 
 
 @pytest.mark.parametrize("make", [request_message, lambda: render_message(make_beat())])

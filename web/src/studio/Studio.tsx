@@ -188,7 +188,7 @@ export function Studio({ introduction }: { introduction?: ReactNode }) {
               refused={refusedFields(create.error)}
               busy={create.isPending}
               openUsul={beatUsul}
-              onSubmit={() => make(toRequest(settings))}
+              onSubmit={() => make(toRequest(settings, usul!))}
             />
             <RecentBeats
               usuls={usuls.data}

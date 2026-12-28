@@ -1,6 +1,7 @@
 package io.github.bberkayerciyes.usulbeat.messaging;
 
 import java.time.Duration;
+import java.util.stream.Stream;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
@@ -44,20 +45,26 @@ class RabbitTopology {
             .deliveryLimit(NO_LIMIT)
             .build();
 
+    var bindingsOfEarlierRequests =
+        MessageTypes.REQUESTS_BEFORE.stream()
+            .map(type -> BindingBuilder.bind(requests).to(exchange).with(type));
+
     return new Declarables(
-        exchange,
-        deadLetterExchange,
-        requests,
-        events,
-        deadLetters,
-        BindingBuilder.bind(requests).to(exchange).with(MessageTypes.REQUESTED),
-        BindingBuilder.bind(requests).to(exchange).with(MessageTypes.RENDER_REQUESTED),
-        BindingBuilder.bind(requests).to(exchange).with(MessageTypes.REQUESTED_BEFORE),
-        BindingBuilder.bind(requests).to(exchange).with(MessageTypes.RENDER_REQUESTED_BEFORE),
-        BindingBuilder.bind(events).to(exchange).with(MessageTypes.PROGRESSED),
-        BindingBuilder.bind(events).to(exchange).with(MessageTypes.COMPLETED),
-        BindingBuilder.bind(events).to(exchange).with(MessageTypes.FAILED),
-        BindingBuilder.bind(deadLetters).to(deadLetterExchange));
+        Stream.concat(
+                Stream.of(
+                    exchange,
+                    deadLetterExchange,
+                    requests,
+                    events,
+                    deadLetters,
+                    BindingBuilder.bind(requests).to(exchange).with(MessageTypes.REQUESTED),
+                    BindingBuilder.bind(requests).to(exchange).with(MessageTypes.RENDER_REQUESTED),
+                    BindingBuilder.bind(events).to(exchange).with(MessageTypes.PROGRESSED),
+                    BindingBuilder.bind(events).to(exchange).with(MessageTypes.COMPLETED),
+                    BindingBuilder.bind(events).to(exchange).with(MessageTypes.FAILED),
+                    BindingBuilder.bind(deadLetters).to(deadLetterExchange)),
+                bindingsOfEarlierRequests)
+            .toList());
   }
 
   private static QueueBuilder retrying(String name, String type, Duration min, Duration max) {

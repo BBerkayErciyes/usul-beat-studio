@@ -1,0 +1,767 @@
+{
+ "split": "test",
+ "frequency_alpha": 300.0,
+ "data": {
+  "lost": {
+   "hits": 421179,
+   "crash cymbals": 5657,
+   "pedal hi-hat": 49812,
+   "second hit of a voice on a step": 23764,
+   "toms": 28463,
+   "after the last bar": 192
+  },
+  "performances": 77
+ },
+ "likelihood": {
+  "model": {
+   "total": 4.076,
+   "hits": 1.0366,
+   "velocity": 1.3789,
+   "offset": 1.6605
+  },
+  "frequency": {
+   "total": 5.7105,
+   "hits": 1.7873,
+   "velocity": 1.8235,
+   "offset": 2.0998
+  },
+  "difference": {
+   "mean": -1.6345,
+   "low": -1.8459,
+   "high": -1.422
+  }
+ },
+ "styles": {
+  "rock": {
+   "performances": 21,
+   "likelihood": {
+    "model": {
+     "total": 3.7456,
+     "hits": 1.0604,
+     "velocity": 1.2065,
+     "offset": 1.4786
+    },
+    "frequency": {
+     "total": 4.9432,
+     "hits": 1.6195,
+     "velocity": 1.5185,
+     "offset": 1.8052
+    },
+    "difference": {
+     "mean": -1.1976,
+     "low": -1.6351,
+     "high": -0.7326
+    }
+   },
+   "distributions": {
+    "real": {
+     "bars": 390,
+     "hits_per_bar": {
+      "kick": 3.42,
+      "snare": 3.55,
+      "closed_hat": 6.23,
+      "open_hat": 0.45
+     },
+     "velocity": {
+      "kick": [
+       70.1,
+       30.8
+      ],
+      "snare": [
+       95.9,
+       38.1
+      ],
+      "closed_hat": [
+       77.8,
+       32.2
+      ],
+      "open_hat": [
+       103.6,
+       29.7
+      ]
+     },
+     "offset": {
+      "kick": [
+       -8.9,
+       25.1
+      ],
+      "snare": [
+       -5.3,
+       25.6
+      ],
+      "closed_hat": [
+       -2.4,
+       26.0
+      ],
+      "open_hat": [
+       -10.8,
+       26.8
+      ]
+     },
+     "bar_to_bar_similarity": 0.482
+    },
+    "model": {
+     "bars": 800,
+     "hits_per_bar": {
+      "kick": 3.27,
+      "snare": 3.64,
+      "closed_hat": 5.16,
+      "open_hat": 0.64
+     },
+     "velocity": {
+      "kick": [
+       76.4,
+       29.9
+      ],
+      "snare": [
+       82.1,
+       39.5
+      ],
+      "closed_hat": [
+       72.8,
+       34.0
+      ],
+      "open_hat": [
+       76.5,
+       39.6
+      ]
+     },
+     "offset": {
+      "kick": [
+       -8.8,
+       24.5
+      ],
+      "snare": [
+       -3.2,
+       25.9
+      ],
+      "closed_hat": [
+       -4.8,
+       23.4
+      ],
+      "open_hat": [
+       -8.5,
+       24.7
+      ]
+     },
+     "bar_to_bar_similarity": 0.502,
+     "position_distance": 0.0606
+    },
+    "frequency": {
+     "bars": 800,
+     "hits_per_bar": {
+      "kick": 3.47,
+      "snare": 3.99,
+      "closed_hat": 5.2,
+      "open_hat": 0.78
+     },
+     "velocity": {
+      "kick": [
+       67.5,
+       30.1
+      ],
+      "snare": [
+       75.9,
+       38.5
+      ],
+      "closed_hat": [
+       72.5,
+       32.0
+      ],
+      "open_hat": [
+       67.7,
+       43.2
+      ]
+     },
+     "offset": {
+      "kick": [
+       -3.8,
+       26.8
+      ],
+      "snare": [
+       -2.6,
+       26.9
+      ],
+      "closed_hat": [
+       -0.0,
+       25.6
+      ],
+      "open_hat": [
+       -3.2,
+       26.0
+      ]
+     },
+     "bar_to_bar_similarity": 0.211,
+     "position_distance": 0.06
+    },
+    "rules": {
+     "bars": 800,
+     "hits_per_bar": {
+      "kick": 1.9,
+      "snare": 1.0,
+      "closed_hat": 7.52,
+      "open_hat": 0.09
+     },
+     "velocity": {
+      "kick": [
+       103.3,
+       7.2
+      ],
+      "snare": [
+       106.0,
+       1.6
+      ],
+      "closed_hat": [
+       56.1,
+       6.6
+      ],
+      "open_hat": [
+       64.0,
+       2.5
+      ]
+     },
+     "offset": {
+      "kick": [
+       0.0,
+       0.0
+      ],
+      "snare": [
+       0.0,
+       0.0
+      ],
+      "closed_hat": [
+       0.0,
+       0.0
+      ],
+      "open_hat": [
+       0.0,
+       0.0
+      ]
+     },
+     "bar_to_bar_similarity": 0.78,
+     "position_distance": 0.169
+    }
+   },
+   "copies": {
+    "model": {
+     "bars": 768,
+     "same_hits": 28,
+     "copies": 0,
+     "share_copies": 0.0,
+     "copies_of_sparser_bars": 0,
+     "phrases_of_4_bars": 200,
+     "phrases_with_same_hits": 0
+    },
+    "real": {
+     "bars": 373,
+     "same_hits": 69,
+     "copies": 0,
+     "share_copies": 0.0,
+     "copies_of_sparser_bars": 1,
+     "phrases_of_4_bars": 94,
+     "phrases_with_same_hits": 0
+    }
+   }
+  },
+  "funk": {
+   "performances": 16,
+   "likelihood": {
+    "model": {
+     "total": 3.9759,
+     "hits": 1.0182,
+     "velocity": 1.3233,
+     "offset": 1.6345
+    },
+    "frequency": {
+     "total": 5.5364,
+     "hits": 1.7198,
+     "velocity": 1.7169,
+     "offset": 2.0997
+    },
+    "difference": {
+     "mean": -1.5605,
+     "low": -1.8245,
+     "high": -1.2397
+    }
+   },
+   "distributions": {
+    "real": {
+     "bars": 501,
+     "hits_per_bar": {
+      "kick": 3.97,
+      "snare": 4.96,
+      "closed_hat": 5.93,
+      "open_hat": 0.87
+     },
+     "velocity": {
+      "kick": [
+       59.8,
+       29.0
+      ],
+      "snare": [
+       73.6,
+       43.8
+      ],
+      "closed_hat": [
+       72.5,
+       33.3
+      ],
+      "open_hat": [
+       107.8,
+       28.5
+      ]
+     },
+     "offset": {
+      "kick": [
+       0.3,
+       25.8
+      ],
+      "snare": [
+       -1.6,
+       25.6
+      ],
+      "closed_hat": [
+       -5.6,
+       21.2
+      ],
+      "open_hat": [
+       -6.8,
+       21.3
+      ]
+     },
+     "bar_to_bar_similarity": 0.585
+    },
+    "model": {
+     "bars": 800,
+     "hits_per_bar": {
+      "kick": 3.44,
+      "snare": 5.4,
+      "closed_hat": 5.88,
+      "open_hat": 0.9
+     },
+     "velocity": {
+      "kick": [
+       56.4,
+       27.4
+      ],
+      "snare": [
+       68.0,
+       41.8
+      ],
+      "closed_hat": [
+       64.2,
+       34.0
+      ],
+      "open_hat": [
+       89.9,
+       31.6
+      ]
+     },
+     "offset": {
+      "kick": [
+       -12.3,
+       22.5
+      ],
+      "snare": [
+       -9.3,
+       24.0
+      ],
+      "closed_hat": [
+       -11.9,
+       17.5
+      ],
+      "open_hat": [
+       -11.8,
+       17.0
+      ]
+     },
+     "bar_to_bar_similarity": 0.458,
+     "position_distance": 0.0434
+    },
+    "frequency": {
+     "bars": 800,
+     "hits_per_bar": {
+      "kick": 4.13,
+      "snare": 5.75,
+      "closed_hat": 6.93,
+      "open_hat": 0.81
+     },
+     "velocity": {
+      "kick": [
+       61.0,
+       28.7
+      ],
+      "snare": [
+       72.7,
+       40.4
+      ],
+      "closed_hat": [
+       68.0,
+       34.3
+      ],
+      "open_hat": [
+       90.2,
+       36.0
+      ]
+     },
+     "offset": {
+      "kick": [
+       -7.5,
+       24.4
+      ],
+      "snare": [
+       -6.8,
+       24.1
+      ],
+      "closed_hat": [
+       -5.6,
+       18.6
+      ],
+      "open_hat": [
+       -8.5,
+       21.0
+      ]
+     },
+     "bar_to_bar_similarity": 0.302,
+     "position_distance": 0.0486
+    },
+    "rules": {
+     "bars": 800,
+     "hits_per_bar": {
+      "kick": 1.9,
+      "snare": 1.0,
+      "closed_hat": 7.52,
+      "open_hat": 0.09
+     },
+     "velocity": {
+      "kick": [
+       103.3,
+       7.2
+      ],
+      "snare": [
+       106.0,
+       1.6
+      ],
+      "closed_hat": [
+       56.1,
+       6.6
+      ],
+      "open_hat": [
+       64.0,
+       2.5
+      ]
+     },
+     "offset": {
+      "kick": [
+       0.0,
+       0.0
+      ],
+      "snare": [
+       0.0,
+       0.0
+      ],
+      "closed_hat": [
+       0.0,
+       0.0
+      ],
+      "open_hat": [
+       0.0,
+       0.0
+      ]
+     },
+     "bar_to_bar_similarity": 0.78,
+     "position_distance": 0.1928
+    }
+   },
+   "copies": {
+    "model": {
+     "bars": 774,
+     "same_hits": 9,
+     "copies": 0,
+     "share_copies": 0.0,
+     "copies_of_sparser_bars": 0,
+     "phrases_of_4_bars": 200,
+     "phrases_with_same_hits": 0
+    },
+    "real": {
+     "bars": 501,
+     "same_hits": 85,
+     "copies": 0,
+     "share_copies": 0.0,
+     "copies_of_sparser_bars": 0,
+     "phrases_of_4_bars": 125,
+     "phrases_with_same_hits": 0
+    }
+   }
+  },
+  "hiphop": {
+   "performances": 7,
+   "likelihood": {
+    "model": {
+     "total": 4.8072,
+     "hits": 1.1126,
+     "velocity": 1.7152,
+     "offset": 1.9793
+    },
+    "frequency": {
+     "total": 6.7869,
+     "hits": 1.8809,
+     "velocity": 2.2822,
+     "offset": 2.6237
+    },
+    "difference": {
+     "mean": -1.9797,
+     "low": -2.4585,
+     "high": -1.4634
+    }
+   },
+   "distributions": {
+    "real": {
+     "bars": 117,
+     "hits_per_bar": {
+      "kick": 6.01,
+      "snare": 2.62,
+      "closed_hat": 11.68,
+      "open_hat": 0.25
+     },
+     "velocity": {
+      "kick": [
+       50.9,
+       23.8
+      ],
+      "snare": [
+       88.8,
+       40.1
+      ],
+      "closed_hat": [
+       73.0,
+       38.3
+      ],
+      "open_hat": [
+       93.9,
+       29.6
+      ]
+     },
+     "offset": {
+      "kick": [
+       -9.4,
+       16.8
+      ],
+      "snare": [
+       -6.3,
+       22.0
+      ],
+      "closed_hat": [
+       -9.7,
+       15.3
+      ],
+      "open_hat": [
+       -7.8,
+       14.9
+      ]
+     },
+     "bar_to_bar_similarity": 0.555
+    },
+    "model": {
+     "bars": 800,
+     "hits_per_bar": {
+      "kick": 4.81,
+      "snare": 3.45,
+      "closed_hat": 7.78,
+      "open_hat": 1.9
+     },
+     "velocity": {
+      "kick": [
+       60.4,
+       23.5
+      ],
+      "snare": [
+       81.6,
+       43.6
+      ],
+      "closed_hat": [
+       74.6,
+       37.0
+      ],
+      "open_hat": [
+       93.3,
+       33.0
+      ]
+     },
+     "offset": {
+      "kick": [
+       -13.8,
+       21.4
+      ],
+      "snare": [
+       -11.0,
+       23.4
+      ],
+      "closed_hat": [
+       -14.0,
+       17.7
+      ],
+      "open_hat": [
+       -13.9,
+       15.0
+      ]
+     },
+     "bar_to_bar_similarity": 0.533,
+     "position_distance": 0.1442
+    },
+    "frequency": {
+     "bars": 800,
+     "hits_per_bar": {
+      "kick": 4.16,
+      "snare": 4.31,
+      "closed_hat": 6.21,
+      "open_hat": 1.28
+     },
+     "velocity": {
+      "kick": [
+       63.6,
+       29.0
+      ],
+      "snare": [
+       77.1,
+       40.9
+      ],
+      "closed_hat": [
+       72.8,
+       35.1
+      ],
+      "open_hat": [
+       83.7,
+       39.8
+      ]
+     },
+     "offset": {
+      "kick": [
+       -7.3,
+       23.7
+      ],
+      "snare": [
+       -5.9,
+       24.3
+      ],
+      "closed_hat": [
+       -7.0,
+       21.3
+      ],
+      "open_hat": [
+       -5.2,
+       22.1
+      ]
+     },
+     "bar_to_bar_similarity": 0.247,
+     "position_distance": 0.1885
+    },
+    "rules": {
+     "bars": 800,
+     "hits_per_bar": {
+      "kick": 1.9,
+      "snare": 1.0,
+      "closed_hat": 7.52,
+      "open_hat": 0.09
+     },
+     "velocity": {
+      "kick": [
+       103.3,
+       7.2
+      ],
+      "snare": [
+       106.0,
+       1.6
+      ],
+      "closed_hat": [
+       56.1,
+       6.6
+      ],
+      "open_hat": [
+       64.0,
+       2.5
+      ]
+     },
+     "offset": {
+      "kick": [
+       0.0,
+       0.0
+      ],
+      "snare": [
+       0.0,
+       0.0
+      ],
+      "closed_hat": [
+       0.0,
+       0.0
+      ],
+      "open_hat": [
+       0.0,
+       0.0
+      ]
+     },
+     "bar_to_bar_similarity": 0.78,
+     "position_distance": 0.2142
+    }
+   },
+   "copies": {
+    "model": {
+     "bars": 792,
+     "same_hits": 18,
+     "copies": 0,
+     "share_copies": 0.0,
+     "copies_of_sparser_bars": 0,
+     "phrases_of_4_bars": 200,
+     "phrases_with_same_hits": 0
+    },
+    "real": {
+     "bars": 117,
+     "same_hits": 10,
+     "copies": 0,
+     "share_copies": 0.0,
+     "copies_of_sparser_bars": 0,
+     "phrases_of_4_bars": 28,
+     "phrases_with_same_hits": 0
+    }
+   }
+  }
+ },
+ "copies": {
+  "model": {
+   "bars": 2334,
+   "same_hits": 55,
+   "copies": 0,
+   "share_copies": 0.0,
+   "copies_of_sparser_bars": 0,
+   "phrases_of_4_bars": 600,
+   "phrases_with_same_hits": 0
+  },
+  "frequency": {
+   "bars": 2400,
+   "same_hits": 0,
+   "copies": 0,
+   "share_copies": 0.0,
+   "copies_of_sparser_bars": 0,
+   "phrases_of_4_bars": 600,
+   "phrases_with_same_hits": 0
+  },
+  "real": {
+   "bars": 2102,
+   "same_hits": 310,
+   "copies": 0,
+   "share_copies": 0.0,
+   "copies_of_sparser_bars": 1,
+   "phrases_of_4_bars": 522,
+   "phrases_with_same_hits": 0
+  }
+ },
+ "criterion": {
+  "better_in_total_and_hits": true,
+  "better_per_style": {
+   "rock": true,
+   "funk": true,
+   "hiphop": true
+  },
+  "not_more_copies_than_real": true
+ }
+}

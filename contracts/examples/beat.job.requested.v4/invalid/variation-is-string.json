@@ -1,0 +1,19 @@
+{
+  "messageId": "a1b2c3d4-0000-4000-8000-000000000001",
+  "type": "beat.job.requested.v4",
+  "occurredAt": "2026-01-15T10:00:01Z",
+  "jobId": "3f0c2b7e-6d0f-4c7a-9b53-0f6f0f1c2a11",
+  "payload": {
+    "usulId": "roman-9-8-2223",
+    "bpm": 110,
+    "bars": 8,
+    "density": 0.5,
+    "variation": "0.4",
+    "groove": 0.5,
+    "seed": 42,
+    "modelVersion": "rule-v1",
+    "kit": "darbuka-deep",
+    "mixPreset": "trap-v3-1",
+    "drums": null
+  }
+}

@@ -172,7 +172,7 @@ def test_a_new_beat_and_its_unchanged_edit_are_equal_with_every_kit(processor, s
     for metadata in (json.loads(first.metadata), json.loads(second.metadata)):
         assert metadata["kit"]["name"] == kit_id
         assert (metadata["preset"] or {}).get("id") == sound["mixPreset"]
-        assert list(validator("beat.file.v3").iter_errors(metadata)) == []
+        assert list(validator("beat.file.v4").iter_errors(metadata)) == []
 
 
 @pytest.mark.parametrize("changes", [{"modelVersion": "rule-v2"}, {"usulId": ROMAN}])

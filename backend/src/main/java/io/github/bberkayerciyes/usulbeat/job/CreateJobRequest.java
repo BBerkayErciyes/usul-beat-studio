@@ -25,13 +25,18 @@ record CreateJobRequest(
     @Schema(
             description = "One of the offered kits. The default is in the list of kits.",
             example = "darbuka-deep")
-        String kit) {
+        String kit,
+    @Valid @Schema(description = "4/4 only. Without it the drum kit comes from the trap rules.")
+        DrumsInput drums) {
 
   static final long MAX_SEED = 4_294_967_295L;
 
   /** There is no default unit, because 9/8 is often counted in eighth notes. */
   record TempoInput(
       @NotNull @Positive @Schema(example = "110") Integer bpm, @NotNull TempoUnit unit) {}
+
+  /** A style belongs to learned drums only, and they need one. */
+  record DrumsInput(@NotNull DrumSource source, @Schema(example = "rock") String style) {}
 
   JobParameters parameters() {
     return new JobParameters(

@@ -1,13 +1,15 @@
 """The kits and mix presets in sound/catalog.yaml, and how each kit is made."""
 
+import json
 import threading
 from functools import cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
+from usul_worker.beat.learned import DrumModel, drum_model
 from usul_worker.beat.model import MixPreset, Shelf, Stroke, StrokePreset, Tail, Usul
 from usul_worker.beat.trap import has_trap_layer
 from usul_worker.config import REPO_ROOT
@@ -16,6 +18,7 @@ from usul_worker.synth_kit import DEFAULT_KIT, METAL_KIT, ensure_synth_kit
 
 CATALOG = REPO_ROOT / "sound" / "catalog.yaml"
 RECORDED = REPO_ROOT / "worker" / "recorded"
+MODELS = REPO_ROOT / "models"
 _LOADING = threading.Lock()
 SYNTHESIZED = {kit.name: kit for kit in (DEFAULT_KIT, METAL_KIT)}
 
@@ -48,11 +51,18 @@ class _Preset(_Strict):
     strokes: dict[Stroke, _Stroke]
 
 
+class DrumModelEntry(_Strict):
+    id: Id
+    offered: bool
+    styles: list[Literal["rock", "funk", "hiphop", "other"]]
+
+
 class _File(_Strict):
     default_kit: Id
     default_preset: Id
     kits: list[KitEntry]
     presets: list[_Preset]
+    drum_models: list[DrumModelEntry]
 
 
 class Catalog:
@@ -74,7 +84,12 @@ class Catalog:
             for entry in content.presets
         }
         self.default_kit, self.default_preset = content.default_kit, content.default_preset
-        if len(self.kits) != len(content.kits) or len(self.presets) != len(content.presets):
+        self.drum_models = {entry.id: entry for entry in content.drum_models}
+        if (
+            len(self.kits) != len(content.kits)
+            or len(self.presets) != len(content.presets)
+            or len(self.drum_models) != len(content.drum_models)
+        ):
             raise CatalogError(f"{path}: an id is used twice")
         if not (self.default_kit in self.kits and self.kits[self.default_kit].offered):
             raise CatalogError(f"{path}: the default kit is not offered")
@@ -101,6 +116,18 @@ class Catalog:
 @cache
 def catalog() -> Catalog:
     return Catalog()
+
+
+def drum_model_content(model_id: str) -> dict[str, Any]:
+    """The content of the file of a model."""
+    if model_id not in catalog().drum_models:
+        raise CatalogError(f"there is no drum model {model_id}")
+    return json.loads((MODELS / f"{model_id}.json").read_text(encoding="utf-8"))
+
+
+@cache
+def service_drum_model(model_id: str) -> DrumModel:
+    return drum_model(drum_model_content(model_id))
 
 
 def service_kit(kit_id: str) -> Kit:

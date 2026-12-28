@@ -1,5 +1,6 @@
 package io.github.bberkayerciyes.usulbeat.job;
 
+import io.github.bberkayerciyes.usulbeat.catalog.LearnedDrums;
 import io.github.bberkayerciyes.usulbeat.catalog.Sound;
 import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent.StoredFile;
 import java.time.Instant;
@@ -13,6 +14,7 @@ record Job(
     long version,
     JobParameters parameters,
     Sound sound,
+    LearnedDrums drums,
     long seed,
     String modelVersion,
     UUID parentId,
@@ -29,6 +31,7 @@ record Job(
       UUID id,
       JobParameters parameters,
       Sound sound,
+      LearnedDrums drums,
       long seed,
       String modelVersion,
       UUID parentId,
@@ -40,6 +43,7 @@ record Job(
         1,
         parameters,
         sound,
+        drums,
         seed,
         modelVersion,
         parentId,
@@ -61,6 +65,7 @@ record Job(
         version + 1,
         parameters,
         sound,
+        drums,
         seed,
         modelVersion,
         parentId,
@@ -82,6 +87,7 @@ record Job(
         version + 1,
         parameters,
         sound,
+        drums,
         seed,
         modelVersion,
         parentId,
@@ -103,6 +109,7 @@ record Job(
         version + 1,
         parameters,
         sound,
+        drums,
         seed,
         modelVersion,
         parentId,

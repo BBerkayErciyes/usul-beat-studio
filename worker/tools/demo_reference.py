@@ -16,6 +16,7 @@ from build_demo_assets import generator_data
 
 from usul_worker.beat.edit import track_of
 from usul_worker.beat.model import GENERATOR_VERSION, MAX_SEED, Track
+from usul_worker.beat.trap import has_trap_layer
 from usul_worker.browser import Generator
 from usul_worker.catalog import catalog
 from usul_worker.usul_template import load_usul, playable_usuls
@@ -26,6 +27,7 @@ AMOUNTS = [(0, 0, 0), (1, 1, 1), (0.5, 0.4, 0.5)]
 
 def main(count: int) -> None:
     generator = Generator(json.dumps(generator_data()))
+    model = next(entry for entry in catalog().drum_models.values() if entry.offered)
     random_ = random.Random(1)
     cases = []
     for usul_id in playable_usuls():
@@ -47,6 +49,10 @@ def main(count: int) -> None:
                 "modelVersion": GENERATOR_VERSION,
                 "kit": kit,
                 "mixPreset": preset.id if preset else None,
+                # Every second beat with a drum kit has learned drums, each style in turn.
+                "drums": {"style": model.styles[index // 2 % len(model.styles)], "model": model.id}
+                if has_trap_layer(usul) and index % 2
+                else None,
             }
             message = {"jobId": str(UUID(int=random_.getrandbits(128))), "payload": payload}
             cases.append(_case(generator, message, kit))
