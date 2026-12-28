@@ -1,6 +1,6 @@
 # 0010: Edited beats are previewed in the browser with the worker's kit
 
-Status: accepted, 2026-12-28
+Status: accepted, 2026-12-28. Replaced for the rap studio by [0015](0015-one-renderer.md)
 
 ## Context
 
