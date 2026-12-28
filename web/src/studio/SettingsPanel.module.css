@@ -58,7 +58,7 @@
 
 .tempo {
   display: grid;
-  grid-template-columns: 1fr 1.6fr;
+  grid-template-columns: minmax(0, 1fr) minmax(156px, 1.6fr);
   gap: 6px 10px;
   align-items: baseline;
 }
