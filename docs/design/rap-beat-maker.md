@@ -515,6 +515,20 @@ distance above 0.4) 99 %, at least 2 of the 4 sounds 95 %. **At least three of t
 the same rhythm. This replaces "4 of 6" of section 6 until chords and motifs vary. The numbers do not say that two
 beats sound different to a person, least of all while they share one melody.
 
+### Choices made on 2026-12-29 without asking
+
+The user was away. Each took the option that is easiest to undo.
+
+| Open point | Taken |
+| --- | --- |
+| Does the dark main loop get the new support layers? | All three are in `1-main`, variants add one each, `6-alone` has none |
+| "A low octave or harmony" | The low octave only, no harmony voice |
+| Noise in the dark transitions | The noise riser was removed, the cymbal and the reversed cymbal stay |
+| Sound of the 8 seeds | The round 2 main, with all three support layers |
+| Melody of the 8 seeds, before phase 3 | The hand-written one in every seed, plus a version with drums and 808 only |
+| Variety criterion without chords and motifs | At least 3 of key, tempo, rhythm, sounds |
+| Variety of pads and leads | None: only the chosen pad and piano are used |
+
 ## 8. Risks and answers
 
 ### What will probably sound bad
