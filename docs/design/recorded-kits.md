@@ -54,3 +54,27 @@ hits. Then one hit of `darbuka-deep` uses a recording of the other dynamic level
 
 The rule is in `takes.py` and `web/src/audio/takes.ts`. The synthesized kits keep their earlier rule, because existing beats must
 not change.
+
+## Mix presets
+
+For a darbuka next to trap drums. The values are in [sound/catalog.yaml](../../sound/catalog.yaml), the start values
+come from a prototype that Berkay listened to. They are used as given: with our trap kit the main dum is 1.8 to 2.7 dB
+below the kick without a preset, and 0.2 to 1.6 dB above it with one, so no value was changed.
+
+Order for one stroke: tuning, high shelf, tail, gain. Tuning is the resampling of the sound controls. The shelf is a first
+order filter (`filters.py`, `web/src/audio/filters.ts`) with half of its gain at the given frequency. The tail
+of the kick fades by a factor of e in every 120 ms, starting 60 ms after the stroke. That makes the kick 1.5 dB less loud, in
+addition to its gain of -1.4 dB.
+
+`darbuka-deep`, 4/4, 95 quarter notes per minute, seed 7 (second value: seed 21). Mean of the main strokes in dB:
+
+| | Without | V1 | V2 | V3 |
+| --- | --- | --- | --- | --- |
+| dum minus kick, loudness | -1.8 (-2.7) | +1.1 (+0.2) | +1.6 (+0.7) | +1.4 (+0.5) |
+| dum minus kick, 90 to 400 Hz, 60 to 250 ms after the stroke | +9.6 (+8.7) | +17.0 (+16.2) | +18.1 (+17.3) | +17.8 (+16.9) |
+| dum minus tek, loudness | +7.5 (+7.5) | +13.9 (+13.9) | +7.6 (+7.6) | +12.0 (+12.1) |
+
+`darbuka-dry`, seed 7: dum minus kick -1.8 without a preset and +1.5 with V3, dum minus tek +7.5 and +10.9. The same
+direction and size, so it uses the same presets. `synth-metal` has no preset.
+
+`usul-beat kit-comparison` measures this again. Nobody has judged the presets with these files by ear yet.

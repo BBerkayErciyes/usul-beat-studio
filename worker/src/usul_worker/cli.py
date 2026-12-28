@@ -47,8 +47,8 @@ def _parser() -> argparse.ArgumentParser:
     player = commands.add_parser("player-files", help="pattern comparison and click tracks for a player")
     player.add_argument("--out", type=Path, default=OUTPUT_DIR / "player-files")
 
-    kits = commands.add_parser("kit-comparison", help="the same beats with every synthesized kit")
-    kits.add_argument("--out", type=Path, default=OUTPUT_DIR / "kit-comparison")
+    kits = commands.add_parser("kit-comparison", help="the same beats with every kit and mix preset")
+    kits.add_argument("--out", type=Path, default=OUTPUT_DIR / "kit-comparison-2")
 
     for command in (one, many, player):
         command.add_argument("--kit", type=Path, help="kit folder. Default: the synthesized kit")
