@@ -65,7 +65,7 @@ jobs:
       matrix:
         include:
           - group: services
-            cases: happy broker-down storage-down
+            cases: happy edit broker-down storage-down
           - group: worker
             cases: worker-killed duplicate poison hundred-jobs
           - group: studio
