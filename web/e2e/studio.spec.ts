@@ -1,20 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { BROKEN_SEED, expectReady, make, makeAndOpen, SLOW_SEED } from './page.ts'
+import { BROKEN_SEED, expectAccessible, expectReady, make, makeAndOpen, SLOW_SEED } from './page.ts'
 
 const play = (page: Page) => page.getByRole('button', { name: 'Play', exact: true })
 const stop = (page: Page) => page.getByRole('button', { name: 'Stop', exact: true })
 const playheadIn = (page: Page, bar: number) => page.locator(`[data-playhead="${bar - 1}"][data-on]`)
-
-async function expectAccessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze()
-  const serious = violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')
-  expect(serious.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(' ')}`)).toEqual([])
-}
 
 test('makes a 9/8 beat, plays it in a loop and downloads both files', async ({ page }) => {
   const problems: string[] = []

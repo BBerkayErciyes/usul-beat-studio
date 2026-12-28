@@ -120,6 +120,22 @@ describe('LoopPlayer', () => {
     expect(player.state).toBe('playing')
   })
 
+  test('a new version goes on at the same place, and a stopped player only starts with it', async () => {
+    const version = { duration: 16 } as AudioBuffer
+    player.swap('edit', version)
+    expect(context.sources).toHaveLength(0)
+    await player.play('edit', version, 0.25)
+    const [startedAt] = context.sources[0].start.mock.calls[0] as [number, number]
+    context.currentTime = startedAt + 14
+    const before = player.position()
+    player.swap('edit', { duration: 16 } as AudioBuffer)
+    expect(player.position()).toBe(before)
+    const [at, offset] = context.sources[1].start.mock.calls[0] as [number, number]
+    expect(offset).toBeCloseTo((4 + at - startedAt) % 16, 9)
+    expect(context.sources[0].stop.mock.calls[0][0]).toBeCloseTo(at + 0.01, 9)
+    expect(context.decodeAudioData).not.toHaveBeenCalled()
+  })
+
   test('reports data that cannot be decoded and is stopped afterwards', async () => {
     context.decodeAudioData.mockRejectedValueOnce(new Error('bad data'))
     await expect(player.play('a', wav, 0)).rejects.toThrow(DecodeError)

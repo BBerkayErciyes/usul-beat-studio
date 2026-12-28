@@ -1,4 +1,5 @@
-.studio {
+.studio,
+.editing {
   position: relative;
   min-height: 100vh;
 }

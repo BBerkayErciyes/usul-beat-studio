@@ -88,6 +88,48 @@ export const tr: Texts = {
   reuse: 'Kullan',
   reuseOf: (beat) => `Şu beatin ayarlarını kullan: ${beat}`,
 
+  edited: 'Düzenlendi',
+  openParent: 'Aslını aç',
+  downloadNote:
+    'MIDI dosyasında yalnızca notalar var. Ses seviyesi ve akort WAV dosyasında. Susturulan çalgılar ikisinde de yok.',
+  editFailed: 'Değişikliklerin kayıtlı. Yeniden işlemek için tekrar dene.',
+  edit: {
+    open: 'Düzenle',
+    title: (rhythm) => `Düzenle: ${rhythm}`,
+    intro: (seed) =>
+      `${seed} seedli beat olduğu gibi kalır. Senin hâlin, kendi dosyalarıyla yeni bir beat olarak kaydedilir.`,
+    tooOld:
+      'Bu beat, vuruşlar saklanmaya başlamadan önce yapıldığı için düzenlenemez. Ayarları ve seedi aynı beati yeniden verir.',
+    otherVersion: 'Bu beati üretecin eski bir sürümü yaptığı için düzenlenemez.',
+    changes: 'Değişiklikler',
+    undo: 'Geri al',
+    redo: 'Yinele',
+    original: 'Aslına dön',
+    save: 'Yeni beat olarak kaydet',
+    close: 'Kapat',
+    leaveTitle: 'Kaydetmeden çıkılsın mı?',
+    leaveText: 'Değişikliklerin yalnızca bu sayfada. Çıkarsan kaybolur.',
+    stay: 'Düzenlemeye devam et',
+    discard: 'Değişiklikleri sil',
+    noPreview: 'Beati değişikliklerin olmadan duyuyorsun',
+    patternChanged: (count) =>
+      count === 1
+        ? 'Usulün ana vuruşlarından biri eksik, yani temel kalıp değişti.'
+        : `Usulün ${count} ana vuruşu eksik, yani temel kalıp değişti.`,
+    silent: 'Hiçbir şey duyulmuyor. Kaydetmeden önce bir vuruş ekle veya bir çalgıyı aç.',
+    tool: 'Tıklama ne yapar',
+    tools: { strokes: 'Ekle ve sil', strength: 'Kuvvet' },
+    toolHints: {
+      strokes: 'Shift ile tıklarsan kuvvetli vuruş eklenir.',
+      strength: 'Vuruşa tıkla: hafif, normal, kuvvetli.',
+    },
+    strengths: { soft: 'hafif', normal: 'normal', strong: 'kuvvetli' },
+    grid: 'Vuruşlar',
+    cell: (stroke, bar, beat, strength) =>
+      `${stroke}, ölçü ${bar}, vuruş ${beat}${strength ? `, ${strength}` : ''}`,
+    panel: 'Ses ve tuşlar',
+  },
+
   code: (code) => `Kod: ${code}`,
   unreachable: {
     title: 'Sunucu yanıt vermiyor',
@@ -113,6 +155,18 @@ export const tr: Texts = {
     TOO_MANY_ACTIVE_JOBS: {
       title: 'Aynı anda çok fazla beat oluşturuluyor',
       text: 'Biri bitene kadar bekle, sonra tekrar dene.',
+    },
+    INVALID_EDIT: {
+      title: 'Sunucu değişiklikleri kabul etmedi',
+      text: 'Son değişikliği geri al, sonra yeniden kaydet. Sayfa ve sunucu sürümleri farklı olabilir.',
+    },
+    MODEL_VERSION_CHANGED: {
+      title: 'Bu beat artık düzenlenemez',
+      text: 'Üretecin başka bir sürümü kullanılıyor. Yeni bir beat oluştur ve onu düzenle.',
+    },
+    KIT_NOT_FOUND: {
+      title: 'Bu beatin sesleri eksik',
+      text: 'Yine de vuruşları değiştirip kaydedebilirsin. Kaydedilen beatin sesi doğru olur.',
     },
     JOB_NOT_FOUND: {
       title: 'Böyle bir beat yok',
@@ -168,6 +222,10 @@ export const tr: Texts = {
   decodeFailed: {
     title: 'Bu tarayıcı sesi çalamıyor',
     text: 'WAV dosyasını indir ve başka bir programda aç.',
+  },
+  fileUnreadable: {
+    title: 'Vuruşlar düzenlenemiyor',
+    text: 'Beatin veri dosyası okunamıyor. Beati yine de çalabilir ve indirebilirsin.',
   },
   strokesUnreadable: {
     title: 'Vuruşlar gösterilemiyor',

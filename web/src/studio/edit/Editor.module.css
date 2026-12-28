@@ -1,0 +1,169 @@
+.editor {
+  min-width: 0;
+}
+
+.header {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 16px 200px 16px 24px;
+  background: var(--brass);
+}
+
+.header h1 {
+  font-size: clamp(24px, 2.6vw, 36px);
+  font-weight: 800;
+  font-stretch: 118%;
+  line-height: 1.1;
+}
+
+.header p {
+  max-width: 80ch;
+}
+
+.header > * + :is(button, div) {
+  margin-top: 12px;
+}
+
+/* Play, undo and save stay in reach while the grid scrolls. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 28px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--skin);
+}
+
+.history,
+.save {
+  display: flex;
+  gap: 8px;
+}
+
+.save {
+  margin-left: auto;
+}
+
+.messages {
+  display: grid;
+  background: var(--skin);
+}
+
+.messages > [role='alert'] {
+  margin: 16px 24px 0;
+}
+
+.note {
+  margin: 12px 24px 0;
+  padding: 10px 12px;
+  background: var(--brass-pale);
+}
+
+.work {
+  min-width: 0;
+  background: var(--skin);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 14px 24px 2px;
+}
+
+.tools input {
+  position: absolute;
+  opacity: 0;
+}
+
+.tools label span {
+  display: block;
+  padding: 0 14px;
+  border: 2px solid var(--muted);
+  line-height: 32px;
+  cursor: pointer;
+}
+
+.tools label:first-of-type span {
+  border-right: 0;
+  border-radius: 4px 0 0 4px;
+}
+
+.tools label:last-of-type span {
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+}
+
+.tools :checked + span {
+  border-color: var(--petrol);
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.tools :focus-visible + span {
+  outline: 3px solid var(--petrol);
+  outline-offset: 3px;
+}
+
+.tools p {
+  margin-left: 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: 28px;
+  padding: 20px 24px 40px;
+}
+
+@media (min-width: 1240px) {
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+  }
+}
+
+@media (max-width: 699px) {
+  .header {
+    padding: 56px 12px 14px;
+  }
+
+  .bar {
+    gap: 8px 12px;
+    padding: 8px 12px;
+  }
+
+  .bar :global(.button) {
+    min-height: 40px;
+    padding: 6px 10px;
+  }
+
+  .save {
+    margin-left: 0;
+  }
+
+  .tools {
+    padding: 12px 12px 0;
+  }
+
+  .tools p {
+    width: 100%;
+    margin: 6px 0 0;
+  }
+
+  .note {
+    margin-inline: 12px;
+  }
+
+  .side {
+    padding-inline: 12px;
+  }
+}

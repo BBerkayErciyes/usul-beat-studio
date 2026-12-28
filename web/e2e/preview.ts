@@ -1,0 +1,53 @@
+import type { Page } from '@playwright/test'
+
+type Recorder = Window & { previews: AudioBuffer[] }
+
+/** Keeps every loop that the page renders. Call it before the page is opened. */
+export async function recordPreviews(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const previews: AudioBuffer[] = []
+    ;(window as unknown as Recorder).previews = previews
+    const render = OfflineAudioContext.prototype.startRendering
+    OfflineAudioContext.prototype.startRendering = async function () {
+      const buffer = await render.call(this)
+      previews.push(buffer)
+      return buffer
+    }
+  })
+}
+
+export function numberOfPreviews(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as Recorder).previews.length)
+}
+
+/** Waits until no new loop has been rendered for a moment. */
+export async function settledPreview(page: Page): Promise<void> {
+  let last = -1
+  for (;;) {
+    const now = await numberOfPreviews(page)
+    if (now > 0 && now === last) return
+    last = now
+    await page.waitForTimeout(700)
+  }
+}
+
+/** The largest difference between the last preview and the WAV file of a beat, for each sample. */
+export function differenceTo(page: Page, beatId: string): Promise<{ frames: number[]; largest: number }> {
+  return page.evaluate(async (id) => {
+    const preview = (window as unknown as Recorder).previews.at(-1)!
+    const response = await fetch(`/api/v1/jobs/${id}/artifacts/wav`)
+    const view = new DataView(await response.arrayBuffer())
+    // 24 bit stereo PCM after a header of 44 bytes.
+    const frames = (view.byteLength - 44) / 6
+    let largest = 0
+    for (let side = 0; side < 2; side++) {
+      const samples = preview.getChannelData(side)
+      for (let i = 0; i < Math.min(frames, samples.length); i++) {
+        const at = 44 + i * 6 + side * 3
+        const value = (view.getInt16(at + 1, true) * 256 + view.getUint8(at)) / (2 ** 23 - 1)
+        largest = Math.max(largest, Math.abs(value - samples[i]))
+      }
+    }
+    return { frames: [preview.length, frames], largest }
+  }, beatId)
+}

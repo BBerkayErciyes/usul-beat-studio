@@ -11,37 +11,20 @@
   background: var(--skin);
 }
 
-.transport > :last-child {
+.transport > :nth-child(2) {
   flex: 0 1 150px;
   min-width: 0;
 }
 
-.play {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 20px;
-  font-weight: 700;
+.edit {
+  margin-left: auto;
 }
 
-.play svg {
-  width: 48px;
-  height: 48px;
-  padding: 13px;
-  border-radius: 50%;
-  background: var(--petrol);
-  fill: var(--skin);
-}
-
-.play:hover:not(:disabled) svg {
-  background: var(--petrol-light);
-}
-
-.play:disabled {
-  opacity: 0.55;
+.fixed {
+  max-width: 52ch;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
 }
 
 .facts {

@@ -13,6 +13,7 @@ of bars, another tempo for an existing beat.
 4. "Save as new beat" makes a job. The page opens it like any other beat, with its own MIDI and WAV. The new beat
    names its parent, and the parent never changes.
 5. Leaving with unsaved changes asks first: the close button, the back button of the browser, and closing the tab.
+   The edit view has its own address, `?beat=<id>&view=edit`, so the back button leads out of it.
 
 A beat made before this phase has no event list. It opens and plays as before, and the page says why it cannot be
 edited.
@@ -58,15 +59,15 @@ Strokes that are not in the list are neutral. Solo is not part of it: it is only
 
 ### Database
 
-`job` gets `parent_id` and `edit`. `edit` is the list of events and the mix as JSON, so a failed save can be tried
-again after a reload. The musical settings and the seed are copied from the parent. They say where the beat comes
+`job` gets `parent_id`. The new table `job_edit` has the events and the mix as JSON, so a failed save can be tried
+again after a reload. It is a table of its own, because a list of jobs does not need this data. The musical settings and the seed are copied from the parent. They say where the beat comes
 from, not how to make it again.
 
 ## API
 
 | Request | Answer |
 | --- | --- |
-| `POST /jobs/{id}/edits` with `events` and `mix` | 202 and the new job, as for `POST /jobs`, also with `Idempotency-Key`. 400 `INVALID_EDIT`, 409 `BEAT_NOT_READY` if the parent is not completed, 409 `MODEL_VERSION_CHANGED` if it was made by another version |
+| `POST /jobs/{id}/edits` with `events` and `mix` | 202 and the new job, as for `POST /jobs`, also with `Idempotency-Key`. 400 `INVALID_REQUEST` for a value out of its range, 400 `INVALID_EDIT` for a rule between values, 409 `BEAT_NOT_READY` if the parent is not completed, 409 `MODEL_VERSION_CHANGED` if it was made by another version |
 | `GET /jobs/{id}/edit` | What was sent. 404 `EDIT_NOT_FOUND` for a generated beat |
 | `GET /kits/{sha256}/kit.json`, `kit.wav` | The sounds of the worker. 404 `KIT_NOT_FOUND` |
 
@@ -108,9 +109,10 @@ no `playbackRate`, because browsers do not say how they interpolate. A higher so
 or a tighter drum head. At 0 semitones the take is not touched.
 
 **Swap.** The new buffer has the same length. The player starts it at the place where the old one is and fades over
-a few milliseconds. The playhead does not move. While somebody records, the swap waits for a moment without hits.
+10 milliseconds. The playhead does not move. A hit that was just recorded sounds twice then, once from the key and once
+in the new loop, so the sound of the key is faded out with the old loop.
 
-Editing in the grid is safe while a preview is being made: only the last one is used.
+One preview is rendered at a time. Of the changes that come in meanwhile, only the last one is rendered next.
 
 ## Playing from the keyboard
 

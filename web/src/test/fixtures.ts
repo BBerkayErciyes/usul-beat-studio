@@ -41,6 +41,7 @@ export function job(changes: Partial<Job> = {}): Job {
     groove: 0.5,
     seed: 7,
     modelVersion: 'rule-v1',
+    editable: true,
     createdAt: '2026-01-15T10:00:00Z',
     updatedAt: '2026-01-15T10:00:00Z',
     artifacts: [],

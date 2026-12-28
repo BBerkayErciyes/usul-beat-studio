@@ -87,6 +87,48 @@ export const en = {
   reuse: 'Reuse',
   reuseOf: (beat: string) => `Reuse the settings of ${beat}`,
 
+  edited: 'Edited',
+  openParent: 'Open the original',
+  downloadNote:
+    'The MIDI file has the notes only. Volume and tuning are in the WAV file. Muted instruments are in neither.',
+  editFailed: 'Your changes are stored. Try again to render them.',
+  edit: {
+    open: 'Edit',
+    title: (rhythm: string) => `Edit ${rhythm}`,
+    intro: (seed: number) =>
+      `The beat with seed ${seed} stays as it is. Your version is saved as a new beat with its own files.`,
+    tooOld:
+      'This beat cannot be edited, because it was made before strokes were stored. Its settings and its seed give the same beat again.',
+    otherVersion: 'This beat cannot be edited, because an older version of the generator made it.',
+    changes: 'Changes',
+    undo: 'Undo',
+    redo: 'Redo',
+    original: 'Back to original',
+    save: 'Save as new beat',
+    close: 'Close',
+    leaveTitle: 'Leave without saving?',
+    leaveText: 'Your changes are only on this page. They are lost when you leave.',
+    stay: 'Keep editing',
+    discard: 'Discard changes',
+    noPreview: 'You hear the beat without your changes',
+    patternChanged: (count: number) =>
+      count === 1
+        ? 'A main stroke of the usul is missing, so the basic pattern has changed.'
+        : `${count} main strokes of the usul are missing, so the basic pattern has changed.`,
+    silent: 'Nothing can be heard. Add a stroke or turn an instrument on before you save.',
+    tool: 'What a click does',
+    tools: { strokes: 'Add and remove', strength: 'Strength' },
+    toolHints: {
+      strokes: 'Shift and click adds a strong stroke.',
+      strength: 'Click a stroke: soft, normal, strong.',
+    },
+    strengths: { soft: 'soft', normal: 'normal', strong: 'strong' },
+    grid: 'Strokes',
+    cell: (stroke: string, bar: number, beat: string, strength?: string) =>
+      `${stroke}, bar ${bar}, beat ${beat}${strength ? `, ${strength}` : ''}`,
+    panel: 'Sound and keys',
+  },
+
   code: (code: string) => `Code: ${code}`,
   unreachable: {
     title: 'The server does not answer',
@@ -113,6 +155,18 @@ export const en = {
     TOO_MANY_ACTIVE_JOBS: {
       title: 'Too many beats are being made',
       text: 'Wait until one of them is ready, then try again.',
+    },
+    INVALID_EDIT: {
+      title: 'The server did not accept the changes',
+      text: 'Undo the last change, then save again. The page and the server may have different versions.',
+    },
+    MODEL_VERSION_CHANGED: {
+      title: 'This beat cannot be edited any more',
+      text: 'Another version of the generator is in use now. Make a new beat and edit that one.',
+    },
+    KIT_NOT_FOUND: {
+      title: 'The sounds of this beat are missing',
+      text: 'You can still change strokes and save. The saved beat has the right sound.',
     },
     JOB_NOT_FOUND: {
       title: 'This beat does not exist',
@@ -169,6 +223,10 @@ export const en = {
   decodeFailed: {
     title: 'This browser cannot play the sound',
     text: 'Download the WAV file and open it in another program.',
+  },
+  fileUnreadable: {
+    title: 'The strokes cannot be edited',
+    text: 'The data file of the beat cannot be read. You can still play the beat and download it.',
   },
   strokesUnreadable: {
     title: 'The strokes cannot be shown',

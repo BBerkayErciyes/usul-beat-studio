@@ -1,0 +1,27 @@
+.play {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.play svg {
+  width: 48px;
+  height: 48px;
+  padding: 13px;
+  border-radius: 50%;
+  background: var(--petrol);
+  fill: var(--skin);
+}
+
+.play:hover:not(:disabled) svg {
+  background: var(--petrol-light);
+}
+
+.play:disabled {
+  opacity: 0.55;
+}

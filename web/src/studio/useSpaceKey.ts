@@ -3,6 +3,8 @@ import { useEffect, useEffectEvent } from 'react'
 /** Whether the focused element needs the space key for itself. */
 export function needsSpace(target: EventTarget | null, focusedByKeyboard: boolean): boolean {
   if (!(target instanceof HTMLElement)) return false
+  // In the grid, Enter changes a stroke and space plays.
+  if (target.matches('[data-cell]')) return false
   if (target.isContentEditable || target.matches('textarea, select')) return true
   if (target.matches('input:not([type=range], [type=radio], [type=checkbox])')) return true
   // A control that was reached with the keyboard keeps its key. After a mouse click, space means play again.
