@@ -1,6 +1,7 @@
 """Checks a list of events that a person has edited. The backend checks the same rules first."""
 
 from usul_worker.beat.model import (
+    DARBUKA,
     PPQ,
     Beat,
     BeatParameters,
@@ -19,7 +20,6 @@ MAX_EVENTS = 1024
 GRID = 20  # The largest distance that fits 16th notes and the 32nd and triplet rolls of the trap layer.
 MAX_OFFSET = PPQ // 8 - 1  # Less than half of a 16th note, so every stroke belongs to one step.
 MIN_DISTANCE = 2  # A MIDI note needs an end before the next one of the same pitch.
-DARBUKA = (Stroke.DUM, Stroke.TEK, Stroke.KA)
 
 
 def track_of(stroke: Stroke) -> Track:

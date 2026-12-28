@@ -63,6 +63,16 @@ sounds:
 - The loader brings every file to the same peak level. `gain_db` sets the balance between strokes.
 - The files of a layer take turns, so repeated strokes do not sound identical.
 - A 9/8 beat needs only `dum`, `tek` and `ka`.
+Format 2 is for recordings with matched levels, such as those in `recorded/`. The loader keeps their level. New fields:
+
+| Field | Meaning |
+| --- | --- |
+| `onset_frames` | Frame of every file where the stroke begins. The sampler starts the file that much earlier |
+| `gain_db` of a layer | Added to the gain of the sound, for a layer with a filter |
+| `low_pass_hz` of a layer | First order low pass, for a softer or darker layer from the same file |
+
+In format 2 a stroke never uses the same file twice in a row, see [recorded-kits.md](../docs/design/recorded-kits.md).
+
 - Samples from other people need an entry in [data/manifest.yaml](../data/manifest.yaml) first.
 
 ## Settings

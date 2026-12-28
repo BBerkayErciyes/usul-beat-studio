@@ -1,0 +1,44 @@
+# Kits and mix presets. The backend and the worker read this file, and the page gets it from GET /api/v1/kits.
+# Rules: docs/adr/0011-kits-and-mix-presets.md
+#
+# An id never changes its sound, because stored beats refer to it. A change of a preset is a new entry with a higher
+# number at the end, and a changed kit is a kit with a new id.
+
+# For new beats, and for the kits with "presets: true" in beats with trap drums.
+default_kit: darbuka-deep
+default_preset: trap-v3-1
+
+kits:
+  - {id: darbuka-dry, offered: true, presets: true}
+  - {id: darbuka-deep, offered: true, presets: true}
+  - {id: synth-metal, offered: true, presets: false}
+  # The kit of rule-v1. Earlier beats keep it, new ones cannot choose it.
+  - {id: synth-basic, offered: false, presets: false}
+
+# darbuka_semitones: tuning of dum, tek and ka together, in half steps.
+# gain_db: added to the level of the kit.
+# shelf: high frequencies change by gain_db, by half of it at hz, 6 dB per octave.
+# tail: after hold_ms the sound fades out faster, by a factor of e in every decay_ms.
+presets:
+  - id: trap-v1-1
+    darbuka_semitones: 0
+    strokes:
+      tek: {gain_db: -2.6, shelf: {hz: 1100, gain_db: -8}}
+      ka: {gain_db: -3.1, shelf: {hz: 1100, gain_db: -8}}
+      kick: {gain_db: -1.4, tail: {hold_ms: 60, decay_ms: 120}}
+      closed_hat: {gain_db: -1.9}
+      open_hat: {gain_db: -1.9}
+  - id: trap-v2-1
+    darbuka_semitones: -3
+    strokes:
+      kick: {gain_db: -1.4, tail: {hold_ms: 60, decay_ms: 120}}
+      closed_hat: {gain_db: -1.9}
+      open_hat: {gain_db: -1.9}
+  - id: trap-v3-1
+    darbuka_semitones: -2
+    strokes:
+      tek: {gain_db: -1.9, shelf: {hz: 1100, gain_db: -6}}
+      ka: {gain_db: -2.2, shelf: {hz: 1100, gain_db: -6}}
+      kick: {gain_db: -1.4, tail: {hold_ms: 60, decay_ms: 120}}
+      closed_hat: {gain_db: -1.9}
+      open_hat: {gain_db: -1.9}

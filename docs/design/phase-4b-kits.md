@@ -1,7 +1,8 @@
 # Phase 4b: two more synthesized darbuka kits
 
 The default kit `synth-basic` (K1) was written without acoustic sources. K2 and K3 are alternatives to compare
-by ear. Nobody has judged them yet, and the default does not change until Berkay chooses.
+by ear. Berkay listened on 2026-12-28: none is good enough as the main sound, and K3 fits trap only. Recordings
+replaced them, see [recorded-kits.md](recorded-kits.md). K3 stays as the choice "Electronic", K1 for earlier beats.
 
 `usul-beat kit-comparison` writes one 9/8 beat and one 4/4 beat (seed 7, the same strokes) with all three kits to
 `output/kit-comparison`, all at the same loudness (ITU-R BS.1770, about -22 LUFS). The trap drums are the same in
@@ -53,4 +54,4 @@ and after the change by hand and is the same.
 
 ## If another kit is chosen
 
-The samples are part of the model version, see `contracts/`, so a new default means a new version.
+A job names its kit since [ADR 0011](../adr/0011-kits-and-mix-presets.md), so a new default needs no new model version.

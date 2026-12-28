@@ -61,6 +61,9 @@ class Stroke(StrEnum):
     OPEN_HAT = "open_hat"
 
 
+DARBUKA = (Stroke.DUM, Stroke.TEK, Stroke.KA)
+
+
 class Role(StrEnum):
     ANCHOR = "anchor"
     OPTIONAL = "optional"
@@ -211,6 +214,11 @@ class Pattern:
         used = {event.track for event in self.events}
         return tuple(track for track in Track if track in used)
 
+    @property
+    def strokes(self) -> tuple[Stroke, ...]:
+        used = {event.stroke for event in self.events}
+        return tuple(stroke for stroke in Stroke if stroke in used)
+
 
 @dataclass(frozen=True, slots=True)
 class StrokeMix:
@@ -243,8 +251,43 @@ class Mix:
 
     def semitones(self, stroke: Stroke) -> float:
         """The strokes of the darbuka are one drum, so they share one more control."""
-        common = self.darbuka_semitones if stroke in (Stroke.DUM, Stroke.TEK, Stroke.KA) else 0.0
+        common = self.darbuka_semitones if stroke in DARBUKA else 0.0
         return common + self.of(stroke).semitones
+
+
+@dataclass(frozen=True, slots=True)
+class Shelf:
+    """A change of the high frequencies only."""
+
+    hz: float
+    gain_db: float
+
+
+@dataclass(frozen=True, slots=True)
+class Tail:
+    """After hold_ms a sound fades out faster, by a factor of e in every decay_ms."""
+
+    hold_ms: float
+    decay_ms: float
+
+
+@dataclass(frozen=True, slots=True)
+class StrokePreset:
+    gain_db: float = 0.0
+    shelf: Shelf | None = None
+    tail: Tail | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MixPreset:
+    """How a darbuka is mixed with trap drums. The controls of a person are added to it."""
+
+    id: str
+    darbuka_semitones: float = 0.0
+    strokes: tuple[tuple[Stroke, StrokePreset], ...] = ()
+
+    def of(self, stroke: Stroke) -> StrokePreset:
+        return dict(self.strokes).get(stroke, StrokePreset())
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,6 +298,12 @@ class Beat:
     generator_version: str = GENERATOR_VERSION
     mix: Mix = field(default_factory=Mix)
     parent_job_id: str | None = None
+    preset: MixPreset | None = None
+
+    @property
+    def sounding_preset(self) -> MixPreset | None:
+        """A preset balances the darbuka and the trap drums. Without a trap stroke to hear it does nothing."""
+        return self.preset if Track.TRAP in self.audible.tracks else None
 
     @property
     def audible(self) -> Pattern:

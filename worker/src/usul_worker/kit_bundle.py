@@ -26,18 +26,20 @@ def bundle(kit: Kit) -> KitBundle:
         layers = []
         for layer in sound.layers:
             places = []
-            for take in layer.takes:
-                places.append({"start": start, "frames": len(take)})
+            for take, recording in zip(layer.takes, layer.recordings, strict=True):
+                place = {"start": start, "frames": len(take)}
+                places.append(place if kit.format_version == 1 else place | {"recording": recording})
                 takes.append(take)
                 start += len(take)
             layers.append({"max_velocity": layer.max_velocity, "takes": places})
-        sounds[stroke.value] = {"gain_db": sound.gain_db, "pan": sound.pan, "layers": layers}
+        onset = {} if kit.format_version == 1 else {"onset_frames": sound.onset_frames}
+        sounds[stroke.value] = {"gain_db": sound.gain_db, "pan": sound.pan, **onset, "layers": layers}
 
     audio = np.concatenate(takes)
     if np.array_equal(audio[:, 0], audio[:, 1]):
         audio = audio[:, :1]
     description = {
-        "format_version": 1,
+        "format_version": kit.format_version,
         "name": kit.name,
         "version": kit.version,
         "sha256": kit.sha256,
