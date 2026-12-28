@@ -109,6 +109,8 @@ class MessagingTest extends BackendTest {
     UUID id = createJob();
     UUID messageId = UUID.randomUUID();
     sendCompleted(messageId, id, 1, 2);
+    // Without this wait the progress can arrive first, because channels differ.
+    awaitEventsHandled(1);
     sendCompleted(messageId, id, 1, 2);
     sendProgress(id, "GENERATING", 1);
     awaitEventsHandled(2);
