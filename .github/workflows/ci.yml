@@ -153,6 +153,13 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci && npx playwright install --with-deps ${{ matrix.browser }}
+      # The runner has no sound card, and without an output Firefox never starts its audio clock. PulseAudio gives it
+      # one that drops the sound.
+      - if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl info
       - run: npm run build:demo
       - name: Compare the bytes and use the static files, without a backend
         run: npm run test:demo -- ${{ matrix.projects }}
