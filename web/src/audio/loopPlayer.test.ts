@@ -136,6 +136,20 @@ describe('LoopPlayer', () => {
     expect(context.decodeAudioData).not.toHaveBeenCalled()
   })
 
+  test('places a key press where it was heard, also if the output timestamp leaves the latency out', async () => {
+    await player.play('a', wav, 0)
+    vi.spyOn(performance, 'now').mockReturnValue(5000)
+    const stamp = (contextTime: number, performanceTime: number) =>
+      Object.assign(context, { getOutputTimestamp: () => ({ contextTime, performanceTime }) })
+    // Chromium: the sample 99.9 reached the speaker at 4990 ms.
+    stamp(99.9, 4990)
+    expect(player.heardAt(5000)).toBeCloseTo(99.91)
+    // Firefox takes the latency of 50 ms off both values, which then say that there is none.
+    stamp(99.95, 4950)
+    expect(player.heardAt(5000)).toBeCloseTo(99.95)
+    expect(player.heardAt(4900)).toBeCloseTo(99.85)
+  })
+
   test('reports data that cannot be decoded and is stopped afterwards', async () => {
     context.decodeAudioData.mockRejectedValueOnce(new Error('bad data'))
     await expect(player.play('a', wav, 0)).rejects.toThrow(DecodeError)
