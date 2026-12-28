@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/beat.job.requested.v3.schema.json",
+  "title": "Beat job requested",
+  "description": "Backend to worker. Asks for one beat. Everything needed to reproduce the result is in the payload.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageId",
+    "type",
+    "occurredAt",
+    "jobId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per logical message. A redelivery keeps the same id."
+    },
+    "type": {
+      "const": "beat.job.requested.v3"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "jobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "usulId",
+        "bpm",
+        "bars",
+        "density",
+        "variation",
+        "groove",
+        "seed",
+        "modelVersion",
+        "kit",
+        "mixPreset"
+      ],
+      "properties": {
+        "usulId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "Usul template id: the template file name without its extension."
+        },
+        "bpm": {
+          "type": "number",
+          "minimum": 40,
+          "maximum": 240,
+          "multipleOf": 0.5,
+          "description": "Quarter notes per minute, as in MIDI. Half values are allowed, because a tempo can be counted in eighth notes: 221 eighth notes are 110.5 quarter notes."
+        },
+        "bars": {
+          "const": 8
+        },
+        "density": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Number of filler strokes. At 0 there are none."
+        },
+        "variation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Difference between bars. At 0 the varied bars equal the main bar."
+        },
+        "groove": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Strength of the groove model. The model version decides which model is used."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Unsigned 32-bit, so it survives JSON parsing in JavaScript and fits common RNG seeds."
+        },
+        "modelVersion": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "Identifies one generator release: rules, weights and usul templates. The sound is covered by the kit and the mix preset."
+        },
+        "kit": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "Id of a kit in sound/catalog.yaml."
+        },
+        "mixPreset": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "Id of a mix preset in sound/catalog.yaml, or null for none. The worker does not choose a preset on its own."
+        }
+      }
+    }
+  }
+}
