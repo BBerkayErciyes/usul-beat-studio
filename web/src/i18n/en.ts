@@ -173,6 +173,17 @@ export const en = {
       again: 'Try again',
     },
   },
+  sound: {
+    listening: 'Listening volume',
+    title: 'Sound',
+    hint: 'Volume, tuning and mute are saved with the beat. Solo is only for listening. A double click sets a slider to 0.',
+    darbuka: 'Darbuka tuning',
+    volume: 'Volume',
+    tuning: 'Tuning',
+    semitones: 'st',
+    mute: 'Mute',
+    solo: 'Solo',
+  },
   code: (code: string) => `Code: ${code}`,
   unreachable: {
     title: 'The server does not answer',

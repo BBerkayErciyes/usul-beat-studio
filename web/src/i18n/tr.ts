@@ -174,6 +174,17 @@ export const tr: Texts = {
       again: 'Yeniden dene',
     },
   },
+  sound: {
+    listening: 'Dinleme sesi',
+    title: 'Ses',
+    hint: 'Seviye, akort ve susturma beatle kaydedilir. Solo yalnızca dinlemek içindir. Çift tıklama kaydırıcıyı sıfırlar.',
+    darbuka: 'Darbuka akordu',
+    volume: 'Seviye',
+    tuning: 'Akort',
+    semitones: 'yt',
+    mute: 'Sustur',
+    solo: 'Solo',
+  },
   code: (code) => `Kod: ${code}`,
   unreachable: {
     title: 'Sunucu yanıt vermiyor',

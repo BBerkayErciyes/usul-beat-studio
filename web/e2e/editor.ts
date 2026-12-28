@@ -18,3 +18,10 @@ export async function openEditor(page: Page, rhythm: RegExp, seed: number): Prom
   await settledPreview(page)
   return beatOf(page)
 }
+
+export async function save(page: Page, parent: string): Promise<string> {
+  await button(page, 'Save as new beat').click()
+  await expect(page).not.toHaveURL(new RegExp(parent))
+  await expectReady(page)
+  return beatOf(page)
+}

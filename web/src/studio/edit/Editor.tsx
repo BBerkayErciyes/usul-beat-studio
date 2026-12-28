@@ -8,6 +8,7 @@ import type { BeatFile } from '../../beat/beatFile.ts'
 import { existingCell, moveCell, type Cell, type Direction } from '../../beat/cursor.ts'
 import {
   addEvent,
+  controlOf,
   eventAt,
   isSilent,
   missingAnchors,
@@ -21,6 +22,7 @@ import {
   withVelocity,
   type BeatEvent,
   type Edit,
+  type Mix,
   type Strength,
 } from '../../beat/edit.ts'
 import { changeHistory, isChanged, startHistory } from '../../beat/history.ts'
@@ -44,6 +46,7 @@ import { HelpDialog } from './HelpDialog.tsx'
 import { KeyPanel, RecordPanel } from './KeyPanel.tsx'
 import { LeaveDialog } from './LeaveDialog.tsx'
 import { RecordStatus } from './RecordStatus.tsx'
+import { SoundPanel } from './SoundPanel.tsx'
 import { useEditKeys } from './useEditKeys.ts'
 import { useKeyboardLayout } from './useKeyboardLayout.ts'
 import { usePreview } from './usePreview.ts'
@@ -90,6 +93,8 @@ function Header({ job, usul, children }: { job: Job; usul: Usul; children?: Reac
 }
 
 const NO_SOLO: ReadonlySet<Stroke> = new Set()
+/** A slider that rests for this many milliseconds starts a new step of undo. */
+const SLIDER_REST = 1000
 /** Milliseconds between a recorded hit and the next version of the loop. Longer than half a step at 60 bpm. */
 const RECORDING_PAUSE = 200
 
@@ -105,7 +110,7 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
     }),
     [timeline, file],
   )
-  const rows = rowsFor(timeline)
+  const rows = useMemo(() => rowsFor(timeline), [timeline])
   const barsPerLine = useMedia('(min-width: 1010px)') ? 2 : 1
 
   const [history, dispatch] = useReducer(changeHistory, file.edit, startHistory)
@@ -120,12 +125,21 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
   /** Number of the running recording. Its changes are one step of undo. */
   const [pass, setPass] = useState(0)
   const passes = useRef(0)
+  const [solo, setSolo] = useState(NO_SOLO)
+  const drag = useRef({ slider: '', at: 0, number: 0 })
   const isRecording = pass > 0 && state !== 'stopped'
   const {
     preview,
     takes,
     error: previewError,
-  } = usePreview(edit, kit.data, timing, NO_SOLO, isRecording ? RECORDING_PAUSE : 0)
+  } = usePreview(edit, kit.data, timing, solo, isRecording ? RECORDING_PAUSE : 0)
+  const quiet = useMemo(
+    () =>
+      new Set(
+        rows.filter((stroke) => controlOf(edit.mix, stroke).muted || (solo.size > 0 && !solo.has(stroke))),
+      ),
+    [rows, edit.mix, solo],
+  )
   const strike = useStrikes(player, kit.data, takes, edit.mix, preview, rows)
 
   const [startBar, setStartBar] = useState(0)
@@ -195,6 +209,19 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
   function changeEvents(next: readonly BeatEvent[]) {
     if (next === events) return
     dispatch({ type: 'change', edit: { ...edit, events: next }, tag: isRecording ? `pass ${pass}` : undefined })
+  }
+
+  function changeMix(change: (mix: Mix) => Mix, slider?: string) {
+    let tag: string | undefined
+    if (slider) {
+      const now = performance.now()
+      const { current: last } = drag
+      const isSameDrag = last.slider === slider && now - last.at < SLIDER_REST
+      drag.current = { slider, at: now, number: isSameDrag ? last.number : last.number + 1 }
+      tag = `drag ${drag.current.number}`
+    }
+    if (isRecording) tag = `pass ${pass}`
+    dispatch({ type: 'change', edit: (present) => ({ ...present, mix: change(present.mix) }), tag })
   }
 
   /** The stroke of a key press during a recording, or undefined before the first step. */
@@ -394,6 +421,7 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
             barsPerLine={barsPerLine}
             cursor={cursor}
             stepMode={stepMode}
+            quiet={quiet}
             keyOf={(stroke) => keyLabel(playing.keys[stroke], layout)}
             clock={clock}
             startBar={startBar}
@@ -406,7 +434,8 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
           />
         </div>
         <aside className={styles.side} aria-label={t.edit.panel}>
-          <Slider label={t.volume} value={volume} min={0} max={1} hideValue onChange={onVolume} />
+          <Slider label={t.sound.listening} value={volume} min={0} max={1} hideValue onChange={onVolume} />
+          <SoundPanel mix={edit.mix} rows={rows} solo={solo} onMix={changeMix} onSolo={setSolo} />
           <KeyPanel playing={playing} onPlaying={changePlaying} />
           <RecordPanel
             playing={playing}

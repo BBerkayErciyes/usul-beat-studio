@@ -43,6 +43,15 @@ for (const [width, height] of [
       await page.waitForTimeout(700)
       await shoot('ready-4-4')
 
+      await page.getByRole('button', { name: 'Edit', exact: true }).click()
+      await page.locator('[data-cell="ka"][data-grid-tick="120"]').click()
+      await page.locator('[data-sound="clap"]').getByRole('button', { name: 'Mute' }).click()
+      await page.evaluate(() => scrollTo(0, 0))
+      await page.keyboard.press('t')
+      await shoot('edit')
+      await page.getByRole('button', { name: 'Close' }).click()
+      await page.getByRole('button', { name: 'Discard changes' }).click()
+
       await makeAndOpen(page, { rhythm: /9\/8/, seed: BROKEN_SEED })
       await expect(page.getByRole('alert')).toBeVisible()
       await shoot('error')

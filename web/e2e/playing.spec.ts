@@ -88,6 +88,12 @@ test('step mode: arrows move the cursor, keys add and remove', async ({ page }) 
   await button(page, 'Undo').click()
   await page.keyboard.press('ArrowRight')
   await expect(cell(page, 'ka', 240)).toBeFocused()
+  // Up from the first row goes to the last line. The bar at the top must not cover the way back.
+  for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowUp')
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp')
+  const box = await page.locator('[data-cell]:focus').boundingBox()
+  expect(box!.y).toBeGreaterThan(70)
   await expectAccessible(page)
 })
 

@@ -51,3 +51,12 @@ export function differenceTo(page: Page, beatId: string): Promise<{ frames: numb
     return { frames: [preview.length, frames], largest }
   }, beatId)
 }
+
+export function lastPreviewPeak(page: Page): Promise<number> {
+  return page.evaluate(() =>
+    (window as unknown as Recorder).previews
+      .at(-1)!
+      .getChannelData(0)
+      .reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0),
+  )
+}

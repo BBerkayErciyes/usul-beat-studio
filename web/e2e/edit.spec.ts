@@ -1,18 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
-import { beatOf, button, cell, marks, openEditor } from './editor.ts'
+import { expect, test } from '@playwright/test'
+import { button, cell, marks, openEditor, save } from './editor.ts'
 import { expectAccessible, expectReady, makeAndOpen } from './page.ts'
 import { differenceTo, recordPreviews, settledPreview } from './preview.ts'
 
 /** The worker mixes with 64 bit and stores 24 bit, the browser mixes with 32 bit. */
 const ROUNDING = 1e-5
-
-async function save(page: Page, parent: string): Promise<string> {
-  await button(page, 'Save as new beat').click()
-  await expect(page).not.toHaveURL(new RegExp(parent))
-  await expectReady(page)
-  return beatOf(page)
-}
 
 test.beforeEach(({ page }) => recordPreviews(page))
 
