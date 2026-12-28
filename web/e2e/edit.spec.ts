@@ -178,7 +178,7 @@ test('a beat from before the event list opens, plays and says why it cannot be e
     for (const name of ['format_version', 'events', 'mix', 'edit']) delete file[name]
     await route.fulfill({ response, json: file })
   })
-  await page.goto('/')
+  await page.goto('./')
   await makeAndOpen(page, { rhythm: /9\/8/, seed: 7 })
   await expectReady(page)
   await expect(page.getByText(/^This beat cannot be edited/)).toBeVisible()

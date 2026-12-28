@@ -106,7 +106,7 @@ test('the whole way: edit, undo, step mode, record, tune, save, download, open f
     ])
     expect(download.suggestedFilename()).toContain('-edit-')
   }
-  await page.goto('/')
+  await page.goto('./')
   await button(page, /^Open 9\/8 .* Edited, /).first().click()
   await expectReady(page)
   expect(beatOf(page)).toBe(saved)

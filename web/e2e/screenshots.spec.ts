@@ -17,7 +17,7 @@ for (const [width, height] of [
       const shoot = (name: string) =>
         page.screenshot({ path: `${FOLDER}/${name}-${width}.png`, fullPage: width < 700 })
 
-      await page.goto('/')
+      await page.goto('./')
       await expect(page.getByRole('button', { name: 'Make beat' })).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
       await shoot('empty')

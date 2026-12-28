@@ -104,7 +104,7 @@ for (const [width, height] of [
 ]) {
   test(`play stays in reach beside the grid at ${width} x ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
-    await page.goto('/')
+    await page.goto('./')
     await makeAndOpen(page, { rhythm: /4\/4/, seed: MANY_ROWS })
     await expectReady(page)
     await page.locator('[data-row="kick"]').last().scrollIntoViewIfNeeded()
@@ -119,7 +119,7 @@ for (const [width, height] of [
 
 test('a stroke on the first step does not touch its name on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/')
+  await page.goto('./')
   await makeAndOpen(page, { rhythm: /9\/8/, seed: 7 })
   await expectReady(page)
   for (const language of LANGUAGES) {
@@ -129,7 +129,7 @@ test('a stroke on the first step does not touch its name on a phone', async ({ p
 })
 
 test('says that another rhythm in the settings is for the next beat', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
   await makeAndOpen(page, { rhythm: /9\/8/, seed: 7 })
   await expectReady(page)
   const note = page.getByText('The open beat is still Roman 9/8.')
