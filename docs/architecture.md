@@ -71,8 +71,8 @@ sequenceDiagram
 After `completed` the browser reads both files through the backend: it plays the WAV file and draws the strokes of
 the MIDI file.
 
-An edited beat takes the same way with another message, `beat.render.requested.v1`. It has the events and the sound
-controls, so the worker skips the generation and the state `GENERATING`. The result is a new job with a `parentId`,
+An edited beat takes the same way with another message, `beat.render.requested.v2`. It has the events, the sound
+controls, the kit and the mix preset, so the worker skips the generation and the state `GENERATING`. The result is a new job with a `parentId`,
 and the parent never changes. The queue, the retries and the answers are the same.
 
 ```mermaid
@@ -80,16 +80,17 @@ sequenceDiagram
   participant B as Browser
   participant A as Backend
   participant W as Worker
-  B->>A: GET beat.json of the parent: events, kit checksum
+  B->>A: GET beat.json of the parent: events, kit checksum, preset
   B->>A: GET kit.wav and kit.json, once
   Note over B: edit, and mix the preview
   B->>A: POST /jobs/{parent}/edits
-  A->>W: beat.render.requested.v1, through outbox and queue
+  A->>W: beat.render.requested.v2, through outbox and queue
   W->>A: progressed (RENDERING), completed
 ```
 
 The preview uses the sounds that the worker stored, and the rules of its sampler. A test compares both sample by
-sample. See [ADR 0010](adr/0010-preview-in-the-browser.md).
+sample. `GET /api/v1/kits` lists the kits with their checksums, so another kit can be heard before anything is saved. See
+[ADR 0010](adr/0010-preview-in-the-browser.md).
 
 Message formats: [contracts](../contracts/README.md). The web client is generated from the
 [OpenAPI document](../contracts/openapi/backend.v1.json).
@@ -119,10 +120,10 @@ stateDiagram-v2
 
 ## Reproducibility
 
-Each job stores the usul id, tempo, bar count, seed and model version. The model version names a complete
-generator release: rules, weights, usul templates and samples. If any of these changes, the model version
-changes. For an edited beat the input is its list of
-events and its sound controls. The same input must give the same MIDI bytes. For WAV this holds only with the same renderer
+Each job stores the usul id, tempo, bar count, seed, model version, kit and mix preset. The model version names a
+complete generator release: rules, weights and usul templates. If any of these changes, the model version changes. The
+kit and the preset name the sound. An id never changes its sound, see [ADR 0011](adr/0011-kits-and-mix-presets.md). For an
+edited beat the input is its list of events, its sound controls, its kit and its preset. The same input must give the same MIDI bytes. For WAV this holds only with the same renderer
 version and platform, because of floating point differences.
 
 ## Idempotency and retries

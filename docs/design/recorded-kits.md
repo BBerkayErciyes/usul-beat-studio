@@ -77,4 +77,4 @@ addition to its gain of -1.4 dB.
 `darbuka-dry`, seed 7: dum minus kick -1.8 without a preset and +1.5 with V3, dum minus tek +7.5 and +10.9. The same
 direction and size, so it uses the same presets. `synth-metal` has no preset.
 
-`usul-beat kit-comparison` measures this again. Nobody has judged the presets with these files by ear yet.
+`usul-beat kit-comparison` measures this again and writes the files to `output/kit-comparison-2`. Nobody has judged the presets with these files by ear yet.

@@ -19,7 +19,8 @@ The preview must sound like the file that is saved later.
 
 - The arithmetic exists twice, in Python and in TypeScript. A browser test compares the preview with the WAV file of the
   server, sample by sample, so a change on one side only is found.
-- The first edit loads about 4 MB. After that the kit is in the cache of the browser.
+- The first edit loads the kit of the beat and after it the other kits that can be chosen, a few MB each. After that they are
+  in the cache of the browser.
 - A server preview would need only one implementation, but every click would wait for the network and the queue.
 - A model that cannot run in the browser, such as ACE-Step, would have no preview of this kind. The sampler remains the
   preview then.

@@ -39,8 +39,7 @@ happened yet.
   [the design note](design/phase-1-generator.md#pattern-sources). A player can compare the candidates blind,
   see [the files for a player](design/phase-1-generator.md#files-for-a-darbuka-player). If the answer changes a
   template, the generator version changes too.
-- **Phase 1, samples.** The first kit is synthesized. Two more synthesized darbukas exist for
-  [comparison](design/phase-4b-kits.md), and the choice is open. A recorded darbuka kit needs a permission or license
-  that allows use inside a commercial product.
+- **Phase 1, samples.** The darbuka comes from [two recordings under CC0](design/recorded-kits.md). Neither has a ka, so a
+  darker tek stands in for it, and no musician has checked the strokes. The trap drums are synthesized.
 - **Phase 5, licenses.** Check the ACE-Step code and weight licenses against
   [ADR 0006](adr/0006-data-licensing-policy.md) before the experiment.

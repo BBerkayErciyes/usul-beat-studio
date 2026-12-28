@@ -20,7 +20,7 @@ sequenceDiagram
   A-->>C: current state
   loop every 500 ms
     A->>D: lock unsent rows, SKIP LOCKED
-    A->>Q: beat.job.requested.v2
+    A->>Q: beat.job.requested.v3
     Q-->>A: confirm
     A->>D: mark as sent
   end
@@ -103,6 +103,9 @@ Base path `/api/v1`. Errors are RFC 9457 problem details with a `code`. OpenAPI:
 quarter notes, but may end in .5: 221 eighth notes per minute are 110.5 quarter notes. The other three contracts
 stay at v1. The metadata file needs no contract field, because its key follows from the job id.
 
+`beat.job.requested.v3` adds `kit` and `mixPreset`. The worker still accepts v2 and renders it with the kit `synth-basic`
+and without a preset, see [ADR 0011](../adr/0011-kits-and-mix-presets.md).
+
 The groove model is not in the message. The model version `rule-v1` implies `rule-based`. A worker refuses a
 model version that is not its own.
 
@@ -110,7 +113,7 @@ model version that is not its own.
 
 | Queue | Bound to | Retry delay | Limit |
 | --- | --- | --- | --- |
-| `usul.worker.requests` | `beat.job.requested.v2`, since phase 4b also `beat.render.requested.v1` | `failed`: 5 s, 10 s, 15 s, ... up to 60 s | 5 deliveries |
+| `usul.worker.requests` | `beat.job.requested.v3` and `beat.render.requested.v2`, also their earlier versions `v2` and `v1` | `failed`: 5 s, 10 s, 15 s, ... up to 60 s | 5 deliveries |
 | `usul.backend.events` | the three worker events | `all`: 1 s and rising | 10 counted deliveries |
 | `usul.dead-letters` | dead letters of both | `all`: 1 s | none |
 
