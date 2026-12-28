@@ -48,7 +48,9 @@ class JobController {
           "Returns at once. Follow the job with its event stream. A repeated Idempotency-Key with"
               + " the same request returns the first job.")
   @ApiResponse(responseCode = "202", description = "Accepted. Location is the job.")
-  @ApiResponse(responseCode = "400", description = "Invalid request, unknown usul, tempo or kit")
+  @ApiResponse(
+      responseCode = "400",
+      description = "Invalid request, unknown usul, tempo, kit or drums")
   @ApiResponse(responseCode = "422", description = "Idempotency-Key used with another request")
   @ApiResponse(responseCode = "429", description = "Too many active jobs")
   ResponseEntity<JobView> create(
@@ -56,7 +58,8 @@ class JobController {
       @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
     checkKey(idempotencyKey);
     return accepted(
-        service.create(request.parameters(), request.kit(), request.seed(), idempotencyKey));
+        service.create(
+            request.parameters(), request.kit(), request.drums(), request.seed(), idempotencyKey));
   }
 
   @PostMapping("/{id}/edits")
@@ -148,6 +151,6 @@ class JobController {
   }
 
   private JobView view(Job job) {
-    return JobView.of(job, service.isVerified(job), service.isEditable(job));
+    return service.view(job);
   }
 }

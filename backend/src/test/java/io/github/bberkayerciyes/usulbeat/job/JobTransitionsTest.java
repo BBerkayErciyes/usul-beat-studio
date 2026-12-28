@@ -102,7 +102,8 @@ class JobTransitionsTest {
     var parameters =
         new JobParameters("roman-9-8-2223", new Tempo(110, TempoUnit.QUARTER), 0.5, 0.4, 0.5);
     Job queued =
-        Job.queued(ID, parameters, new Sound("darbuka-deep", null), 7, "rule-v1", null, CREATED);
+        Job.queued(
+            ID, parameters, new Sound("darbuka-deep", null), null, 7, "rule-v1", null, CREATED);
     return switch (state) {
       case QUEUED -> queued;
       case GENERATING, RENDERING -> queued.progressedTo(state, attempt, CREATED);

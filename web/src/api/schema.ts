@@ -223,6 +223,18 @@ export interface components {
              * @example darbuka-deep
              */
             kit?: string;
+            /** @description 4/4 only. Without it the drum kit comes from the trap rules. */
+            drums?: components["schemas"]["DrumsInput"];
+        };
+        /**
+         * @description trap: rules. learned: a trained model
+         * @enum {string}
+         */
+        DrumSource: "trap" | "learned";
+        DrumsInput: {
+            source: components["schemas"]["DrumSource"];
+            /** @example rock */
+            style?: string;
         };
         TempoInput: {
             /**
@@ -240,6 +252,11 @@ export interface components {
             /** Format: int64 */
             sizeBytes?: number;
             sha256?: string;
+        };
+        DrumsView: {
+            source: components["schemas"]["DrumSource"];
+            style?: string;
+            model?: string;
         };
         ErrorView: {
             code: string;
@@ -273,6 +290,8 @@ export interface components {
             kit: string;
             /** @description Mix of the darbuka with trap drums. Missing if the beat has none. */
             mixPreset?: string;
+            /** @description Where the drum kit comes from. Missing for a rhythm without one. */
+            drums?: components["schemas"]["DrumsView"];
             /**
              * Format: uuid
              * @description The beat that was edited. Missing for a generated beat.
@@ -374,6 +393,8 @@ export interface components {
             grouping: number[];
             tempo: components["schemas"]["TempoRange"];
             verifiedByMusician: boolean;
+            /** @description Styles of the learned drums. Empty for a rhythm without a drum kit, which only 4/4 has. */
+            drumStyles: string[];
         };
         KitList: {
             defaultKit: string;
@@ -503,7 +524,7 @@ export interface operations {
                     "*/*": components["schemas"]["JobView"];
                 };
             };
-            /** @description Invalid request, unknown usul, tempo or kit */
+            /** @description Invalid request, unknown usul, tempo, kit or drums */
             400: {
                 headers: {
                     [name: string]: unknown;

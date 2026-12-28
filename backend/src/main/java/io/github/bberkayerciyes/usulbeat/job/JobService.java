@@ -1,5 +1,6 @@
 package io.github.bberkayerciyes.usulbeat.job;
 
+import io.github.bberkayerciyes.usulbeat.catalog.LearnedDrums;
 import io.github.bberkayerciyes.usulbeat.catalog.SoundCatalog;
 import io.github.bberkayerciyes.usulbeat.catalog.Usul;
 import io.github.bberkayerciyes.usulbeat.catalog.UsulCatalog;
@@ -54,12 +55,25 @@ class JobService {
 
   /** Saves the job and its outbox row together. Without a seed, one is chosen and stored. */
   @Transactional
-  public Job create(JobParameters parameters, String kit, Long seed, String idempotencyKey) {
+  public Job create(
+      JobParameters parameters,
+      String kit,
+      CreateJobRequest.DrumsInput drumsInput,
+      Long seed,
+      String idempotencyKey) {
     Usul usul = checkAgainstTemplate(parameters);
+    LearnedDrums drums = learnedDrums(usul, drumsInput);
     if (kit != null) {
       checkOffered(kit);
     }
-    String hash = hash(parameters + "|" + seed + (kit == null ? "" : "|" + kit));
+    // Parts that a request does not have are left out, so keys from before them still match.
+    String hash =
+        hash(
+            parameters
+                + "|"
+                + seed
+                + (kit == null ? "" : "|" + kit)
+                + (drums == null ? "" : "|" + drums));
     var earlier = lockAndFindEarlier(idempotencyKey, hash);
     if (earlier.isPresent()) {
       return earlier.get();
@@ -71,6 +85,7 @@ class JobService {
             UUID.randomUUID(),
             parameters,
             sounds.soundFor(usul, kit == null ? sounds.defaultKit() : kit),
+            drums,
             seed != null ? seed : random.nextLong(CreateJobRequest.MAX_SEED + 1),
             properties.modelVersion(),
             null,
@@ -115,6 +130,7 @@ class JobService {
             UUID.randomUUID(),
             parent.parameters(),
             sounds.soundAfterChange(usul, parent.sound(), kit),
+            parent.drums(),
             parent.seed(),
             parent.modelVersion(),
             parentId,
@@ -172,7 +188,10 @@ class JobService {
         job.seed(),
         job.modelVersion(),
         job.sound().kit(),
-        job.sound().mixPreset());
+        job.sound().mixPreset(),
+        job.drums() == null
+            ? null
+            : new BeatRequest.Drums(job.drums().style(), job.drums().model()));
   }
 
   private static Instant now() {
@@ -194,6 +213,31 @@ class JobService {
 
   boolean isVerified(Job job) {
     return catalog.find(job.parameters().usulId()).map(Usul::verifiedByMusician).orElse(false);
+  }
+
+  JobView view(Job job) {
+    boolean hasDrumKit =
+        catalog.find(job.parameters().usulId()).map(Usul::hasTrapLayer).orElse(false);
+    return JobView.of(job, isVerified(job), isEditable(job), hasDrumKit);
+  }
+
+  /** Null for the trap rules, and for a rhythm without a drum kit. */
+  private LearnedDrums learnedDrums(Usul usul, CreateJobRequest.DrumsInput input) {
+    if (input == null) {
+      return null;
+    }
+    if (!usul.hasTrapLayer()) {
+      throw ApiException.invalid("DRUMS_NOT_AVAILABLE", usul.id() + " has no drum kit.");
+    }
+    boolean learned = input.source() == DrumSource.LEARNED;
+    if (learned ? !usul.drumStyles().contains(input.style()) : input.style() != null) {
+      throw ApiException.invalid(
+          "UNKNOWN_DRUM_STYLE",
+          "Learned drums need one of these styles: "
+              + String.join(", ", usul.drumStyles())
+              + ". Trap drums have none.");
+    }
+    return learned ? sounds.drums(input.style()) : null;
   }
 
   private void checkOffered(String kit) {

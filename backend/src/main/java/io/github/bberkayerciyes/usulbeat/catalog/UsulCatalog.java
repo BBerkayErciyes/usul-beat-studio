@@ -27,12 +27,12 @@ public class UsulCatalog {
 
   private final Map<String, Usul> usuls = new TreeMap<>();
 
-  UsulCatalog() throws IOException {
+  UsulCatalog(SoundCatalog sounds) throws IOException {
     for (Resource file : new PathMatchingResourcePatternResolver().getResources(TEMPLATES)) {
       Map<String, Object> template = read(file);
       // Format 1 has no version field. It only describes a bar and cannot be played.
       if (template.containsKey("format_version")) {
-        Usul usul = toUsul(file, template);
+        Usul usul = toUsul(file, template, sounds.drumStyles());
         usuls.put(usul.id(), usul);
       }
     }
@@ -55,7 +55,7 @@ public class UsulCatalog {
     }
   }
 
-  private static Usul toUsul(Resource file, Map<String, Object> template) {
+  private static Usul toUsul(Resource file, Map<String, Object> template, List<String> drumStyles) {
     if (!Integer.valueOf(2).equals(template.get("format_version"))) {
       throw new IllegalStateException(file.getFilename() + " has an unknown format_version");
     }
@@ -72,6 +72,7 @@ public class UsulCatalog {
             TempoUnit.valueOf(((String) tempo.get("unit")).toUpperCase(Locale.ROOT)),
             (Integer) tempo.get("min"),
             (Integer) tempo.get("max")),
-        (Boolean) template.get("verified_by_musician"));
+        (Boolean) template.get("verified_by_musician"),
+        Usul.hasDrumKit((String) template.get("meter")) ? drumStyles : List.of());
   }
 }

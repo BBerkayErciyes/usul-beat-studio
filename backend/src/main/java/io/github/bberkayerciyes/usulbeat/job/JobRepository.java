@@ -1,5 +1,6 @@
 package io.github.bberkayerciyes.usulbeat.job;
 
+import io.github.bberkayerciyes.usulbeat.catalog.LearnedDrums;
 import io.github.bberkayerciyes.usulbeat.catalog.Sound;
 import io.github.bberkayerciyes.usulbeat.catalog.Tempo;
 import io.github.bberkayerciyes.usulbeat.catalog.TempoUnit;
@@ -42,8 +43,8 @@ class JobRepository {
             """
             INSERT INTO job (id, state, attempt, version, usul_id, tempo_bpm, tempo_unit, density,
               variation, groove, seed, model_version, kit, mix_preset, parent_id, idempotency_key,
-              request_hash, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              request_hash, created_at, updated_at, drum_style, drum_model)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """)
         .params(
             job.id(),
@@ -64,7 +65,9 @@ class JobRepository {
             idempotencyKey,
             requestHash,
             timestamp(job.createdAt()),
-            timestamp(job.updatedAt()))
+            timestamp(job.updatedAt()),
+            job.drums() == null ? null : job.drums().style(),
+            job.drums() == null ? null : job.drums().model())
         .update();
   }
 
@@ -193,6 +196,7 @@ class JobRepository {
             rs.getDouble("variation"),
             rs.getDouble("groove")),
         new Sound(rs.getString("kit"), rs.getString("mix_preset")),
+        drums(rs),
         rs.getLong("seed"),
         rs.getString("model_version"),
         rs.getObject("parent_id", UUID.class),
@@ -204,6 +208,11 @@ class JobRepository {
         rs.getString("error_detail"),
         file(rs, "midi"),
         file(rs, "wav"));
+  }
+
+  private static LearnedDrums drums(ResultSet rs) throws SQLException {
+    String style = rs.getString("drum_style");
+    return style == null ? null : new LearnedDrums(style, rs.getString("drum_model"));
   }
 
   private static StoredFile file(ResultSet rs, String name) throws SQLException {

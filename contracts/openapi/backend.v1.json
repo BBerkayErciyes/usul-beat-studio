@@ -88,7 +88,7 @@
             }
           },
           "400" : {
-            "description" : "Invalid request, unknown usul, tempo or kit",
+            "description" : "Invalid request, unknown usul, tempo, kit or drums",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -575,9 +575,31 @@
             "type" : "string",
             "description" : "One of the offered kits. The default is in the list of kits.",
             "example" : "darbuka-deep"
+          },
+          "drums" : {
+            "$ref" : "#/components/schemas/DrumsInput",
+            "description" : "4/4 only. Without it the drum kit comes from the trap rules."
           }
         },
         "required" : [ "tempo", "usulId" ]
+      },
+      "DrumSource" : {
+        "type" : "string",
+        "description" : "trap: rules. learned: a trained model",
+        "enum" : [ "trap", "learned" ]
+      },
+      "DrumsInput" : {
+        "type" : "object",
+        "properties" : {
+          "source" : {
+            "$ref" : "#/components/schemas/DrumSource"
+          },
+          "style" : {
+            "type" : "string",
+            "example" : "rock"
+          }
+        },
+        "required" : [ "source" ]
       },
       "TempoInput" : {
         "type" : "object",
@@ -616,6 +638,21 @@
           }
         },
         "required" : [ "contentType", "type", "url" ]
+      },
+      "DrumsView" : {
+        "type" : "object",
+        "properties" : {
+          "source" : {
+            "$ref" : "#/components/schemas/DrumSource"
+          },
+          "style" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "source" ]
       },
       "ErrorView" : {
         "type" : "object",
@@ -688,6 +725,10 @@
           "mixPreset" : {
             "type" : "string",
             "description" : "Mix of the darbuka with trap drums. Missing if the beat has none."
+          },
+          "drums" : {
+            "$ref" : "#/components/schemas/DrumsView",
+            "description" : "Where the drum kit comes from. Missing for a rhythm without one."
           },
           "parentId" : {
             "type" : "string",
@@ -900,9 +941,16 @@
           },
           "verifiedByMusician" : {
             "type" : "boolean"
+          },
+          "drumStyles" : {
+            "type" : "array",
+            "description" : "Styles of the learned drums. Empty for a rhythm without a drum kit, which only 4/4 has.",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "grouping", "id", "meter", "name", "tempo", "verifiedByMusician", "version" ]
+        "required" : [ "drumStyles", "grouping", "id", "meter", "name", "tempo", "verifiedByMusician", "version" ]
       },
       "KitList" : {
         "type" : "object",

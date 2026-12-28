@@ -1,5 +1,6 @@
 package io.github.bberkayerciyes.usulbeat.catalog;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 /** What a client needs to know about a playable template. The strokes stay in the template file. */
@@ -10,10 +11,19 @@ public record Usul(
     String meter,
     List<Integer> grouping,
     TempoRange tempo,
-    boolean verifiedByMusician) {
+    boolean verifiedByMusician,
+    @Schema(
+            description =
+                "Styles of the learned drums. Empty for a rhythm without a drum kit, which only 4/4"
+                    + " has.")
+        List<String> drumStyles) {
 
-  /** The worker adds trap drums to this meter only. */
+  /** The worker adds a drum kit to this meter only. */
   public boolean hasTrapLayer() {
+    return hasDrumKit(meter);
+  }
+
+  static boolean hasDrumKit(String meter) {
     return "4/4".equals(meter);
   }
 
