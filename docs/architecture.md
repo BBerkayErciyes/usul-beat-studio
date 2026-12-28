@@ -56,7 +56,7 @@ sequenceDiagram
   A->>D: insert job (QUEUED) and outbox row, one transaction
   A-->>B: 202 and job id
   B->>A: open SSE stream
-  A->>Q: outbox publisher sends beat.job.requested.v2
+  A->>Q: outbox publisher sends beat.job.requested.v3
   Q->>W: deliver
   W->>Q: progressed (GENERATING)
   W->>Q: progressed (RENDERING)

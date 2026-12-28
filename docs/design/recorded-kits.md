@@ -78,3 +78,15 @@ addition to its gain of -1.4 dB.
 direction and size, so it uses the same presets. `synth-metal` has no preset.
 
 `usul-beat kit-comparison` measures this again and writes the files to `output/kit-comparison-2`. Nobody has judged the presets with these files by ear yet.
+
+## The loop point
+
+`tests/test_loop_point.py` measures it for every kit, both rhythms, and 4/4 also with every preset, with three seeds each:
+
+- The beat is compared with the middle of three rounds that are played on one long tape, where nothing starts again. The
+  largest difference is 4e-16, so the loop point is not audible as a cut in the data.
+- The step from the last frame to the first is at most 0.23 of the largest step inside the beat. That is the attack of the
+  first stroke. A click would be near 1 or above.
+- No take begins or ends with a cut.
+
+The test also breaks a loop on purpose and checks that both measurements find it.
