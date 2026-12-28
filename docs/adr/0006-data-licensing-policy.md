@@ -1,6 +1,6 @@
 # 0006: Data licensing policy
 
-Status: accepted, 2026-12-27
+Status: accepted, 2026-12-27. Extended by [0016](0016-sound-sources.md)
 
 ## Context
 

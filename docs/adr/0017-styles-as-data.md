@@ -1,6 +1,6 @@
 # 0017: A style is a versioned data file
 
-Status: proposed, 2026-12-28
+Status: accepted, 2026-12-28
 
 ## Context
 

@@ -1,6 +1,6 @@
 # 0015: One renderer, in Python with numpy
 
-Status: proposed, 2026-12-28. Replaces [0010](0010-preview-in-the-browser.md) when accepted.
+Status: accepted, 2026-12-28. Replaces [0010](0010-preview-in-the-browser.md), which describes the usul studio until it is removed.
 
 ## Context
 
@@ -12,6 +12,7 @@ effects and a limiter written twice would drift.
 - The render engine is Python with numpy, without other audio libraries and without loops over samples.
 - The worker, the command line and the browser (Pyodide) run the same code. The browser does not mix on its own.
 - It renders section by section, in float32, and caches one stem per track and section.
+- The browser demo may carry fewer layers or styles. It never gets sounds of lower quality to make it smaller.
 - The saved WAV and MIDI still come from the worker. Stems are made where they are asked for.
 
 ## Trade-offs

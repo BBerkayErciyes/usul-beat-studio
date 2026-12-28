@@ -4,7 +4,7 @@ Design for a new main goal: the user picks a style, gets a full beat with all it
 WAV, stems and MIDI. Darbuka becomes an optional layer. Nothing of this is built. All numbers for sound and
 arrangement are start values that only listening can confirm.
 
-Decisions, all proposed: [ADR 0014](../adr/0014-rap-beat-maker.md) direction,
+Accepted on 2026-12-28, with the [answers](#answers-to-the-open-questions) at the end. Decisions: [ADR 0014](../adr/0014-rap-beat-maker.md) direction,
 [ADR 0015](../adr/0015-one-renderer.md) one renderer, [ADR 0016](../adr/0016-sound-sources.md) sound sources,
 [ADR 0017](../adr/0017-styles-as-data.md) styles as data.
 
@@ -59,7 +59,7 @@ named in the repository. Tempo is in quarter notes; the half-time feel puts the 
 
 ### Usul mode, 9/8 and learned drums
 
-Recommendation: tag the repository (`usul-studio-v1`), leave the current studio working while phases 1 to 4 are built,
+Decided: tag the repository (`usul-studio-v1`), leave the current studio working while phases 1 to 4 are built,
 and remove the usul product path when the new studio replaces it (phase 5).
 
 - **9/8 roman:** not offered any more. The darbuka layer is 4/4 only. The template file stays; it is still unverified.
@@ -72,7 +72,7 @@ and remove the usul product path when the new studio replaces it (phase 5).
   without a result.
 
 The alternative, two products in one studio, keeps every old feature alive twice: two editors, two sound paths and the
-TypeScript copy of the sampler. Not recommended.
+TypeScript copy of the sampler. Rejected.
 
 ## 2. A style is a data file
 
@@ -144,8 +144,8 @@ A section is written once and used wherever the arrangement names it, so editing
   The key is chosen from the seed, or by the user.
 - Slide: a note marked `slide` overlaps the one before and the pitch glides over a set time, typically to the octave, the
   fifth or a semitone. It is one oscillator with continuous phase, so there are no clicks.
-- MIDI: slides are pitch bend with a range of 24 semitones set by RPN. DAWs treat this differently; it has to be tested
-  with the DAW in use. The WAV stem is exact.
+- MIDI: slides are pitch bend with a range of 24 semitones set by RPN. DAWs treat this differently. No DAW is chosen and
+  nothing depends on one. The WAV stem is exact.
 
 ### Harmony and melody
 
@@ -186,14 +186,14 @@ The generator interface (a clip for a section, chords and seed) is where such a 
 | Counter melody | soft reversed or breathy tone, sparse | blips and arpeggios | synth | yes |
 | Texture | vinyl crackle, tape hiss | glitch percussion, radio noise | synth, CC0 samples | no |
 | Transitions | riser, reverse cymbal, soft impact, filter sweep | also downlifter, tape stop, stutter, hard impact | synth, reversed CC0 samples | no |
-| Vocal chops | left out | left out | no suitable source | |
+| Vocal chops | none | none | decided | |
 | Darbuka | off by default | off by default | existing CC0 kits | yes |
 
 Every track can be muted and has its own stem.
 
 **Vocal chops.** No human voice under CC0 was verified. [VocalSet](https://zenodo.org/records/1442513) (recordings of
 professional singers, CC BY 4.0) is clear in its licence, but then every beat that uses it obliges the user to credit it.
-Leave chops out. A CC0 [synthetic choir](https://freesound.org/people/Exsomniel/sounds/207809/) exists and can serve as
+Decided: no vocal chops. A CC0 [synthetic choir](https://freesound.org/people/Exsomniel/sounds/207809/) exists and can serve as
 atmosphere; it is not a voice.
 
 ### Entry and exit
@@ -272,10 +272,10 @@ Excluded: [SampleRadar](https://www.musicradar.com/news/tech/free-music-samples-
 and [99Sounds](https://99sounds.org/license/). Both allow use in music and forbid redistribution, so the files cannot be
 in a public repository.
 
-**The honest part.** CC0 trap drums of the quality that producers buy are rare. If phase 1 does not convince, the
-options are: more searching and processing; sounds recorded or designed for this project; or a bought pack that stays
-outside git, for local use only, if its licence allows use inside a generator (many do not). The last one means the
-public demo sounds different or does not exist.
+**The honest part.** CC0 trap drums of the quality that producers buy are rare. No money is spent on sounds for now; the
+question is asked again after phase 1, with the loops in hand. The options then: more searching and processing; sounds
+recorded or designed for this project; or a bought pack that stays outside git, for local use only, if its licence allows
+use inside a generator (many do not). The last one means the public demo sounds different or does not exist.
 
 ### Mix
 
@@ -362,9 +362,11 @@ render of 7 tracks, reverb, delay, filters and a limiter, written without care f
   0.2 s each per 8 bars.
 - The first attempt failed on the 64 bars: one intermediate array did not fit in the 32-bit address space. So the engine
   works in sections, in float32, and keeps finished stems, not whole-song temporaries.
-- This ran in Node, not in a browser, and on no phone. Phones are likely several times slower. Phase 1 measures both.
-- **Size:** numpy adds a 3.0 MB wheel to the 9.0 MB of today. With 1.5 to 3 MB of sounds the demo is at 13.5 to 15 MB,
-  at its own limit of 15 MB. scipy would add 14 MB and is not used.
+- This ran in Node, not in a browser. Phase 1 measures a real browser. Phones are likely several times slower and are
+  not measured.
+- **Size:** numpy adds a 3.0 MB wheel to the 9.0 MB of today. With all sounds the demo would pass its old limit of 15 MB.
+  Decided: the demo need not carry all layers, and sound quality is never lowered for its size. It may offer fewer layers
+  or styles, with the same files as everywhere else. scipy would add 14 MB and is not used.
 
 Preview in the editor, in the full studio and the demo: a web worker runs the engine, keeps one stem per track and
 section, renders only what an edit touched, mixes, and hands the loop to the existing player. Target: a drum or melody
@@ -402,20 +404,20 @@ Every phase ends with audio files to listen to. The next one starts after approv
 
 | Phase | Content | Layers that arrive | You listen to |
 | --- | --- | --- | --- |
-| 1. Sound test | engine core; one hand-written 8 bar loop per style; CC0 drums, synth 808 with slides, hat rolls, one pad, one lead, one texture; reverb, delay, sidechain, limiter; render time in a real browser and on a phone | drums, 808, first pad, lead, texture | per style: loop as WAV, its stems and MIDI; variants: sampled and synthesized drums, two 808 saturations, two pads |
+| 1. Sound test | engine core; one hand-written 8 bar loop per style; CC0 drums, synth 808 with slides, hat rolls, pad, atmosphere, main and counter melody, texture, transitions; reverb, delay, sidechain, limiter; render time in a real browser | a first version of every layer | per style: a loop with all layers, its stems and MIDI; variants that change one thing each: sampled or synthesized drums, 808 saturation, pad, melody sound |
 | 2. Rhythm generator | style file v1, drum cells, rolls, 808 follow, keys, seed streams, variety test for rhythm and sound | drums and 808 final | 8 seeds per style |
 | 3. Harmony | progressions, pads, motif and counter melody, voice room | pad, atmosphere, main and counter melody | 8 seeds per style, one with your rough vocal |
 | 4. Song | sections, arrangement, transitions, beat switch, textures, full song export | texture, transitions | 4 full songs per style |
 | 5. Studio | contracts, backend, worker, create, play, download with stems, demo; the usul path is removed | | songs made in the studio, compared with phase 4 files |
 | 6. Editor | section editing, grid and piano roll, mute, solo, new take | | a beat you edited yourself |
-| 7. Darbuka | toggle, thinning, tuning, mix | darbuka | 4 songs per style with and without |
-| 8. Optional | vocal chops if a source is accepted; more styles; ML | | |
+| 7. Darbuka | toggle, thinning, tuning, mix, full and half rate | darbuka | 4 songs per style with and without |
+| 8. Optional | more styles; ML | | |
 
 **Phase 1** is the shortest way to the question that matters. No style schema, no generator, no contracts, no UI: a
 command (`usul-beat sound-test`) writes files to `output/sound-test/`. If two rounds of work on the sound do not reach a
 loop you would rap on, stop and decide about the sound source before anything else is built.
 
-## 8. Risks and questions
+## 8. Risks and answers
 
 ### What will probably sound bad
 
@@ -432,17 +434,20 @@ loop you would rap on, stop and decide about the sound source before anything el
 ### Other risks
 
 - The effort of sound design is open ended. The gate after phase 1 limits what is lost.
-- The demo may pass its size limit or be too slow on phones. Then it gets one style, or prerendered examples.
+- The demo may be too large or too slow on phones. Then it gets fewer layers, one style, or prerendered examples.
 - Full songs make jobs longer (tens of seconds). The job timeout and the queue settings must be checked in phase 5.
 - [ADR 0006](../adr/0006-data-licensing-policy.md) allows 2 MB of audio in git. This needs about 8 MB (ADR 0016).
 - The name usul-beat-studio stops describing the product.
 
-### Open questions
+### Answers to the open questions
 
-1. May the usul mode, 9/8 and the learned drums leave the product in phase 5, as in section 1?
-2. Can you give two or three reference tracks per style, kept outside the repository, to compare by ear? Which DAW do
-   you use for stems and MIDI?
-3. If CC0 and synthesis fall short, would you pay for sounds or design time, or is that the end of the plan?
-4. Is it acceptable to have no vocal chops?
-5. Must the public browser demo keep working, with all layers?
-6. Darbuka at fast tempos in half rate: acceptable to try, and is there anyone who plays it who can listen?
+Given on 2026-12-28.
+
+| Question | Answer |
+| --- | --- |
+| May the usul mode, 9/8 and the learned drums leave the product? | Yes, in phase 5, after a repository tag |
+| References and DAW | References stay outside the repository. No DAW is chosen, nothing may depend on one |
+| Paid sounds or design time? | Not for now. Ask again after phase 1 |
+| Vocal chops | None |
+| Public browser demo with all layers? | Not needed. Sound quality is never lowered for its size |
+| Darbuka in half rate | May be tried in phase 7 |

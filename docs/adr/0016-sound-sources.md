@@ -1,6 +1,6 @@
 # 0016: CC0 samples and own synthesis
 
-Status: proposed, 2026-12-28. Extends [0006](0006-data-licensing-policy.md).
+Status: accepted, 2026-12-28. Extends [0006](0006-data-licensing-policy.md).
 
 ## Context
 
@@ -15,7 +15,8 @@ Whatever is in a beat ends up in songs that others release.
   committed.
 - Each file has a manifest entry with source commit and checksum. For Freesound files the page of the file is read too.
 - The limit of audio in git grows from 2 MB to 8 MB. The other conditions of the exception in 0006 stay.
-- No vocal chops until a suitable source is accepted.
+- No vocal chops.
+- No paid sounds for now. The question is asked again after phase 1.
 
 ## Trade-offs
 

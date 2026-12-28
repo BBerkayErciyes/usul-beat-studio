@@ -1,6 +1,6 @@
 # 0014: The product becomes a rap beat maker
 
-Status: proposed, 2026-12-28
+Status: accepted, 2026-12-28
 
 ## Context
 
