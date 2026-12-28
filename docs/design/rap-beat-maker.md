@@ -362,7 +362,7 @@ render of 7 tracks, reverb, delay, filters and a limiter, written without care f
   0.2 s each per 8 bars.
 - The first attempt failed on the 64 bars: one intermediate array did not fit in the 32-bit address space. So the engine
   works in sections, in float32, and keeps finished stems, not whole-song temporaries.
-- This ran in Node, not in a browser. Phase 1 measures a real browser. Phones are likely several times slower and are
+- This ran in Node, not in a browser. The real browser was measured in phase 1, see section 7. Phones are likely several times slower and are
   not measured.
 - **Size:** numpy adds a 3.0 MB wheel to the 9.0 MB of today. With all sounds the demo would pass its old limit of 15 MB.
   Decided: the demo need not carry all layers, and sound quality is never lowered for its size. It may offer fewer layers
@@ -416,6 +416,35 @@ Every phase ends with audio files to listen to. The next one starts after approv
 **Phase 1** is the shortest way to the question that matters. No style schema, no generator, no contracts, no UI: a
 command (`usul-beat sound-test`) writes files to `output/sound-test/`. If two rounds of work on the sound do not reach a
 loop you would rap on, stop and decide about the sound source before anything else is built.
+
+### Phase 1, what was built
+
+Built on 2026-12-29. Nobody has listened to the files yet, so the gate above is open.
+
+- `worker/src/usul_worker/engine/`: the engine, numpy only. `sound_test_loops.py`: the two loops, written by hand.
+  `sound_test.py`: patches, levels and variants. All values are start values.
+- 20 CC0 sounds, 6.15 MB, in `worker/sounds/draft/`, made by `tools/build_sound_set.py`.
+- `usul-beat sound-test` writes per style: the loop, four variants, the background layers alone, stems, MIDI and
+  `measurements.txt`. The files are not in git.
+- The 808 is synthesized. Vocal chops and a half rate or full rate darbuka are not part of it.
+
+Measured on the 12 listening files: all -10.4 LUFS, true peak at most -1.0 dBTP, no sample at full scale, no step at
+the loop point, 808 within 1 cent of the written note, side signal below 120 Hz more than 40 dB under the mid signal.
+In the first 80 ms of a kick the 808 is 7 to 9 dB under it below 120 Hz. These numbers find faults. They do not say
+that anything sounds good.
+
+Render time in headless Chromium 161 on the development PC, 8 bars, all layers, one thread:
+
+| | Dark (13.3 s of audio) | Hard (11.3 s) |
+| --- | --- | --- |
+| Stems | 10.6 s | 7.5 s |
+| Loudness search and master | 5.0 s | 4.2 s |
+| One stem again, after an edit | 1.6 s | 1.1 s |
+| Master alone | 0.9 s | 0.8 s |
+
+Python was ready in 1.7 s, the memory of the Python runtime reached 406 MB. A full song is about eight times as long,
+so the section cache of section 5 is needed, and the loudness search must not repeat the whole master five times.
+Phones were not measured.
 
 ## 8. Risks and answers
 

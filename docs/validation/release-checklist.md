@@ -160,3 +160,11 @@ olarak indir."
 - **F1. İlk dinleme seti, 20 dk.** `output/listening-set-rule-v1`, cevaplar aynı klasördeki `scores.md` içine. Dosyalar eski sentez
   kitle yapıldı, yalnızca kalıbı ve zamanlamayı değerlendir.
 - **F2. Suno karşılaştırması, 40 dk.** [suno-listening-test.md](suno-listening-test.md)
+
+## G. Rap stüdyosu, faz 1 ses testi (15 dk)
+
+Yayın listesinden ayrı: faz 2 buna bağlı. `cd worker; uv run usul-beat sound-test` dosyaları `output/sound-test/`
+klasörüne yazar. Sorular aynı klasördeki `DINLEME.md` içinde (depoda değil).
+
+- Sonuç: ______
+
