@@ -37,6 +37,16 @@
   width: 20px;
 }
 
+.label kbd {
+  margin-left: auto;
+  min-width: 18px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
 .bar {
   position: relative;
   min-width: 0;
@@ -92,6 +102,14 @@
 
 .group[data-lit] {
   background: var(--brass-pale);
+}
+
+.cursor {
+  position: absolute;
+  inset-block: 0;
+  width: calc(100% / var(--steps));
+  background: var(--brass-pale);
+  box-shadow: inset 0 0 0 2px var(--brass);
 }
 
 .row {

@@ -14,7 +14,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'studio', testMatch: /(studio|layout|edit)\.spec\.ts/ },
+    { name: 'studio', testMatch: /(studio|layout|edit|playing)\.spec\.ts/ },
     { name: 'screenshots', testMatch: 'screenshots.spec.ts' },
   ],
 })

@@ -11,7 +11,7 @@ export type History = {
 
 export type HistoryAction =
   /** With the tag of the change before, both are one step: a moved slider or a recording. */
-  { type: 'change'; edit: Edit; tag?: string } | { type: 'undo' } | { type: 'redo' }
+  { type: 'change'; edit: Edit | ((present: Edit) => Edit); tag?: string } | { type: 'undo' } | { type: 'redo' }
 
 const MAX_STEPS = 200
 
@@ -23,7 +23,8 @@ export function changeHistory(history: History, action: HistoryAction): History 
   const { past, present, future } = history
   switch (action.type) {
     case 'change': {
-      const { edit, tag = null } = action
+      const { tag = null } = action
+      const edit = typeof action.edit === 'function' ? action.edit(present) : action.edit
       if (edit === present) return history
       const isSameStep = tag !== null && tag === history.tag
       return {

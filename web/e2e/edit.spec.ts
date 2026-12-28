@@ -1,27 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import { beatOf, button, cell, marks, openEditor } from './editor.ts'
 import { expectAccessible, expectReady, makeAndOpen } from './page.ts'
 import { differenceTo, recordPreviews, settledPreview } from './preview.ts'
 
 /** The worker mixes with 64 bit and stores 24 bit, the browser mixes with 32 bit. */
 const ROUNDING = 1e-5
-
-const button = (page: Page, name: string | RegExp) =>
-  page.getByRole('button', { name, exact: typeof name === 'string' })
-const cell = (page: Page, stroke: string, tick: number) =>
-  page.locator(`[data-cell="${stroke}"][data-grid-tick="${tick}"]`)
-const marks = (page: Page) => page.locator('[data-cell][aria-pressed="true"]')
-const beatOf = (page: Page) => new URL(page.url()).searchParams.get('beat')!
-
-async function openEditor(page: Page, rhythm: RegExp, seed: number): Promise<string> {
-  await page.goto('/')
-  await makeAndOpen(page, { rhythm, seed })
-  await expectReady(page)
-  await button(page, 'Edit').click()
-  await expect(page.getByRole('heading', { name: /^Edit / })).toBeVisible()
-  await settledPreview(page)
-  return beatOf(page)
-}
 
 async function save(page: Page, parent: string): Promise<string> {
   await button(page, 'Save as new beat').click()

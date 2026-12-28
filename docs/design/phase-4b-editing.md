@@ -112,6 +112,9 @@ or a tighter drum head. At 0 semitones the take is not touched.
 10 milliseconds. The playhead does not move. A hit that was just recorded sounds twice then, once from the key and once
 in the new loop, so the sound of the key is faded out with the old loop.
 
+While a recording runs, each render waits 200 ms. That is longer than half a step at the slowest tempo, so a hit that
+was early for its step is not heard again a moment later.
+
 One preview is rendered at a time. Of the changes that come in meanwhile, only the last one is rendered next.
 
 ## Playing from the keyboard
@@ -137,6 +140,7 @@ already used, or that has another meaning, is refused.
   the instrument. Shift makes it strong. A held key does not repeat
 - **Step mode** is a switch. When it is on, an instrument key also adds or removes its stroke at the cursor. When it
   is off, keys only sound. It is off at first, so that trying the keys does not change the beat
+- **Changes with the mouse during a recording** belong to the same undo step. Undo waits for the end of the recording
 - **Recording** counts one bar in, then plays the loop from the chosen bar. Hits are added to it, existing strokes
   stay. A hit on a place that already has this stroke changes nothing. Everything between start and stop is one undo
   step. With the click off, the count is only shown

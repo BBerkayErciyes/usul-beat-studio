@@ -25,7 +25,7 @@ export function useSpaceKey(action: () => void): void {
     }
     const down = (event: KeyboardEvent) => {
       if (event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey) return
-      if (needsSpace(event.target, byKeyboard)) return
+      if (needsSpace(event.target, byKeyboard) || document.querySelector('dialog[open]')) return
       event.preventDefault()
       used = true
       if (!event.repeat) act()

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { Kit } from '../../audio/kit.ts'
 import { renderPreview, TakeBuffers, type Preview, type Timing } from '../../audio/preview.ts'
 import type { Edit } from '../../beat/edit.ts'
@@ -23,23 +23,30 @@ export function latestOnly(): (task: () => Promise<void>) => void {
   }
 }
 
-/** Renders the loop again after every change. The result stays the last one that worked. */
+/**
+ * Renders the loop again after every change. The result stays the last one that worked. `pause` is the time in
+ * milliseconds before each render, so that quick hits do not make one each.
+ */
 export function usePreview(
   edit: Edit,
   kit: Kit | undefined,
   timing: Timing,
   solo: ReadonlySet<Stroke>,
+  pause: number,
 ): { preview: Preview | null; takes: TakeBuffers | null; error: unknown } {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [error, setError] = useState<unknown>(null)
   const takes = useMemo(() => (kit ? new TakeBuffers(kit) : null), [kit])
   const queue = useRef<ReturnType<typeof latestOnly>>(null)
+  const readPause = useEffectEvent(() => pause)
 
   useEffect(() => {
     if (!kit || !takes) return
     queue.current ??= latestOnly()
     queue.current(async () => {
       try {
+        const wait = readPause()
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
         setPreview(await renderPreview(edit, kit, takes, timing, solo))
         setError(null)
       } catch (reason) {

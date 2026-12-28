@@ -12,4 +12,19 @@ export const DEFAULTS = {
     'darbuka-4-4-maqsum': { bpm: 95, unit: 'quarter' },
   } as Readonly<Record<string, Tempo>>,
   volume: 0.8,
+  /** Keys by their place on the keyboard, and the switches for recording. */
+  playing: {
+    keys: {
+      dum: 'KeyF',
+      tek: 'KeyJ',
+      ka: 'KeyK',
+      kick: 'KeyA',
+      snare: 'KeyL',
+      clap: 'KeyS',
+      closed_hat: 'KeyD',
+      open_hat: 'KeyG',
+    },
+    click: true,
+    quantize: true,
+  },
 }

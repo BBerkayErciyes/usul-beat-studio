@@ -15,6 +15,10 @@ type Props = {
   events: readonly BeatEvent[]
   barsPerLine: number
   cursor: Cell
+  /** Shows the step of the cursor in all rows. */
+  stepMode: boolean
+  /** The key of each row. */
+  keyOf: (stroke: Stroke) => string
   clock: Clock
   startBar: number
   onStartBar: (bar: number) => void
@@ -25,7 +29,7 @@ const isTrap = (stroke: Stroke) => (TRAP as readonly Stroke[]).includes(stroke)
 
 /** The grid as buttons, one for every step of every row and one for every hit between two steps. */
 export function EditGrid(props: Props) {
-  const { timeline, rows, events, barsPerLine, cursor, clock, startBar, onStartBar, onCell } = props
+  const { timeline, rows, events, barsPerLine, cursor, stepMode, keyOf, clock, startBar, onStartBar, onCell } = props
   const t = useTexts()
   const root = useRef<HTMLElement>(null)
   const { ticksPerBar, ticksPerStep, bars } = timeline
@@ -73,6 +77,7 @@ export function EditGrid(props: Props) {
               <div key={stroke} className={styles.label} data-trap={isTrap(stroke) || undefined}>
                 <MarkIcon stroke={stroke} velocity={100} />
                 <span data-label>{t.strokes[stroke]}</span>
+                <kbd>{keyOf(stroke)}</kbd>
               </div>
             ))}
           </div>
@@ -85,6 +90,7 @@ export function EditGrid(props: Props) {
               events={byBar[bar]}
               cursorStroke={Math.floor(focusable.gridTick / ticksPerBar) === bar ? focusable.stroke : null}
               cursorTick={Math.floor(focusable.gridTick / ticksPerBar) === bar ? focusable.gridTick : -1}
+              showsCursor={stepMode}
               isStart={bar === startBar}
               onStart={onStartBar}
             />
@@ -102,12 +108,13 @@ type BarProps = {
   events: readonly BeatEvent[]
   cursorStroke: Stroke | null
   cursorTick: number
+  showsCursor: boolean
   isStart: boolean
   onStart: (bar: number) => void
 }
 
 const Bar = memo(function Bar(props: BarProps) {
-  const { bar, rows, timeline, events, cursorStroke, cursorTick, isStart, onStart } = props
+  const { bar, rows, timeline, events, cursorStroke, cursorTick, showsCursor, isStart, onStart } = props
   const t = useTexts()
   const { ticksPerBar, ticksPerStep, ticksPerBeat } = timeline
   const share = (ticks: number) => `${(ticks / ticksPerBar) * 100}%`
@@ -140,6 +147,13 @@ const Bar = memo(function Bar(props: BarProps) {
             data-group={group}
           />
         ))}
+        {showsCursor && cursorTick >= 0 && (
+          <i
+            className={styles.cursor}
+            data-cursor
+            style={{ left: share((Math.floor(cursorTick / ticksPerStep) * ticksPerStep) % ticksPerBar) }}
+          />
+        )}
         {rows.map((stroke) => (
           <div key={stroke} className={styles.row} data-row={stroke} data-trap={isTrap(stroke) || undefined}>
             {[...steps, ...betweenSteps(events, stroke, timeline).map((tick) => tick - bar * ticksPerBar)].map(

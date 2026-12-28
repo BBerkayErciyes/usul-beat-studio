@@ -1,12 +1,21 @@
 import { useEffect, useEffectEvent } from 'react'
 import type { Direction } from '../../beat/cursor.ts'
 import type { Strength } from '../../beat/edit.ts'
+import type { Stroke } from '../../beat/pattern.ts'
+import { COMMAND_KEYS, strokeOf, type KeyMap } from '../../settings/playing.ts'
 
 type Actions = {
+  keys: KeyMap
+  /** Then the arrows move the cursor from everywhere on the page. */
+  stepMode: boolean
   onUndo: () => void
   onRedo: () => void
   onMove: (direction: Direction) => void
   onStrength: (strength: Strength) => void
+  onStroke: (stroke: Stroke, strong: boolean, timeStamp: number) => void
+  onRecord: () => void
+  onStepMode: () => void
+  onEscape: () => void
 }
 
 const ARROWS: Record<string, Direction> = {
@@ -15,7 +24,11 @@ const ARROWS: Record<string, Direction> = {
   ArrowUp: 'up',
   ArrowDown: 'down',
 }
-const DIGITS: Record<string, Strength> = { Digit1: 'soft', Digit2: 'normal', Digit3: 'strong' }
+const DIGITS: Record<string, Strength> = {
+  [COMMAND_KEYS.soft]: 'soft',
+  [COMMAND_KEYS.normal]: 'normal',
+  [COMMAND_KEYS.strong]: 'strong',
+}
 
 /** Whether a key press belongs to the focused element, because a person types there. */
 export function isTyping(target: EventTarget | null): boolean {
@@ -40,8 +53,22 @@ export function useEditKeys(actions: Actions): void {
       return
     }
     if (event.altKey) return
-    const inGrid = event.target instanceof Element && event.target.matches('[data-cell]')
-    if (!inGrid) return
+    const stroke = strokeOf(actions.keys, event.code)
+    if (stroke) {
+      event.preventDefault()
+      if (!event.repeat) actions.onStroke(stroke, event.shiftKey, event.timeStamp)
+      return
+    }
+    if (event.code === 'Escape') return actions.onEscape()
+    if (event.code === COMMAND_KEYS.record || event.code === COMMAND_KEYS.step) {
+      if (event.repeat) return
+      if (event.code === COMMAND_KEYS.record) actions.onRecord()
+      else actions.onStepMode()
+      return
+    }
+    const element = event.target instanceof Element ? event.target : null
+    // A slider and a pair of radio buttons use the arrows themselves.
+    if (!element?.matches('[data-cell]') && (!actions.stepMode || element?.matches('input'))) return
     const direction = ARROWS[event.code]
     const strength = DIGITS[event.code]
     if (!direction && !strength) return

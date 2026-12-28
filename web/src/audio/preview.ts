@@ -86,6 +86,8 @@ export class TakeBuffers {
 }
 
 export type Preview = {
+  /** What is in the loop. */
+  edit: Edit
   buffer: AudioBuffer
   /** What the whole mix was multiplied with to reach its peak. A single sound needs it to be as loud. */
   scale: number
@@ -128,7 +130,7 @@ export async function renderPreview(
     const samples = buffer.getChannelData(side)
     for (let i = 0; i < samples.length; i++) samples[i] *= scale
   }
-  return { buffer, scale }
+  return { edit, buffer, scale }
 }
 
 function peakOf(buffer: AudioBuffer): number {
