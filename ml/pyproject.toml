@@ -17,6 +17,7 @@ usul-ml-check-manifest = "usul_ml.manifest:main"
 usul-ml-train = "usul_ml.train:main"
 usul-ml-export = "usul_ml.export:main"
 usul-ml-evaluate = "usul_ml.evaluate:main"
+usul-ml-listening-set = "usul_ml.listening_set:main"
 
 [dependency-groups]
 dev = ["pytest==9.2.0", "ruff==0.17.8"]
