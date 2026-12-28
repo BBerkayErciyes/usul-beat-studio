@@ -1,0 +1,12 @@
+# Training of the drum model. Rules and baselines: docs/design/phase-2-learned-drums.md
+name: gmd-gru-v1
+seed: 1
+hidden: 128
+dropout: 0.3
+learning_rate: 0.003
+weight_decay: 0.05
+batch_size: 32
+max_epochs: 150
+patience: 15
+max_minutes: 55
+hop_bars: 4
