@@ -1,6 +1,7 @@
 """A loop to a type 1 MIDI file: drums on the percussion channel, a track per instrument, 808 slides as bends.
 
-No DAW is assumed. Textures and transitions are audio only, and so are the pitch changes of hat rolls.
+No DAW is assumed. Textures (groan, growl) and transitions are audio only, and so are the pitch changes of hat
+rolls.
 """
 
 from io import BytesIO
@@ -14,9 +15,21 @@ from usul_worker.beat.song import GRID, Loop, Note
 
 PERCUSSION = 9
 DRUM_TRACKS = ("kick", "snare", "hats", "percussion")
-DRUM_NOTES = {"kick": 36, "snap": 37, "snare": 38, "clap": 39, "closed_hat": 42, "open_hat": 46}
+DRUM_NOTES = {"kick": 36, "snap": 37, "snare": 38, "clap": 39, "closed_hat": 42, "open_hat": 46, "clank": 56}
 # Track name: channel, General MIDI program counted from 0.
-INSTRUMENTS = {"808": (0, 38), "pad": (1, 89), "atmosphere": (2, 95), "melody": (3, 11), "counter": (4, 98)}
+INSTRUMENTS = {
+    "808": (0, 38),
+    "pad": (1, 89),
+    "atmosphere": (2, 95),
+    "melody": (3, 0),
+    "counter": (4, 73),
+    "octave": (5, 0),
+    "pluck": (6, 24),
+    "brass": (7, 61),
+    "strings": (8, 48),
+    "piano": (10, 0),
+    "choir": (11, 52),
+}
 BEND_RANGE = 24  # Half steps, set in the file with RPN 0.
 GLIDE_SECONDS = 0.09  # As in the engine.
 

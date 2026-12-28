@@ -446,6 +446,31 @@ Python was ready in 1.7 s, the memory of the Python runtime reached 406 MB. A fu
 so the section cache of section 5 is needed, and the loudness search must not repeat the whole master five times.
 Phones were not measured.
 
+### Round 1, what the user said
+
+Heard on 2026-12-28.
+
+- Dark: the user would rap on it. The computed drums are better than the recorded ones. The harder 808, the main pad
+  and the piano melody are better than their alternatives. The melody sounds lonely.
+- Both: the crackle of the texture is annoying.
+- Hard: not good enough, it sounds like video game background music.
+- The licence of the Versilian library as a whole is accepted (ADR 0016).
+
+### Round 2
+
+Built on 2026-12-29. **Nobody has listened to it.**
+
+- Both styles use computed drums. The texture layer is off. Stems without drums or cymbals carry no noise: the air
+  noise of the atmosphere, the breath counter melody and the noise risers are gone, and a test looks for flat spectra.
+- Dark: the piano plays the melody, the 808 is the harder one. Three support layers are new: an answering melody, the
+  melody an octave down, a soft pluck. Variants add them one at a time, one has the bell instead of the piano.
+- Why hard sounded like a game, from its instruments, not from a listening test: square waves in lead, pad and blips,
+  a lead reduced to 40 amplitude steps, a melody above C5 in short notes, falling FM "zaps", a pad cut into eighth
+  notes, and everything playing all the time. All of it was removed.
+- Hard now has three directions, each its own loop. A: weight (sliding 808, a two note brass motif, bowed metal).
+  B: machine (broken kick, clipped 808, struck metal, low strings, tape stops). C: void (one kick, long 808, low piano
+  with reverse reverb, a dark choir-like pad). The choir is filtered saws, not a voice.
+
 ## 8. Risks and answers
 
 ### What will probably sound bad
@@ -480,3 +505,4 @@ Given on 2026-12-28.
 | Vocal chops | None |
 | Public browser demo with all layers? | Not needed. Sound quality is never lowered for its size |
 | Darbuka in half rate | May be tried in phase 7 |
+| Is the Versilian library as a whole enough as a licence statement? | Yes (2026-12-29) |

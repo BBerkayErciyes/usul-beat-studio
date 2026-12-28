@@ -161,10 +161,11 @@ olarak indir."
   kitle yapıldı, yalnızca kalıbı ve zamanlamayı değerlendir.
 - **F2. Suno karşılaştırması, 40 dk.** [suno-listening-test.md](suno-listening-test.md)
 
-## G. Rap stüdyosu, faz 1 ses testi (15 dk)
+## G. Rap stüdyosu, ses testi (25 dk)
 
-Yayın listesinden ayrı: faz 2 buna bağlı. `cd worker; uv run usul-beat sound-test` dosyaları `output/sound-test/`
-klasörüne yazar. Sorular aynı klasördeki `DINLEME.md` içinde (depoda değil).
+Yayın listesinden ayrı: rap stüdyosunun sonraki fazları buna bağlı. `cd worker; uv run usul-beat sound-test`, sonra
+`uv run python tools/build_listening_page.py ../output/sound-test-2`. `output/sound-test-2/index.html` çift tıklayınca
+açılır (depoda değil). Cevapları oradaki düğmeyle kopyala.
 
-- Sonuç: ______
-
+- 1. tur (2026-12-28): dark olur, hard olmaz. Ayrıntı: docs/design/rap-beat-maker.md.
+- 2. tur sonucu: ______

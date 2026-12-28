@@ -4,9 +4,12 @@ import numpy as np
 
 from usul_worker.engine import dsp, mix, synth
 from usul_worker.engine.dsp import SR
-from usul_worker.sound_test import BASS_DUCK, Rendered, Renderer, Setup
+from usul_worker.engine.layers import BASS_DUCK, Studio
+from usul_worker.sound_test import TAKES, Rendered, studio
 
 LOW_HZ = 120
+# Stems that are made of noise by design: a noise bed in any other stem is a fault.
+NOISY_BY_DESIGN = ("kick", "snare", "hats", "percussion", "transitions")
 
 
 def decibels(power: float, against: float = 1.0) -> float:
@@ -49,11 +52,11 @@ def pitch_of(tone: np.ndarray) -> float:
     return float((at + 0.5 * (before - after) / (before - 2 * here + after)) * SR / size)
 
 
-def tuning(renderer: Renderer, stem: np.ndarray) -> tuple[int, float]:
+def tuning(room: Studio, stem: np.ndarray) -> tuple[int, float]:
     """How many 808 notes are long enough to measure, and the largest error among them in cents."""
     measured, worst = 0, 0.0
-    for note in renderer.loop.tracks["808"]:
-        start, length = synth.span(note, renderer.per_tick)
+    for note in room.notes("808"):
+        start, length = synth.span(note, room.per_tick)
         skip = dsp.frames(0.12 if note.slide else 0.04)
         part = stem[start + skip : start + min(length, dsp.frames(0.6)), 0]
         if len(part) < dsp.frames(0.14):
@@ -63,14 +66,14 @@ def tuning(renderer: Renderer, stem: np.ndarray) -> tuple[int, float]:
     return measured, round(float(worst), 1)
 
 
-def kick_and_bass(renderer: Renderer, kick: np.ndarray, bass: np.ndarray) -> dict[str, float]:
+def kick_and_bass(room: Studio, kick: np.ndarray, bass: np.ndarray) -> dict[str, float]:
     """The first 80 ms of every kick, below 120 Hz."""
     low_kick, low_bass = band(kick, 20, LOW_HZ), band(bass, 20, LOW_HZ)
-    gain = dsp.duck(renderer.length, renderer.starts("kick"), **BASS_DUCK)[:, None]
+    gain = dsp.duck(room.length, room.starts("kick"), **BASS_DUCK)[:, None]
     unducked = low_bass / gain
     with_duck, without, sums = [], [], []
-    for start in renderer.starts("kick"):
-        index = (start + np.arange(dsp.frames(0.08))) % renderer.length
+    for start in room.starts("kick"):
+        index = (start + np.arange(dsp.frames(0.08))) % room.length
         energy = float((low_kick[index] ** 2).sum())
         with_duck.append(decibels((low_bass[index] ** 2).sum(), energy))
         without.append(decibels((unducked[index] ** 2).sum(), energy))
@@ -98,26 +101,43 @@ def low_width(audio: np.ndarray) -> float:
     return round(decibels(((low[:, 0] - low[:, 1]) ** 2).sum(), ((low[:, 0] + low[:, 1]) ** 2).sum()), 1)
 
 
-def check_style(rendered: Rendered, style_id: str) -> dict:
-    renderer = Renderer(style_id)
-    main = rendered.files["1-main"]
+def noise_beds(stem: np.ndarray) -> float:
+    """The flattest octave from 1 to 14 kHz that holds more than 0.01 % of the energy, over the whole loop.
+
+    Tones show as sharp lines and give a value near 0. White noise gives about 0.55.
+    """
+    mono = stem.mean(axis=1)
+    power = np.abs(np.fft.rfft(mono)) ** 2 + 1e-30
+    per_hz = len(mono) / SR
+    worst = 0.0
+    for low, high in ((1000, 2000), (2000, 4000), (4000, 8000), (8000, 14000)):
+        octave = power[int(low * per_hz) : int(high * per_hz)]
+        if octave.sum() > 1e-4 * power.sum():
+            worst = max(worst, float(np.exp(np.log(octave).mean()) / octave.mean()))
+    return round(worst, 3)
+
+
+def check_take(rendered: Rendered, take_id: str) -> dict:
+    room = studio(TAKES[take_id])
+    main = rendered.files[TAKES[take_id].name]
     difference = {
         name: round(decibels(((audio - main) ** 2).mean(), (main**2).mean()), 1)
         for name, audio in rendered.files.items()
         if name in rendered.variant_stems
     }
-    notes, cents = tuning(renderer, rendered.stems["808"])
-    other = renderer.stems(Setup(other_808=True), ["808"])["808"]
+    notes, cents = tuning(room, rendered.stems["808"])
     return {
         "files": {name: levels(audio) for name, audio in sorted(rendered.files.items())},
         "stem_seam_worst": round(max(seam(stem) for stem in rendered.stems.values()), 3),
         "stem_peak_db_worst": round(
             float(20 * np.log10(max(np.abs(s).max() for s in rendered.stems.values()))), 2
         ),
+        "noise_flatness_of_pitched_stems": {
+            name: noise_beds(stem) for name, stem in rendered.stems.items() if name not in NOISY_BY_DESIGN
+        },
         "808_notes_measured": notes,
         "808_tuning_error_cents_worst": cents,
-        "808_variant_tuning_error_cents_worst": tuning(renderer, other)[1],
-        "kick_and_808": kick_and_bass(renderer, rendered.stems["kick"], rendered.stems["808"]),
+        "kick_and_808": kick_and_bass(room, rendered.stems["kick"], rendered.stems["808"]),
         "low_end_side_against_mid_db": low_width(main),
         "balance_db": balance(main),
         "variant_difference_from_main_db": difference,
@@ -130,8 +150,8 @@ def report(results: dict[str, dict]) -> str:
         "seam: step at the loop point / 99.9 % step inside the loop. Above 1 could be a click.",
         "",
     ]
-    for style, values in results.items():
-        lines.append(f"== {style}")
+    for take, values in results.items():
+        lines.append(f"== {take}")
         header = f"{'file':18} {'LUFS':>7} {'peak':>6} {'true':>6} {'full':>5} {'DC':>8} {'seam':>6}"
         lines.append(header)
         for name, each in values["files"].items():

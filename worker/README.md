@@ -23,8 +23,9 @@ overwrite a score sheet that has been filled in.
 `player-files` writes a blind comparison of 9/8 patterns with an answer sheet, and click tracks for recordings,
 to `output/player-files/`. Send the two numbered folders. Do not send the answer key.
 
-`sound-test` writes the loops of phase 1 of the rap studio to `output/sound-test/`, with measurements. It takes a
-few minutes and about 150 MB.
+`sound-test` writes the second round of the rap sound test to `output/sound-test-2/`: a dark loop with variants,
+three hard directions, stems, MIDI and measurements. It takes a few minutes and about 150 MB.
+`uv run python tools/build_listening_page.py ../output/sound-test-2` adds the page for listening.
 
 `generate` writes `<name>.mid`, `<name>.wav` and `<name>.json` to `output/beats/`.
 

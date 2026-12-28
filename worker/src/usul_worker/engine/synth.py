@@ -1,6 +1,6 @@
-"""Instruments that are computed: oscillators, the 808, pads, leads, textures, transitions and synth drums.
+"""Instruments that are computed: oscillators, the 808, pads, melody voices, textures, transitions and drums.
 
-The numbers are start values. None of them has been judged by ear.
+The numbers are start values. See docs/design/rap-beat-maker.md for what has been judged by ear.
 """
 
 from collections.abc import Sequence
@@ -156,45 +156,6 @@ def pad_warm(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
     return dsp.swept(voices, lfo(length, 1, 650, 2100, -0.25), lambda f: dsp.low_pass(f, 1.1))
 
 
-def pad_glass(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
-    """Soft, hollow tones with a slow FM shimmer."""
-    result = np.zeros((length, 2))
-    shimmer = lfo(length, 3, 0.2, 1.4)
-    for note in notes:
-        start, held = span(note, per_tick)
-        total = held + dsp.frames(1.8)
-        envelope = dsp.ramps(total, min(1.0, held / SR), 1.8) * level(note)
-        index = shimmer[(start + np.arange(total)) % length]
-        for cent, pan in ((-6, -0.7), (7, 0.7)):
-            phase = 2 * np.pi * hz(note.pitch + cent / 100) * times(total)
-            tone = np.sin(phase + index * np.sin(2 * phase)) + 0.25 * np.sin(2 * phase + 0.5)
-            dsp.add(result, start, dsp.stereo(tone * envelope, pan))
-    return dsp.filtered(result, dsp.low_pass(3200))
-
-
-def pad_hollow(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
-    """Two detuned squares behind a resonant low pass."""
-    voices = _voices(
-        notes, length, per_tick, shape="square", cents=(-11, 9), attack=0.25, release=0.7, name="pad"
-    )
-    return dsp.swept(voices, lfo(length, 2, 500, 1600), lambda f: dsp.low_pass(f, 2.2))
-
-
-def pad_wide(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
-    """A wall of saws through a moving band."""
-    voices = _voices(
-        notes,
-        length,
-        per_tick,
-        shape="saw",
-        cents=(-22, -13, -5, 4, 12, 21),
-        attack=0.3,
-        release=0.8,
-        name="pad-wide",
-    )
-    return dsp.swept(voices, lfo(length, 4, 600, 2600), lambda f: dsp.band_pass(f, 0.8))
-
-
 def gate(length: int, per_tick: float, ticks: Sequence[int], *, open_ticks: int) -> np.ndarray:
     """A gain of 0 outside the given steps, with short ramps so that nothing clicks."""
     result = np.zeros(length)
@@ -233,68 +194,132 @@ def sampled(notes: Sequence[Note], length: int, per_tick: float, zones: dict[int
     return dsp.filtered(result, dsp.low_pass(4200))
 
 
-def lead(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
-    """Detuned squares with a saw below, reduced to few bits."""
+def glass(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """A clean, soft tone with a slow vibrato, for the line that answers the melody."""
     result = np.zeros((length, 2))
     for note in notes:
         start, held = span(note, per_tick)
-        total = held + dsp.frames(0.12)
+        total = held + dsp.frames(0.45)
         time = times(total)
-        envelope = dsp.ramps(total, 0.005, 0.12) * (0.6 + 0.4 * np.exp(-time / 0.2)) * level(note)
-        vibrato = 1 + 0.004 * np.sin(2 * np.pi * 5.5 * time) * np.clip(time / 0.3, 0, 1)
-        below = wave("saw", hz(note.pitch - 12) * vibrato) * 0.35
-        for cent, pan in ((-9, -0.5), (10, 0.5)):
-            tone = wave("square", hz(note.pitch + cent / 100) * vibrato, pan) + below
+        envelope = dsp.ramps(total, min(0.09, held / SR), 0.45) * level(note)
+        vibrato = 1 + 0.005 * np.sin(2 * np.pi * 5 * time) * np.clip((time - 0.15) / 0.3, 0, 1)
+        for cent, pan in ((-6, -0.4), (7, 0.4)):
+            frequency = hz(note.pitch + cent / 100) * vibrato
+            tone = np.sin(2 * np.pi * cycles(frequency)) + 0.35 * wave("triangle", frequency)
+            tone += 0.12 * np.sin(4 * np.pi * cycles(frequency))
             dsp.add(result, start, dsp.stereo(tone * envelope, pan))
-    top = np.abs(result).max() or 1
-    steps = 40
-    crushed = np.round(result / top * steps) / steps * top
-    return dsp.filtered(crushed, dsp.low_pass(5200, 1.2), dsp.peak(1800, 3))
+    return result
 
 
-def metal(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
-    """An inharmonic FM tone."""
+def pluck(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """A soft string: harmonics that die away, the high ones first."""
+    result = np.zeros((length, 2))
+    total = dsp.frames(0.9)
+    time = times(total)
+    envelope = dsp.ramps(total, 0.004, 0.2)
+    for number, note in enumerate(sorted(notes)):
+        start, _ = span(note, per_tick)
+        tone = sum(
+            np.sin(2 * np.pi * harmonic * hz(note.pitch) * time)
+            / harmonic**1.3
+            * np.exp(-time * (2.5 + 2.2 * harmonic))
+            for harmonic in range(1, 9)
+        )
+        dsp.add(result, start, dsp.stereo(tone * envelope * level(note), 0.45 if number % 2 else -0.45))
+    return dsp.filtered(result, dsp.low_pass(2600))
+
+
+def brass(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """A low, heavy stab: saws whose brightness jumps up and falls, then saturated."""
+    rng = dsp.random("brass")
     result = np.zeros((length, 2))
     for note in notes:
         start, held = span(note, per_tick)
-        total = held + dsp.frames(0.2)
+        total = held + dsp.frames(0.25)
         time = times(total)
-        envelope = dsp.ramps(total, 0.003, 0.2) * np.exp(-time / 0.45) * level(note)
-        index = 0.6 + 3.5 * np.exp(-time / 0.1)
-        for cent, pan in ((-7, -0.45), (8, 0.45)):
-            phase = 2 * np.pi * hz(note.pitch + cent / 100) * time
-            tone = np.sin(phase + index * np.sin(1.414 * phase))
-            dsp.add(result, start, dsp.stereo(tone * envelope, pan))
-    return dsp.filtered(result, dsp.low_pass(6500))
+        voices = np.zeros((total, 2))
+        for cent, pan in ((-11, -0.7), (0, 0.0), (12, 0.7)):
+            frequency = np.full(total, hz(note.pitch + cent / 100))
+            voices += dsp.stereo(wave("saw", frequency, rng.random()), pan)
+        voices += dsp.stereo(wave("saw", np.full(total, hz(note.pitch - 12)), rng.random()))
+        dull = dsp.filtered_once(voices, dsp.low_pass(420), tail=0)
+        bright = dsp.filtered_once(voices, dsp.low_pass(2100, 1.2), tail=0)
+        opening = np.clip(time / 0.05, 0, 1) * (0.25 + 0.75 * np.exp(-time / 0.45))
+        tone = np.tanh(1.3 * (dull + (bright - dull) * opening[:, None]))
+        dsp.add(result, start, tone * (dsp.ramps(total, 0.02, 0.25) * level(note))[:, None])
+    return result
 
 
-def breath(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
-    """A soft tone that swells in, with air around its pitch."""
-    rng = dsp.random("breath")
+def strings(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """Low bowed strings that swell and shake, many voices that are never quite in tune."""
+    rng = dsp.random("strings")
     result = np.zeros((length, 2))
     for note in notes:
         start, held = span(note, per_tick)
         total = held + dsp.frames(0.5)
         time = times(total)
-        envelope = dsp.ramps(total, 0.75 * held / SR, 0.5) * level(note)
-        vibrato = 1 + 0.006 * np.sin(2 * np.pi * 4.8 * time) * np.clip(time / 0.4, 0, 1)
-        frequency = hz(note.pitch) * vibrato
-        tone = np.sin(2 * np.pi * cycles(frequency)) + 0.3 * wave("triangle", frequency * 2)
-        air = dsp.filtered_once(rng.standard_normal(total), dsp.band_pass(hz(note.pitch) * 2, 12), tail=0)
-        dsp.add(result, start, dsp.stereo((tone + 1.5 * air) * envelope, float(rng.uniform(-0.3, 0.3))))
+        envelope = dsp.ramps(total, 0.6 * held / SR, 0.5) * level(note) / 3
+        shake = 0.78 + 0.22 * np.sin(2 * np.pi * 7.3 * time)
+        for cent, pan in ((-17, -0.8), (-9, 0.5), (-2, -0.2), (4, 0.2), (11, -0.5), (19, 0.8)):
+            drift = 1 + 0.004 * np.sin(2 * np.pi * (0.4 + rng.random()) * time + 6.3 * rng.random())
+            voice = wave("saw", hz(note.pitch + cent / 100) * drift, rng.random())
+            dsp.add(result, start, dsp.stereo(voice * envelope * shake, pan))
+    return dsp.filtered(result, dsp.low_pass(1500), dsp.peak(420, 4))
+
+
+def groan(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """Bowed metal: the uneven partials of a bar, swelling slowly, each pair beating."""
+    result = np.zeros((length, 2))
+    for note in notes:
+        start, held = span(note, per_tick)
+        total = held + dsp.frames(0.6)
+        time = times(total)
+        tone = np.zeros((total, 2))
+        for number, ratio in enumerate((1.0, 2.76, 5.40, 8.93)):
+            swell = dsp.ramps(total, (0.5 + 0.15 * number) * held / SR, 0.6) / (number + 1) ** 1.2
+            for side, cent in enumerate((-9, 11)):
+                frequency = hz(note.pitch + cent / 100) * ratio
+                wobble = 0.9 * np.sin(2 * np.pi * (1.3 + 0.4 * number) * time + side)
+                tone[:, side] += np.sin(2 * np.pi * frequency * time + wobble) * swell
+        dsp.add(result, start, np.tanh(1.5 * tone) * level(note))
+    return dsp.filtered(result, dsp.low_pass(2600))
+
+
+def growl(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """A very low saw behind a narrow filter that moves up and back: a slow scrape."""
+    result = np.zeros((length, 2))
+    for note in notes:
+        start, held = span(note, per_tick)
+        time = times(held)
+        saw = wave("saw", np.full(held, hz(note.pitch))) * (0.75 + 0.25 * np.sin(2 * np.pi * 11 * time))
+        sweep = 180 * 2 ** (2.6 * np.sin(np.pi * np.arange(held) / held) ** 2)
+        tone = np.tanh(2.5 * dsp.swept(saw, sweep, lambda f: dsp.band_pass(f, 5)))
+        dsp.add(result, start, dsp.stereo(tone * dsp.ramps(held, 0.3 * held / SR, 0.15) * level(note)))
     return result
 
 
-def blips(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
-    """Very short square tones that jump between the sides."""
-    result = np.zeros((length, 2))
-    for number, note in enumerate(sorted(notes)):
-        start, _ = span(note, per_tick)
-        total = dsp.frames(0.12)
-        envelope = dsp.ramps(total, 0.002, 0.02) * np.exp(-times(total) / 0.03) * level(note)
-        tone = wave("square", np.full(total, hz(note.pitch)))
-        dsp.add(result, start, dsp.stereo(tone * envelope, 0.7 if number % 2 else -0.7))
-    return dsp.filtered(result, dsp.low_pass(6000))
+def choir(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """A dark pad with the two resonances of a closed vowel. No recorded voice."""
+    voices = _voices(
+        notes, length, per_tick, shape="saw", cents=(-13, -4, 5, 14), attack=0.6, release=1.2, name="choir"
+    )
+    return (
+        dsp.filtered(voices, dsp.band_pass(420, 4))
+        + 0.6 * dsp.filtered(voices, dsp.band_pass(780, 6))
+        + 0.25 * dsp.filtered(voices, dsp.low_pass(300))
+    )
+
+
+def tape_stop(loop: np.ndarray, start: int, total: int) -> np.ndarray:
+    """From `start`, the loop is read more and more slowly until it stands still."""
+    time = np.arange(total)
+    at = start + time - time**2 / (2 * total)
+    index = np.floor(at).astype(np.int64)
+    part = (at - index)[:, None]
+    slowed = loop[index % len(loop)] * (1 - part) + loop[(index + 1) % len(loop)] * part
+    result = loop.copy()
+    result[(start + time) % len(loop)] = slowed * dsp.ramps(total, 0, 0.3 * total / SR)[:, None]
+    return result
 
 
 # Atmosphere and texture
@@ -310,26 +335,6 @@ def drone(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
             tone += 0.15 * circular_sine(np.full(length, 3 * hz(note.pitch + cent / 100)))
             result += dsp.stereo(tone * lfo(length, 2, 0.55, 1.0, start) * level(note), pan)
     return dsp.filtered(result, dsp.low_pass(900))
-
-
-def air(length: int, *, low: float, high: float, periods: int, q: float, name: str) -> np.ndarray:
-    """Noise through a band that drifts, different on each side."""
-    noise = dsp.random(name).standard_normal((length, 2))
-    sides = [
-        dsp.swept(noise[:, side], lfo(length, periods, low, high, side * 0.3), lambda f: dsp.band_pass(f, q))
-        for side in range(2)
-    ]
-    return np.stack(sides, axis=1)
-
-
-def ring(length: int) -> np.ndarray:
-    """Two tones multiplied: metallic sidebands that move as one of the tones glides."""
-    sides = []
-    for side, carrier in enumerate((311.0, 313.0)):
-        moving = 196 * 2 ** (lfo(length, 2, -5, 7, side * 0.25) / 12)
-        product = circular_sine(np.full(length, carrier)) * circular_sine(moving)
-        sides.append(product * lfo(length, 3, 0.1, 1.0, side * 0.5))
-    return np.stack(sides, axis=1)
 
 
 def vinyl(length: int) -> np.ndarray:
@@ -349,49 +354,18 @@ def vinyl(length: int) -> np.ndarray:
     return result
 
 
-def radio(length: int, per_tick: float) -> np.ndarray:
-    """Narrow noise that switches on and off in 16th notes, like a bad receiver."""
-    rng = dsp.random("radio")
-    noise = dsp.filtered(rng.standard_normal(length), dsp.band_pass(1700, 2.5))
-    steps = int(length / SR / per_tick) // 120
-    on = [step * 120 for step in range(steps) if rng.random() < 0.3]
-    return dsp.stereo(noise * gate(length, per_tick, on, open_ticks=90))
-
-
 # Transitions. Each returns a single sound that the caller places.
 
 
-def riser(seconds: float) -> np.ndarray:
-    """Noise and a tone that climb and get louder, ending abruptly."""
-    total = dsp.frames(seconds)
-    part = times(total) / seconds
-    noise = dsp.random("riser").standard_normal((total, 2))
-    swept = dsp.swept(noise, 250 * 2 ** (5 * part), lambda f: dsp.band_pass(f, 2))
-    tone = wave("saw", 110 * 2 ** (2 * part))
-    tone = dsp.swept(tone, 300 * 2 ** (4 * part), lambda f: dsp.low_pass(f))
-    return (swept * 1.6 + dsp.stereo(tone * 0.25)) * (part**2 * dsp.ramps(total, 0.05, 0.01))[:, None]
-
-
-def downlifter(seconds: float) -> np.ndarray:
-    total = dsp.frames(seconds)
-    part = times(total) / seconds
-    noise = dsp.random("downlifter").standard_normal((total, 2))
-    swept = dsp.swept(noise, 7000 * 2 ** (-5 * part), lambda f: dsp.band_pass(f, 1.5))
-    return swept * (np.exp(-3 * part) * dsp.ramps(total, 0.005, 0.2))[:, None]
-
-
 def impact(seconds: float = 1.6) -> np.ndarray:
-    """A boom that falls in pitch, with a burst of dull noise."""
+    """A boom that falls in pitch."""
     total = dsp.frames(seconds)
     time = times(total)
-    boom = np.sin(2 * np.pi * cycles(45 + 90 * np.exp(-time / 0.06))) * np.exp(-time / 0.35)
-    burst = dsp.random("impact").standard_normal(total) * np.exp(-time / 0.18)
-    burst = dsp.filtered_once(burst, dsp.low_pass(2500), tail=0)
-    tone = np.tanh(2 * (boom + 0.7 * burst))
-    return dsp.stereo(tone * dsp.ramps(total, 0.002, 0.2))
+    boom = np.sin(2 * np.pi * cycles(42 + 90 * np.exp(-time / 0.06))) * np.exp(-time / 0.4)
+    return dsp.stereo(np.tanh(2.5 * boom) * dsp.ramps(total, 0.002, 0.2))
 
 
-# Synthesized drums, the comparison to the samples
+# Synthesized drums
 
 
 def _noise(name: str, total: int) -> np.ndarray:
@@ -399,9 +373,31 @@ def _noise(name: str, total: int) -> np.ndarray:
 
 
 def synth_drum(sound: str) -> np.ndarray:
-    """A computed stand-in for a sample of worker/sounds/, frames x 2 with a peak of 1."""
+    """A computed drum sound, frames x 2 with a peak of 1. Some names are also names in worker/sounds/."""
     kind = sound.split("-")[0]
-    if kind == "kick":
+    if sound == "kick-slam":
+        total = dsp.frames(0.5)
+        time = times(total)
+        body = np.sin(2 * np.pi * cycles(47 + 160 * np.exp(-time / 0.02))) * np.exp(-time / 0.19)
+        click = dsp.filtered_once(
+            _noise(sound, total) * np.exp(-time / 0.0015), dsp.high_pass(900), dsp.low_pass(5000), tail=0
+        )
+        mono = np.tanh(3.2 * body) + 0.2 * click
+    elif sound == "snare-slam":
+        total = dsp.frames(0.45)
+        time = times(total)
+        body = np.sin(2 * np.pi * cycles(158 + 110 * np.exp(-time / 0.012))) * np.exp(-time / 0.08)
+        rattle = dsp.filtered_once(_noise(sound, total), dsp.high_pass(500), dsp.low_pass(6500), tail=0)
+        mono = np.tanh(2.4 * (body + 0.7 * rattle * np.exp(-time / 0.12)))
+    elif sound in ("clank", "tick"):
+        total = dsp.frames(0.3 if sound == "clank" else 0.05)
+        time = times(total)
+        partials = (211.0, 347.0, 503.0, 797.0) if sound == "clank" else (1130.0, 1726.0, 2503.0, 3391.0)
+        metallic = sum(wave("square", np.full(total, f)) for f in partials)
+        band = dsp.band_pass(900, 1.2) if sound == "clank" else dsp.high_pass(2500)
+        mono = np.tanh(2 * dsp.filtered_once(metallic, band, tail=0))
+        mono = mono * np.exp(-time / (0.07 if sound == "clank" else 0.007))
+    elif kind == "kick":
         total = dsp.frames(0.45)
         time = times(total)
         bottom = 55 if sound == "kick-round" else 65
@@ -428,6 +424,8 @@ def synth_drum(sound: str) -> np.ndarray:
         metallic = sum(wave("square", np.full(total, f)) for f in (205.3, 304.4, 369.6, 522.7, 540.0, 800.0))
         metallic = dsp.filtered_once(metallic, dsp.high_pass(7000), dsp.high_pass(7000), tail=0)
         mono = metallic * np.exp(-time / (0.12 if "open" in sound else 0.022))
+        if sound == "hat-dark":
+            mono = dsp.filtered_once(mono, dsp.low_pass(9500), tail=0)
     elif kind == "snap":
         total = dsp.frames(0.15)
         burst = _noise(sound, total) * np.exp(-times(total) / 0.018)
