@@ -132,6 +132,10 @@ Rules that make room for the darbuka, as in the trap layer:
 - A main bar with fewer than four hits or without a kick on a quarter note is drawn again, at most eight times. A kick
   elsewhere can be taken away by the rule above.
 
+A loop over the rows of each matrix took 1 s for a beat in CPython and pushed the demo over its 2 s limit. Each column
+is therefore one long integer with 64 bits per row, so one multiplication in C covers all rows: 0.18 s for a beat, with
+the same results.
+
 ## Versions and storage
 
 The model file has an id, `gmd-gru-v1`. An id never changes its output: new weights or a change of the inference code
@@ -151,3 +155,10 @@ made before keep their MIDI and WAV.
 - A better likelihood does not mean a better beat. The blind comparison in the
   [release checklist](../validation/release-checklist.md) is the real test, and until then the choice is marked
   experimental.
+
+## Result
+
+The model passed, see the [model card](../model-cards/gmd-gru-v1.md), and was integrated. The export is 247 KiB. A
+training run repeats its losses: the final run matched the candidate run with the same settings epoch for epoch, and
+their weights are equal.
+

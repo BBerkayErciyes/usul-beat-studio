@@ -7,6 +7,7 @@ platform. ml/ uses the same voices, ranges and features to train.
 import base64
 import struct
 from collections.abc import Sequence
+from itertools import compress
 from operator import mul
 from random import Random
 from typing import Any, Protocol
@@ -98,15 +99,11 @@ class GruModel:
         self._tanh = _numbers(content["tables"]["tanh"], "h")
         weights = content["weights"]
         hidden = self.hidden
-        self._input = _matrix(weights["input"], 3 * hidden, FEATURES)
-        self._recurrent = _matrix(weights["recurrent"], 3 * hidden, hidden)
-        self._input_bias = _numbers(weights["input_bias"], "h")
-        self._recurrent_bias = _numbers(weights["recurrent_bias"], "h")
-        self._combination = _matrix(weights["combination"], COMBINATIONS, hidden)
-        self._combination_bias = _numbers(weights["combination_bias"], "h")
         outputs = len(VOICES) * (VELOCITY_BINS + OFFSET_BINS)
-        self._detail = _matrix(weights["detail"], outputs, hidden + len(VOICES))
-        self._detail_bias = _numbers(weights["detail_bias"], "h")
+        self._input = _Matrix(weights["input"], weights["input_bias"], 3 * hidden, FEATURES)
+        self._recurrent = _Matrix(weights["recurrent"], weights["recurrent_bias"], 3 * hidden, hidden)
+        self._combination = _Matrix(weights["combination"], weights["combination_bias"], COMBINATIONS, hidden)
+        self._detail = _Matrix(weights["detail"], weights["detail_bias"], outputs, hidden + len(VOICES))
 
     def start(self) -> list[int]:
         return [0] * self.hidden
@@ -114,16 +111,9 @@ class GruModel:
     def step(
         self, state: list[int], history: Sequence[Step], style: int, quarter_bpm: int
     ) -> tuple[list[int], "_GruPrediction"]:
-        x = features(history, style, quarter_bpm)
         hidden = self.hidden
-        from_input = [
-            sum(map(mul, row, x)) + bias * ONE
-            for row, bias in zip(self._input, self._input_bias, strict=True)
-        ]
-        from_state = [
-            sum(map(mul, row, state)) + bias * ONE
-            for row, bias in zip(self._recurrent, self._recurrent_bias, strict=True)
-        ]
+        from_input = self._input(features(history, style, quarter_bpm))
+        from_state = self._recurrent(state)
         sigmoid, tanh = self._sigmoid, self._tanh
         new = []
         for i in range(hidden):
@@ -136,17 +126,11 @@ class GruModel:
         return new, _GruPrediction(self, new)
 
     def combination_logits(self, state: list[int]) -> list[int]:
-        return [
-            (sum(map(mul, row, state)) >> 12) + bias
-            for row, bias in zip(self._combination, self._combination_bias, strict=True)
-        ]
+        return [value >> 12 for value in self._combination(state)]
 
     def detail_logits(self, state: list[int], combination: int) -> list[tuple[list[int], list[int]]]:
         x = state + [ONE if combination >> voice & 1 else 0 for voice in range(len(VOICES))]
-        values = [
-            (sum(map(mul, row, x)) >> 12) + bias
-            for row, bias in zip(self._detail, self._detail_bias, strict=True)
-        ]
+        values = [value >> 12 for value in self._detail(x)]
         size = VELOCITY_BINS + OFFSET_BINS
         return [
             (values[at : at + VELOCITY_BINS], values[at + VELOCITY_BINS : at + size])
@@ -336,8 +320,39 @@ def _numbers(text: str, code: str) -> tuple[int, ...]:
     return struct.unpack(f"<{len(data) // struct.calcsize(code)}{code}", data)
 
 
-def _matrix(text: str, rows: int, columns: int) -> list[tuple[int, ...]]:
-    values = _numbers(text, "h")
-    if len(values) != rows * columns:
-        raise ValueError("a weight matrix has the wrong size")
-    return [values[at : at + columns] for at in range(0, len(values), columns)]
+# Added to every field while the fields are summed, so that none of them is negative.
+_ZERO = 1 << 63
+
+
+class _Matrix:
+    """A matrix with its bias, as `matrix @ vector + bias * ONE`.
+
+    Each column is one long integer with 64 bits per row, so one multiplication in C does the work of a
+    loop over the rows. The result is exact: no sum of a model comes near 2^63. This is what keeps a beat
+    fast in the browser.
+    """
+
+    def __init__(self, weights: str, bias: str, rows: int, columns: int) -> None:
+        values = _numbers(weights, "h")
+        biases = _numbers(bias, "h")
+        if len(values) != rows * columns or len(biases) != rows:
+            raise ValueError("a weight matrix has the wrong size")
+        self._columns = [_packed(values[column::columns]) for column in range(columns)]
+        self._start = _packed([value * ONE for value in biases]) + _zeros(rows)
+        self._fields = struct.Struct(f"<{rows}Q")
+
+    def __call__(self, vector: Sequence[int]) -> list[int]:
+        # Columns whose entry is 0 are left out, which is most of the input.
+        total = sum(map(mul, compress(self._columns, vector), filter(None, vector)), self._start)
+        return [value - _ZERO for value in self._fields.unpack(total.to_bytes(self._fields.size, "little"))]
+
+
+def _zeros(rows: int) -> int:
+    """_ZERO in every field."""
+    return int.from_bytes(struct.pack(f"<{rows}Q", *[_ZERO] * rows), "little")
+
+
+def _packed(values: Sequence[int]) -> int:
+    """The sum of values[row] << 64 * row, built from bytes because shifting row by row is slow."""
+    fields = struct.pack(f"<{len(values)}Q", *[value + _ZERO for value in values])
+    return int.from_bytes(fields, "little") - _zeros(len(values))
