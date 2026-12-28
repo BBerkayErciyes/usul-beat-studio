@@ -62,7 +62,7 @@ def test_every_generated_beat_can_be_edited(beat):
 
 @pytest.mark.parametrize("usul_id", USULS)
 def test_metadata_follows_its_schema(usul_id, kit):
-    schema = json.loads((SCHEMA_DIR / "beat.file.v3.schema.json").read_text(encoding="utf-8"))
+    schema = json.loads((SCHEMA_DIR / "beat.file.v4.schema.json").read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
     mix = Mix(-1.5, ((Stroke.DUM, StrokeMix(3, 1, False)), (Stroke.TEK, StrokeMix(muted=True))))
     beat = make_beat(usul_id)

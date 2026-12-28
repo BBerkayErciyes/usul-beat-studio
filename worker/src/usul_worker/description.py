@@ -17,9 +17,10 @@ from usul_worker.beat.model import (
     Tail,
 )
 from usul_worker.beat.timing import SAMPLE_RATE, sample_position
-from usul_worker.midi import GM_NOTES, PERCUSSION_CHANNEL, TRACK_NAMES
+from usul_worker.beat.trap import has_trap_layer
+from usul_worker.midi import GM_NOTES, PERCUSSION_CHANNEL, track_name
 
-FORMAT_VERSION = 3
+FORMAT_VERSION = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,7 +35,7 @@ def beat_file(beat: Beat, kit: KitName, midi: bytes, wav_sha256: str) -> str:
 
 
 def describe(beat: Beat, kit: KitName, midi: bytes, wav_sha256: str) -> dict[str, Any]:
-    """Everything about the beat, see contracts/schemas/beat.file.v3.schema.json.
+    """Everything about the beat, see contracts/schemas/beat.file.v4.schema.json.
 
     There is no timestamp, so equal input gives equal text.
     """
@@ -65,6 +66,7 @@ def describe(beat: Beat, kit: KitName, midi: bytes, wav_sha256: str) -> dict[str
             "sha256": kit.sha256,
         },
         "preset": describe_preset(beat.preset) if beat.preset else None,
+        "drums": _describe_drums(beat),
         "timing": {
             "bars": pattern.bars,
             "meter": f"{usul.meter[0]}/{usul.meter[1]}",
@@ -91,7 +93,7 @@ def describe(beat: Beat, kit: KitName, midi: bytes, wav_sha256: str) -> dict[str
         "midi": {
             "sha256": hashlib.sha256(midi).hexdigest(),
             "channel": PERCUSSION_CHANNEL + 1,
-            "tracks": [TRACK_NAMES[track] for track in beat.audible.tracks],
+            "tracks": [track_name(beat, track) for track in beat.audible.tracks],
             "notes": {stroke.value: note for stroke, note in GM_NOTES.items() if stroke in used},
         },
         "wav": {
@@ -102,6 +104,15 @@ def describe(beat: Beat, kit: KitName, midi: bytes, wav_sha256: str) -> dict[str
             "frames": sample_position(pattern, pattern.total_ticks),
         },
     }
+
+
+def _describe_drums(beat: Beat) -> dict[str, str] | None:
+    """Where the drum kit comes from. None for a rhythm without one."""
+    if not has_trap_layer(beat.pattern.usul):
+        return None
+    if beat.drums is None:
+        return {"source": "trap"}
+    return {"source": "learned", "style": beat.drums.style, "model": beat.drums.model}
 
 
 def describe_preset(preset: MixPreset) -> dict[str, Any]:

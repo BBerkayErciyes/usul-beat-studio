@@ -12,6 +12,7 @@ COPY worker/src src
 COPY worker/recorded recorded
 COPY usul ../usul
 COPY sound ../sound
+COPY models ../models
 COPY contracts/schemas ../contracts/schemas
 # The synthesized kits are made once, so the container needs no writable directory.
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev \

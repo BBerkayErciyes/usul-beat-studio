@@ -15,11 +15,12 @@ from usul_worker.config import REPO_ROOT
 
 SCHEMA_DIR = REPO_ROOT / "contracts" / "schemas"
 
-REQUESTED = "beat.job.requested.v3"
-RENDER_REQUESTED = "beat.render.requested.v2"
-# Without a kit. They can still be in the queue when a new version starts.
-REQUESTED_BEFORE = "beat.job.requested.v2"
-RENDER_REQUESTED_BEFORE = "beat.render.requested.v1"
+REQUESTED = "beat.job.requested.v4"
+RENDER_REQUESTED = "beat.render.requested.v3"
+# Older versions can still be in the queue when a new version starts. v3 and render v2 have no drums,
+# v2 and render v1 also no kit.
+REQUESTS_BEFORE = ("beat.job.requested.v3", "beat.job.requested.v2")
+RENDERS_BEFORE = ("beat.render.requested.v2", "beat.render.requested.v1")
 PROGRESSED = "beat.job.progressed.v1"
 COMPLETED = "beat.job.completed.v1"
 FAILED = "beat.job.failed.v1"
@@ -57,7 +58,7 @@ def read_request(body: bytes) -> JobRequest:
     try:
         message = json.loads(body, parse_constant=_no_constant)
         type_ = message.get("type") if isinstance(message, dict) else None
-        known = type_ in (RENDER_REQUESTED, REQUESTED_BEFORE, RENDER_REQUESTED_BEFORE)
+        known = type_ in (RENDER_REQUESTED, *REQUESTS_BEFORE, *RENDERS_BEFORE)
         validator = _validator(type_ if known else REQUESTED)
         problems = [f"{error.json_path}: {error.message}" for error in validator.iter_errors(message)]
     except (ValueError, OverflowError, RecursionError) as error:
@@ -66,7 +67,7 @@ def read_request(body: bytes) -> JobRequest:
         raise InvalidMessageError("; ".join(problems)[:1000])
 
     try:
-        return request_of(message, is_edit=type_ in (RENDER_REQUESTED, RENDER_REQUESTED_BEFORE))
+        return request_of(message, is_edit=type_ in (RENDER_REQUESTED, *RENDERS_BEFORE))
     except ParameterError as error:
         raise InvalidMessageError(str(error)) from error
 

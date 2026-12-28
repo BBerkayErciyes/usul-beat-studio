@@ -291,6 +291,14 @@ class MixPreset:
 
 
 @dataclass(frozen=True, slots=True)
+class LearnedDrums:
+    """A drum kit part from a trained model instead of the trap rules. The id of a model never changes."""
+
+    style: str
+    model: str
+
+
+@dataclass(frozen=True, slots=True)
 class Beat:
     parameters: BeatParameters
     groove_model: str
@@ -299,6 +307,7 @@ class Beat:
     mix: Mix = field(default_factory=Mix)
     parent_job_id: str | None = None
     preset: MixPreset | None = None
+    drums: LearnedDrums | None = None
 
     @property
     def sounding_preset(self) -> MixPreset | None:

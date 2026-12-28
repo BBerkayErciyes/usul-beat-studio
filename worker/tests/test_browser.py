@@ -13,7 +13,7 @@ from job_requests import request_message
 
 from usul_worker.beat.request import beat_of, request_of
 from usul_worker.browser import NO_WAV_YET, Generator
-from usul_worker.catalog import catalog, service_kit
+from usul_worker.catalog import catalog, service_drum_model, service_kit
 from usul_worker.description import describe_preset, read_preset
 from usul_worker.export import encode_beat
 from usul_worker.messages import read_request
@@ -45,7 +45,8 @@ def sampler():
 def files_of_the_worker(message, sampler):
     request = read_request(json.dumps(message).encode())
     preset = catalog().preset(request.mix_preset) if request.mix_preset else None
-    return encode_beat(beat_of(request, load_usul(request.usul_id), preset), sampler)
+    models = {request.drums.model: service_drum_model(request.drums.model)} if request.drums else None
+    return encode_beat(beat_of(request, load_usul(request.usul_id), preset, models), sampler)
 
 
 def kit_name(sampler):
@@ -85,7 +86,7 @@ def test_edited_beat(generator, sampler):
             "strokes": [{"stroke": "dum", "gainDb": -3, "semitones": 0, "muted": False}],
         },
     )
-    message["type"] = "beat.render.requested.v2"
+    message["type"] = "beat.render.requested.v3"
     assert_same_files(generator, sampler, message)
     assert request_of(message, is_edit=True).edit.parent_job_id == parent
 
@@ -129,3 +130,20 @@ def test_page_data_has_the_form_of_the_api(tool):
     assert kits["defaultPreset"]["id"] == catalog().default_preset
     assert [kit["id"] for kit in kits["kits"]] == catalog().offered
     assert len({example["id"] for example in data["examples"]}) == len(data["examples"]) == 3
+
+
+@pytest.mark.parametrize("seed", range(50))
+def test_new_beat_with_learned_drums(generator, sampler, seed):
+    style = ("rock", "funk", "hiphop")[seed % 3]
+    message = request_message(
+        usulId=DARBUKA,
+        bpm=60 + seed * 2,
+        seed=seed * 85_899_345,
+        density=seed % 11 / 10,
+        variation=seed % 7 / 6,
+        groove=seed % 5 / 4,
+        kit=KIT,
+        mixPreset="trap-v3-1",
+        drums={"style": style, "model": "gmd-gru-v1"},
+    )
+    assert_same_files(generator, sampler, message)

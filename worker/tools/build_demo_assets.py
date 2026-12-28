@@ -17,7 +17,7 @@ import usul_worker
 from usul_worker.beat.model import GENERATOR_VERSION, MixPreset, Tempo, TempoUnit
 from usul_worker.beat.request import JobRequest, beat_of
 from usul_worker.beat.trap import has_trap_layer
-from usul_worker.catalog import catalog, service_kit
+from usul_worker.catalog import catalog, drum_model_content, service_kit
 from usul_worker.description import describe_preset
 from usul_worker.export import encode_beat
 from usul_worker.kit_bundle import bundle
@@ -65,6 +65,11 @@ def generator_data() -> dict[str, Any]:
             each: load_template(USUL_DIR / "templates" / f"{each}.yaml") for each in playable_usuls()
         },
         "presets": [describe_preset(preset) for preset in catalog().presets.values()],
+        "drumModels": {
+            model_id: drum_model_content(model_id)
+            for model_id, entry in catalog().drum_models.items()
+            if entry.offered
+        },
     }
 
 
@@ -76,6 +81,7 @@ def page_data() -> dict[str, Any]:
         "modelVersion": GENERATOR_VERSION,
         "usuls": [_usul_view(each) for each in playable_usuls()],
         "trapUsuls": [each for each in playable_usuls() if has_trap_layer(load_usul(each))],
+        "drumModel": _drum_model(),
         "kits": {
             "defaultKit": known.default_kit,
             "defaultPreset": _preset_view(known.preset(known.default_preset)),
@@ -117,7 +123,14 @@ def _usul_view(usul_id: str) -> dict[str, Any]:
             "max": usul.max_tempo.bpm,
         },
         "verifiedByMusician": usul.verified_by_musician,
+        "drumStyles": _drum_model()["styles"] if has_trap_layer(usul) else [],
     }
+
+
+def _drum_model() -> dict[str, Any]:
+    """The model of new beats with learned drums."""
+    entry = next(entry for entry in catalog().drum_models.values() if entry.offered)
+    return {"id": entry.id, "styles": entry.styles}
 
 
 def _preset_view(preset: MixPreset) -> dict[str, Any]:
