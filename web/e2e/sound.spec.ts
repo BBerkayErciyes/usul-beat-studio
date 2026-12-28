@@ -17,7 +17,7 @@ test('volume, tuning and mute sound the same in the preview and in the WAV file'
   await sound(page, 'kick').getByLabel('Volume').fill('-6.5')
   await sound(page, 'kick').getByLabel('Tuning').fill('3')
   await sound(page, 'clap').getByRole('button', { name: 'Mute' }).click()
-  await expect(sound(page, 'dum').getByText('−1.5 st')).toBeVisible()
+  await expect(sound(page, 'dum').getByText('−1.5 semitones')).toBeVisible()
   await expectAccessible(page)
   await settledPreview(page)
   const saved = await save(page, parent)

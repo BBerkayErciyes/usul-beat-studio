@@ -180,7 +180,7 @@ export const en = {
     darbuka: 'Darbuka tuning',
     volume: 'Volume',
     tuning: 'Tuning',
-    semitones: 'st',
+    semitones: 'semitones',
     mute: 'Mute',
     solo: 'Solo',
   },

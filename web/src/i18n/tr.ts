@@ -181,7 +181,7 @@ export const tr: Texts = {
     darbuka: 'Darbuka akordu',
     volume: 'Seviye',
     tuning: 'Akort',
-    semitones: 'yt',
+    semitones: 'yarım ses',
     mute: 'Sustur',
     solo: 'Solo',
   },
