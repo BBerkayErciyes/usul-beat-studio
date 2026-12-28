@@ -2,8 +2,8 @@
 
 This describes the target design. What exists today: the rule based generator with a sampler
 ([design](design/phase-1-generator.md)), the job API, messaging and storage around it
-([design](design/phase-3-jobs.md)), the web studio ([design](design/phase-4a-web.md)) and editing
-([design](design/phase-4b-editing.md)). There is no trained groove model yet. The [roadmap](roadmap.md) says when the rest is built.
+([design](design/phase-3-jobs.md)), the web studio ([design](design/phase-4a-web.md)), editing
+([design](design/phase-4b-editing.md)) and a static demo ([design](design/showcase-demo.md)). There is no trained groove model yet. The [roadmap](roadmap.md) says when the rest is built.
 
 ## Components
 
@@ -159,6 +159,14 @@ version and platform, because of floating point differences.
 | The sounds for the preview cannot be loaded | Editing and saving still work. The page says that the old sound is heard |
 | A save is sent twice | The idempotency key returns the first job |
 | Message does not match its schema | Not retried. It goes to the dead letter queue, and a known job becomes `FAILED` |
+
+## Static demo
+
+The studio also runs from static files, without any of the services above. It gets its data through the interface `BeatApi`,
+which has two implementations: `httpApi` talks to the backend, `demoApi` runs the Python generator in a web worker and
+renders the audio in the page. The generator is the same code: `usul_worker.beat`, `midi` and `description` import only the
+standard library and mido, and a test compares the bytes of both. There are no jobs in a queue, no retries and no shared
+storage in the demo. See [ADR 0012](adr/0012-static-demo-in-the-browser.md).
 
 ## Local environment
 
