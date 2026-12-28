@@ -23,6 +23,10 @@ record JobView(
     double groove,
     long seed,
     String modelVersion,
+    @Schema(description = "Id of the kit. Older beats can have one that is no longer offered.")
+        String kit,
+    @Schema(description = "Mix of the darbuka with trap drums. Missing if the beat has none.")
+        @Nullable String mixPreset,
     @Schema(description = "The beat that was edited. Missing for a generated beat.")
         @Nullable UUID parentId,
     @Schema(description = "False: another model version made it, so an edit would sound different.")
@@ -58,6 +62,8 @@ record JobView(
         parameters.groove(),
         job.seed(),
         job.modelVersion(),
+        job.sound().kit(),
+        job.sound().mixPreset(),
         job.parentId(),
         editable,
         job.createdAt(),

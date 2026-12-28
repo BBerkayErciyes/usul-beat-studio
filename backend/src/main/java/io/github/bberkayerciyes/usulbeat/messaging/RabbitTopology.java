@@ -52,6 +52,8 @@ class RabbitTopology {
         deadLetters,
         BindingBuilder.bind(requests).to(exchange).with(MessageTypes.REQUESTED),
         BindingBuilder.bind(requests).to(exchange).with(MessageTypes.RENDER_REQUESTED),
+        BindingBuilder.bind(requests).to(exchange).with(MessageTypes.REQUESTED_BEFORE),
+        BindingBuilder.bind(requests).to(exchange).with(MessageTypes.RENDER_REQUESTED_BEFORE),
         BindingBuilder.bind(events).to(exchange).with(MessageTypes.PROGRESSED),
         BindingBuilder.bind(events).to(exchange).with(MessageTypes.COMPLETED),
         BindingBuilder.bind(events).to(exchange).with(MessageTypes.FAILED),

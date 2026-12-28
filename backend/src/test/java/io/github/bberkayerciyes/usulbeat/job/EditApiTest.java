@@ -54,10 +54,10 @@ class EditApiTest extends BackendTest {
     assertThat(before.has("parentId")).isFalse();
 
     Message message = receiveRequest();
-    assertThat(message.getMessageProperties().getType()).isEqualTo("beat.render.requested.v1");
+    assertThat(message.getMessageProperties().getType()).isEqualTo("beat.render.requested.v2");
     String text = new String(message.getBody(), StandardCharsets.UTF_8);
     String schema =
-        Files.readString(Path.of("../contracts/schemas/beat.render.requested.v1.schema.json"));
+        Files.readString(Path.of("../contracts/schemas/beat.render.requested.v2.schema.json"));
     assertThat(
             SchemaRegistry.withDialect(Dialects.getDraft202012())
                 .getSchema(schema, InputFormat.JSON)

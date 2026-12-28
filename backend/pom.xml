@@ -173,6 +173,10 @@
         <targetPath>usul/templates</targetPath>
       </resource>
       <resource>
+        <directory>../sound</directory>
+        <targetPath>sound</targetPath>
+      </resource>
+      <resource>
         <directory>../contracts/schemas</directory>
         <targetPath>contracts</targetPath>
       </resource>

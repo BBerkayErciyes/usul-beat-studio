@@ -20,6 +20,7 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
+import tools.jackson.databind.JsonNode;
 
 class ArtifactTest extends BackendTest {
 
@@ -204,6 +205,41 @@ class ArtifactTest extends BackendTest {
           .jsonPath("$.code")
           .isEqualTo("KIT_NOT_FOUND");
     }
+  }
+
+  @Test
+  void kitsAreListedWithTheChecksumsOfTheWorker() {
+    s3.deleteObject(request -> request.bucket("usul-artifacts").key("kits/index.json"));
+    JsonNode list = kits();
+    assertThat(list.get("defaultKit").asString()).isEqualTo("darbuka-deep");
+    assertThat(list.get("defaultPreset").get("id").asString()).isEqualTo("trap-v3-1");
+    assertThat(list.get("defaultPreset").get("darbukaSemitones").asDouble()).isEqualTo(-2);
+    JsonNode tek = list.get("defaultPreset").get("strokes").get(0);
+    assertThat(tek.get("stroke").asString()).isEqualTo("tek");
+    assertThat(tek.get("gainDb").asDouble()).isEqualTo(-1.9);
+    assertThat(tek.get("shelf").get("hz").asDouble()).isEqualTo(1100);
+    assertThat(list.get("kits").size()).isEqualTo(4);
+    assertThat(list.get("kits").get(1).has("sha256")).isFalse();
+
+    putIndex("{\"kits\": {\"darbuka-deep\": \"" + "a".repeat(64) + "\"}}");
+    JsonNode deep = kits().get("kits").get(1);
+    assertThat(deep.get("id").asString()).isEqualTo("darbuka-deep");
+    assertThat(deep.get("offered").asBoolean()).isTrue();
+    assertThat(deep.get("sha256").asString()).isEqualTo("a".repeat(64));
+
+    putIndex("not json");
+    assertThat(kits().get("kits").get(1).has("sha256")).isFalse();
+  }
+
+  private JsonNode kits() {
+    var response = client.get().uri("/api/v1/kits").exchange().expectStatus().isOk();
+    return json.readTree(response.expectBody().returnResult().getResponseBody());
+  }
+
+  private void putIndex(String content) {
+    s3.putObject(
+        request -> request.bucket("usul-artifacts").key("kits/index.json"),
+        RequestBody.fromString(content));
   }
 
   private String url(String type) {

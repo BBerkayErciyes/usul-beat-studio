@@ -5,6 +5,7 @@ COPY backend/.mvn .mvn
 COPY backend/mvnw backend/pom.xml ./
 COPY backend/src/main src/main
 COPY usul ../usul
+COPY sound ../sound
 COPY contracts/schemas ../contracts/schemas
 # The tests run in CI, they need Docker themselves.
 RUN --mount=type=cache,target=/root/.m2 \

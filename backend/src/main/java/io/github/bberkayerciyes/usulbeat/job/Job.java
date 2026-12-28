@@ -1,5 +1,6 @@
 package io.github.bberkayerciyes.usulbeat.job;
 
+import io.github.bberkayerciyes.usulbeat.catalog.Sound;
 import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent.StoredFile;
 import java.time.Instant;
 import java.util.UUID;
@@ -11,6 +12,7 @@ record Job(
     int attempt,
     long version,
     JobParameters parameters,
+    Sound sound,
     long seed,
     String modelVersion,
     UUID parentId,
@@ -26,6 +28,7 @@ record Job(
   static Job queued(
       UUID id,
       JobParameters parameters,
+      Sound sound,
       long seed,
       String modelVersion,
       UUID parentId,
@@ -36,6 +39,7 @@ record Job(
         0,
         1,
         parameters,
+        sound,
         seed,
         modelVersion,
         parentId,
@@ -56,6 +60,7 @@ record Job(
         newAttempt,
         version + 1,
         parameters,
+        sound,
         seed,
         modelVersion,
         parentId,
@@ -76,6 +81,7 @@ record Job(
         attempt,
         version + 1,
         parameters,
+        sound,
         seed,
         modelVersion,
         parentId,
@@ -96,6 +102,7 @@ record Job(
         attempt,
         version + 1,
         parameters,
+        sound,
         seed,
         modelVersion,
         parentId,

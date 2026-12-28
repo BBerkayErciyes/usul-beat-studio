@@ -21,7 +21,11 @@ record CreateJobRequest(
     @Min(0)
         @Max(MAX_SEED)
         @Schema(description = "The server creates one if it is missing.", example = "1")
-        Long seed) {
+        Long seed,
+    @Schema(
+            description = "One of the offered kits. The default is in the list of kits.",
+            example = "darbuka-deep")
+        String kit) {
 
   static final long MAX_SEED = 4_294_967_295L;
 
