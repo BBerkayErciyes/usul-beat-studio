@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { NEUTRAL_MIX, newEvent, withControl, type Edit } from '../beat/edit.ts'
+import { KITS } from '../test/fixtures.ts'
 import { cutKit, type Kit } from './kit.ts'
 import { tuned } from './pitch.ts'
-import { frameOf, planHits } from './preview.ts'
+import { highShelf, shorterTail } from './filters.ts'
+import { frameOf, planHits, voiceOf } from './preview.ts'
+import { withoutRepeats } from './takes.ts'
 
 /** Two sounds: a tek with a soft layer of two takes and a loud one, and a dum. */
 const audio = {
@@ -31,7 +34,7 @@ const kit: Kit = cutKit(
   audio as unknown as AudioBuffer,
 )
 const timing = { ticks: 17_280, frames: 865_964, microsecondsPerQuarter: 545_455 }
-const edit = (events: Edit['events'], mix = NEUTRAL_MIX): Edit => ({ events, mix })
+const edit = (events: Edit['events'], mix = NEUTRAL_MIX): Edit => ({ events, mix, kit: 'any' })
 
 // Values of the worker's sample_position.
 test.each([
@@ -86,4 +89,65 @@ test.each([
 test('neutral tuning returns the sound itself', () => {
   const sound = new Float32Array(4)
   expect(tuned(sound, 0)).toBe(sound)
+})
+
+// Values of the worker's without_repeats().
+test.each([
+  [
+    [0, 1, 1, 0, 0, 1, 0],
+    [[0, 1], [2, 3]],
+    [[0, 1], [1, 0], [1, 1], [0, 0], [0, 1], [1, 0], [0, 0]],
+  ],
+  // An odd number of hits of one layer: the last one borrows from the other.
+  [[0, 0, 0], [[0, 1], [2, 3]], [[0, 0], [0, 1], [1, 0]]],
+  // Two layers with the same recordings.
+  [[1, 1, 1, 0, 1], [[0, 1, 2], [0, 1, 2]], [[1, 2], [1, 0], [1, 1], [0, 0], [1, 1]]],
+  [[0, 0], [[0]], [[0, 0], [0, 0]]],
+  [[], [[0]], []],
+])('takes for the layers %j of %j', (layers, recordings, expected) => {
+  expect(withoutRepeats(layers, recordings)).toEqual(expected)
+})
+
+// Values of the worker's high_shelf() and shorter_tail().
+test('the filters of a preset give the samples of the worker', () => {
+  const sound = Float32Array.of(0, 0.5, 1, 0.25, -0.5, -0.75, 0.1, 0)
+  const near = (result: Float32Array, expected: number[]) => {
+    expect(result).toHaveLength(expected.length)
+    expected.forEach((sample, i) => expect(result[i]).toBeCloseTo(sample, 6))
+  }
+  near(
+    highShelf(sound, { hz: 1100, gainDb: -8 }),
+    [0, 0.213259937, 0.453591339, 0.185288514, -0.128491904, -0.270196386, 0.047046686, 0.009394083],
+  )
+  near(
+    shorterTail(sound, { holdMs: 0.05, decayMs: 0.1 }),
+    [0, 0.5, 1, 0.208760739, -0.332812284, -0.397934078, 0.042293185, 0],
+  )
+  expect(highShelf(sound, { hz: 1100, gainDb: 0 })).toBe(sound)
+})
+
+describe('a mix preset', () => {
+  const preset = KITS.defaultPreset
+  const events = [newEvent('tek', 0, 127), newEvent('kick', 480, 127)]
+  const tekOf = (each: Edit) => planHits(each, kit, timing, preset).find(({ stroke }) => stroke === 'tek')!
+
+  test('is added to the controls', () => {
+    const mix = withControl(NEUTRAL_MIX, 'tek', { gainDb: 3, semitones: 1 })
+    expect(tekOf(edit(events, mix)).voice).toMatchObject({ gainDb: -5, semitones: -1, shelf: { gainDb: -6 } })
+    expect(voiceOf(kit, mix, preset, 'kick').semitones).toBe(0)
+  })
+
+  test('does nothing without a trap stroke that is heard', () => {
+    const neutral = { gainDb: -6, semitones: 0, shelf: undefined }
+    expect(tekOf(edit(events.slice(0, 1))).voice).toMatchObject(neutral)
+    expect(tekOf(edit(events, withControl(NEUTRAL_MIX, 'kick', { muted: true }))).voice).toMatchObject(neutral)
+  })
+})
+
+test('a take starts before its hit by the length of its lead-in, also around the end of the loop', () => {
+  const tek = kit.sounds.get('tek')!
+  const recorded: Kit = { ...kit, format: 2, sounds: new Map([['tek', { ...tek, onsetFrames: 5 }]]) }
+  const mix = withControl(NEUTRAL_MIX, 'tek', { semitones: 12 })
+  const hits = planHits(edit([newEvent('tek', 0, 40), newEvent('tek', 240, 40)], mix), recorded, timing)
+  expect(hits.map(({ frame }) => frame)).toEqual([timing.frames - 3, frameOf(240, 545_455) - 3])
 })

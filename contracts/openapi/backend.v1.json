@@ -88,7 +88,7 @@
             }
           },
           "400" : {
-            "description" : "Invalid request, unknown usul or tempo",
+            "description" : "Invalid request, unknown usul, tempo or kit",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -124,7 +124,7 @@
       "post" : {
         "tags" : [ "jobs" ],
         "summary" : "Save an edited version of a beat as a new beat",
-        "description" : "The original does not change. The new job renders the given events, nothing is generated. Repeats and limits work as for a new beat.",
+        "description" : "The original does not change. The new job renders the given events, nothing is generated. Without a kit it keeps the one of the original. Repeats and limits work as for a new beat.",
         "operationId" : "edit",
         "parameters" : [ {
           "name" : "id",
@@ -164,7 +164,7 @@
             }
           },
           "400" : {
-            "description" : "Events or sound controls are not valid",
+            "description" : "Events, sound controls or kit are not valid",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -232,6 +232,25 @@
                   "items" : {
                     "$ref" : "#/components/schemas/Usul"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kits" : {
+      "get" : {
+        "tags" : [ "kits" ],
+        "summary" : "List the kits, with the default kit and the default mix preset",
+        "operationId" : "list_2",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KitList"
                 }
               }
             }
@@ -551,6 +570,11 @@
             "example" : 1,
             "maximum" : 4294967295,
             "minimum" : 0
+          },
+          "kit" : {
+            "type" : "string",
+            "description" : "One of the offered kits. The default is in the list of kits.",
+            "example" : "darbuka-deep"
           }
         },
         "required" : [ "tempo", "usulId" ]
@@ -657,6 +681,14 @@
           "modelVersion" : {
             "type" : "string"
           },
+          "kit" : {
+            "type" : "string",
+            "description" : "Id of the kit. Older beats can have one that is no longer offered."
+          },
+          "mixPreset" : {
+            "type" : "string",
+            "description" : "Mix of the darbuka with trap drums. Missing if the beat has none."
+          },
           "parentId" : {
             "type" : "string",
             "format" : "uuid",
@@ -688,7 +720,7 @@
             }
           }
         },
-        "required" : [ "artifacts", "attempt", "bars", "createdAt", "density", "editable", "groove", "id", "modelVersion", "seed", "state", "tempo", "updatedAt", "usulId", "variation", "verifiedByMusician", "version" ]
+        "required" : [ "artifacts", "attempt", "bars", "createdAt", "density", "editable", "groove", "id", "kit", "modelVersion", "seed", "state", "tempo", "updatedAt", "usulId", "variation", "verifiedByMusician", "version" ]
       },
       "Tempo" : {
         "type" : "object",
@@ -717,6 +749,10 @@
           },
           "mix" : {
             "$ref" : "#/components/schemas/BeatMix"
+          },
+          "kit" : {
+            "type" : [ "string", "null" ],
+            "description" : "One of the offered kits. Without it the beat keeps its kit."
           }
         },
         "required" : [ "events", "mix" ]
@@ -867,6 +903,114 @@
           }
         },
         "required" : [ "grouping", "id", "meter", "name", "tempo", "verifiedByMusician", "version" ]
+      },
+      "KitList" : {
+        "type" : "object",
+        "properties" : {
+          "defaultKit" : {
+            "type" : "string"
+          },
+          "defaultPreset" : {
+            "$ref" : "#/components/schemas/MixPreset"
+          },
+          "kits" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KitView"
+            }
+          }
+        },
+        "required" : [ "defaultKit", "defaultPreset", "kits" ]
+      },
+      "KitView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "offered" : {
+            "type" : "boolean",
+            "description" : "False: only for older beats."
+          },
+          "presets" : {
+            "type" : "boolean",
+            "description" : "Beats with trap drums get a mix preset."
+          },
+          "sha256" : {
+            "type" : "string",
+            "description" : "Address of its files. Missing until a worker has stored the kit."
+          }
+        },
+        "required" : [ "id", "offered", "presets" ]
+      },
+      "MixPreset" : {
+        "type" : "object",
+        "description" : "Mix of a darbuka with trap drums. Strokes that are not listed are neutral. The sound controls of a beat are added to it.",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "darbukaSemitones" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "strokes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PresetStroke"
+            }
+          }
+        },
+        "required" : [ "darbukaSemitones", "id", "strokes" ]
+      },
+      "PresetStroke" : {
+        "type" : "object",
+        "properties" : {
+          "stroke" : {
+            "type" : "string"
+          },
+          "gainDb" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "shelf" : {
+            "$ref" : "#/components/schemas/Shelf"
+          },
+          "tail" : {
+            "$ref" : "#/components/schemas/Tail"
+          }
+        },
+        "required" : [ "gainDb", "stroke" ]
+      },
+      "Shelf" : {
+        "type" : "object",
+        "description" : "High frequencies change by gainDb, by half of it at hz.",
+        "properties" : {
+          "hz" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "gainDb" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "gainDb", "hz" ]
+      },
+      "Tail" : {
+        "type" : "object",
+        "description" : "After holdMs the sound fades out faster, by a factor of e in every decayMs.",
+        "properties" : {
+          "holdMs" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "decayMs" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "decayMs", "holdMs" ]
       },
       "JobPage" : {
         "type" : "object",

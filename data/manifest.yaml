@@ -15,3 +15,63 @@ sources:
       License read on the official page on 2026-12-27. The checksum is for groove-v1.0.0-midionly.zip and
       matches both the page and a downloaded copy. Drum kit performances, no darbuka. Of 1150 files, 1138
       are in 4/4 and none is in 9/8.
+
+  - name: FreePats World Percussion 2020-09-05 (darbuka)
+    url: https://github.com/freepats/world-percussion/tree/e54eb2912a0d6d4444ab205d52f778e27da0fc96/samples/Darbuka
+    license: CC0-1.0
+    commercial_use: true
+    attribution: >-
+      Darbuka recordings from FreePats World Percussion by Xavimart, Gonzalo and Roberto, CC0 1.0. CC0 asks for no
+      credit, it is given anyway.
+    checksum: sha256:7b18a01c94c3d847fb45fbe7f348facebab28a845c1496f5374e5b39f753ce4d
+    files:
+      LICENSE.txt: sha256:a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499
+      samples/Darbuka/doom_01_01.flac: sha256:aa74848f02bd48a8c425b5294c6c195e23334859437f8ceecb3ae33e32875239
+      samples/Darbuka/doom_01_02.flac: sha256:9f9552d8bf2236cf38f371c2eb3bb30f9059ebb03a266992152139d6d9337af5
+      samples/Darbuka/doom_01_03.flac: sha256:5c0ea996981b8f9b635b178dddda2753c7a2ecfc5cfe881b84ce06742fd07d14
+      samples/Darbuka/doom_01_04.flac: sha256:d95d079083c32b4cacfe33aa578bb1d68dc11418bb2de9075df514df1a08d85e
+      samples/Darbuka/doom_01_05.flac: sha256:cb226afac167f1de06c44805815ccab1ca70cfa758bd47336a3d2b450d881fb9
+      samples/Darbuka/doom_01_06.flac: sha256:51dccc559974d134bec48928b843b2685ebe073d4da31afaa42ee36e23e7ca21
+      samples/Darbuka/doom_01_07.flac: sha256:71a979ee954fe81ae072e726b92d447a28e94c54f66218a9a4210d9eac6b37ce
+      samples/Darbuka/doom_01_08.flac: sha256:81d16ad3896ec6d58c81add62f7c32e973e045497702c70b41bf3bca2e5f43bf
+      samples/Darbuka/doom_01_09.flac: sha256:8ed2d8e24fa30507bb79fc6fc966f3f3cf48d6b8c9e2ef4bc507d815d172bcc0
+      samples/Darbuka/doom_01_10.flac: sha256:322c614b8fdac752e1ae1cd20448a21fae3b9c8dac631d620eea1e4cfdd58ef4
+      samples/Darbuka/doom_01_11.flac: sha256:a8927d2dc6e2a3b647fbb8dfde962a29b0f6f7ea0cd143c3d57d1e860ee72445
+      samples/Darbuka/doom_01_12.flac: sha256:144f6e1b0b88e6090fe2ab6a3ea226e38854d109d68945bac91b1d776189a99a
+      samples/Darbuka/tak_02_01.flac: sha256:f0cd311bc94c5508330712f6e8153496a5a4c5e1d0cd0143b52bcfcfd9d9d37d
+      samples/Darbuka/tak_02_02.flac: sha256:f7f4e9b69b04c508e8bcb56973184bede6c50fb62daab45776ae2e181358adaf
+      samples/Darbuka/tak_02_03.flac: sha256:d22fd8d7c627ddfd25f253205511439dc7eb1451258fe444a8f7d6b1deb4f57a
+      samples/Darbuka/tak_02_04.flac: sha256:91c11d0eda94e4c04f92e45a828f01553692e5c0cbb78f3fd4667da257836021
+      samples/Darbuka/tak_02_05.flac: sha256:4f1f22c83f3de6d0c80fc11aae79ea50b0ba05ae84d3f893baa0efb764b1c3ef
+      samples/Darbuka/tak_02_06.flac: sha256:77ad034a3bd52478b4b8fec9c79ec82b2174b29401e840093264d50c50cb10c3
+      samples/Darbuka/tak_02_07.flac: sha256:8362832744e3b2e96d644695444de02cd054a2ffd3b43a6b967171a71052bcab
+    notes: >-
+      License file and README read in the repository on 2026-12-28, at commit
+      e54eb2912a0d6d4444ab205d52f778e27da0fc96. LICENSE.txt is the text of CC0 1.0, and the README says that the sound
+      bank is published under it. The README also names a picture under CC BY 4.0, which is not used. Recorded in
+      January 2019, 48 kHz mono. Used for the kit darbuka-dry: doom is the dum, tak is the tek. "pa" is a slap and is
+      not used. No recording of a ka, and one dynamic level only.
+
+  - name: Versilian Community Sample Library (darbuka)
+    url: https://github.com/sgossner/VCSL/tree/7f9e4b50cf48d03092cbcb8091c77bc67cd81409/Membranophones/Struck%20Membranophones/Darbuka
+    license: CC0-1.0
+    commercial_use: true
+    attribution: >-
+      Darbuka recordings from the Versilian Community Sample Library by Versilian Studios LLC, CC0 1.0. CC0 asks for no
+      credit, it is given anyway.
+    checksum: sha256:c7c0764aa2841134f3f739e8a4071649fc6dbd468fa4a476a73add2b369ca908
+    files:
+      LICENSE: sha256:a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499
+      Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl1_rr1.wav: sha256:8cebede6dbb3927a740e14e4a1eb76f6731892acc51dcda56308736372abb3fe
+      Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl1_rr2.wav: sha256:c0884077c0e6e588b54514307d0ed220fcf606a08bca8cb89f3b7f5a800eb7b7
+      Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl2_rr1.wav: sha256:9775c01e17a2713c239c552b63c3b6e9068f782c70128737390f8508f14cffb0
+      Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl2_rr2.wav: sha256:1044ea2a44041d10c319c93a476232d86129b62e325ca544f93a50ebad8fd863
+      Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl1_rr1.wav: sha256:34071020cd809365b706e121f5fd6b29e1c3208dd5a995b39c5f540c19693538
+      Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl1_rr2.wav: sha256:f7aba2fb1ee750152b91b440348e52b0920210b603a60eca52183538462b2d93
+      Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl2_rr1.wav: sha256:86aab33549dc1225ab3d2158675b0abfa76279274e453602bb80c3b88640558b
+      Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl2_rr2.wav: sha256:e5311a8560dea027a3fdb1719fa6f257aaf3969fd5b7980c22700bccdfa7461e
+    notes: >-
+      License file and README read in the repository on 2026-12-28, at commit
+      7f9e4b50cf48d03092cbcb8091c77bc67cd81409. LICENSE is the text of CC0 1.0, and the README names commercial use.
+      44.1 kHz stereo, two dynamic levels with two takes each. Used for the kit darbuka-deep: Darbuka_1 is the dum,
+      Darbuka_2 is the tek. The strokes 3 to 5 of the folder are not used, and none is documented as a ka.

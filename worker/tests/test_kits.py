@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from usul_worker.cli import main
 from usul_worker.kit import load_kit
+from usul_worker.kit_comparison import entries, write_kit_comparison
 from usul_worker.loudness import loudness, weighted
 from usul_worker.synth_kit import CLAY_KIT, DEFAULT_KIT, METAL_KIT, build_synth_kit
 from usul_worker.wav import SAMPLE_RATE, decode_wav
@@ -77,12 +77,22 @@ def test_loudness_of_a_sine():
     assert loudness(sine / 10) == pytest.approx(-23.01, abs=0.05)
 
 
-def test_comparison_has_six_files_with_the_same_loudness(tmp_path):
-    assert main(["kit-comparison", "--out", str(tmp_path)]) == 0
-    files = sorted(tmp_path.glob("*.wav"))
-    assert [file.stem for file in files] == [
-        f"{kit}_{beat}" for kit in ("K1", "K2", "K3") for beat in ("4-4", "9-8")
+def test_comparison_has_every_kit_and_preset():
+    names = [entry.name for entry in entries()]
+    assert [name for name in names if name.startswith("a_")] == ["a_9-8_D1", "a_9-8_D2", "a_9-8_K3"]
+    assert sum(name.startswith("b_") for name in names) == 2 * 4
+    assert [name for name in names if name.startswith("c_")] == [
+        "c_beat1_D1_0-without",
+        "c_beat1_D1_V3",
+        "c_beat1_K3",
     ]
-    levels = [loudness(decode_wav(file.read_bytes())) for file in files]
-    assert levels == pytest.approx([levels[0]] * 6, abs=0.05)
-    assert "K3" in (tmp_path / "README.txt").read_text(encoding="utf-8-sig")
+
+
+def test_comparison_files_have_the_same_loudness(tmp_path):
+    chosen = [entry for entry in entries() if entry.name in ("a_9-8_D1", "b_beat1_D2_V3", "c_beat1_K3")]
+    level = write_kit_comparison(tmp_path, chosen)
+    files = sorted(tmp_path.glob("*.wav"))
+    assert [file.stem for file in files] == [entry.name for entry in chosen]
+    assert [loudness(decode_wav(file.read_bytes())) for file in files] == pytest.approx([level] * 3, abs=0.05)
+    readme = (tmp_path / "README.txt").read_text(encoding="utf-8-sig")
+    assert all(file.stem in readme for file in files)

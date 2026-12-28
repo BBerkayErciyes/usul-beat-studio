@@ -1,5 +1,6 @@
 package io.github.bberkayerciyes.usulbeat.job;
 
+import io.github.bberkayerciyes.usulbeat.catalog.SoundCatalog;
 import io.github.bberkayerciyes.usulbeat.catalog.Usul;
 import io.github.bberkayerciyes.usulbeat.catalog.UsulCatalog;
 import io.github.bberkayerciyes.usulbeat.messaging.BeatEdit;
@@ -30,6 +31,7 @@ class JobService {
 
   private final JobRepository jobs;
   private final UsulCatalog catalog;
+  private final SoundCatalog sounds;
   private final Outbox outbox;
   private final JobProperties properties;
   private final JsonMapper json;
@@ -38,11 +40,13 @@ class JobService {
   JobService(
       JobRepository jobs,
       UsulCatalog catalog,
+      SoundCatalog sounds,
       Outbox outbox,
       JobProperties properties,
       JsonMapper json) {
     this.jobs = jobs;
     this.catalog = catalog;
+    this.sounds = sounds;
     this.outbox = outbox;
     this.properties = properties;
     this.json = json;
@@ -50,9 +54,12 @@ class JobService {
 
   /** Saves the job and its outbox row together. Without a seed, one is chosen and stored. */
   @Transactional
-  public Job create(JobParameters parameters, Long seed, String idempotencyKey) {
-    checkAgainstTemplate(parameters);
-    String hash = hash(parameters + "|" + seed);
+  public Job create(JobParameters parameters, String kit, Long seed, String idempotencyKey) {
+    Usul usul = checkAgainstTemplate(parameters);
+    if (kit != null) {
+      checkOffered(kit);
+    }
+    String hash = hash(parameters + "|" + seed + (kit == null ? "" : "|" + kit));
     var earlier = lockAndFindEarlier(idempotencyKey, hash);
     if (earlier.isPresent()) {
       return earlier.get();
@@ -63,6 +70,7 @@ class JobService {
         Job.queued(
             UUID.randomUUID(),
             parameters,
+            sounds.soundFor(usul, kit == null ? sounds.defaultKit() : kit),
             seed != null ? seed : random.nextLong(CreateJobRequest.MAX_SEED + 1),
             properties.modelVersion(),
             null,
@@ -96,12 +104,17 @@ class JobService {
         .ifPresent(problem -> {
           throw ApiException.invalid("INVALID_EDIT", problem);
         });
+    String kit = edit.kit() == null ? parent.sound().kit() : edit.kit();
+    if (!kit.equals(parent.sound().kit())) {
+      checkOffered(kit);
+    }
     checkLimit();
 
     Job job =
         Job.queued(
             UUID.randomUUID(),
             parent.parameters(),
+            sounds.soundAfterChange(usul, parent.sound(), kit),
             parent.seed(),
             parent.modelVersion(),
             parentId,
@@ -121,7 +134,7 @@ class JobService {
     return json.readValue(content, BeatEdit.class);
   }
 
-  /** The sounds belong to the model version. */
+  /** The rules and the templates belong to the model version. */
   boolean isEditable(Job job) {
     return job.modelVersion().equals(properties.modelVersion());
   }
@@ -157,7 +170,9 @@ class JobService {
         parameters.variation(),
         parameters.groove(),
         job.seed(),
-        job.modelVersion());
+        job.modelVersion(),
+        job.sound().kit(),
+        job.sound().mixPreset());
   }
 
   private static Instant now() {
@@ -181,7 +196,21 @@ class JobService {
     return catalog.find(job.parameters().usulId()).map(Usul::verifiedByMusician).orElse(false);
   }
 
-  private void checkAgainstTemplate(JobParameters parameters) {
+  private void checkOffered(String kit) {
+    if (!sounds.isOffered(kit)) {
+      throw ApiException.invalid(
+          "UNKNOWN_KIT",
+          "Unknown kit. Available: "
+              + String.join(
+                  ", ",
+                  sounds.kits().stream()
+                      .filter(SoundCatalog.Kit::offered)
+                      .map(SoundCatalog.Kit::id)
+                      .toList()));
+    }
+  }
+
+  private Usul checkAgainstTemplate(JobParameters parameters) {
     Usul usul =
         catalog
             .find(parameters.usulId())
@@ -203,6 +232,7 @@ class JobService {
                   range.max(),
                   range.unit().label()));
     }
+    return usul;
   }
 
   private static String hash(String request) {

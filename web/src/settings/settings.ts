@@ -1,5 +1,6 @@
 import type { BeatRequest, Job, Tempo, TempoUnit, Usul } from '../api/beatApi.ts'
 import { LIMITS } from '../api/limits.ts'
+import type { Kits } from '../beat/preset.ts'
 import { DEFAULTS } from './defaults.ts'
 
 /** The form. Numbers that are typed stay text until they are sent. */
@@ -10,6 +11,8 @@ export type Settings = {
   density: number
   variation: number
   groove: number
+  /** Null: the default of the server. */
+  kit: string | null
   /** Without it every beat gets a new seed. */
   seedLocked: boolean
   seed: string
@@ -51,6 +54,7 @@ export function initialSettings(usuls: readonly Usul[]): Settings {
     density,
     variation,
     groove,
+    kit: null,
     seedLocked: false,
     seed: '',
   }
@@ -74,9 +78,15 @@ export function withLockedSeed(settings: Settings, seed: number): Settings {
 }
 
 /** Reuses an earlier beat. The seed is not part of it, "Keep this seed" does that. */
-export function withJob(settings: Settings, job: Job): Settings {
+export function withJob(settings: Settings, job: Job, kits: Kits | undefined): Settings {
   const { usulId, tempo, density, variation, groove } = job
-  return { ...settings, usulId, bpm: String(tempo.bpm), unit: tempo.unit, density, variation, groove }
+  const kit = offered(job, kits)
+  return { ...settings, usulId, bpm: String(tempo.bpm), unit: tempo.unit, density, variation, groove, kit }
+}
+
+/** The kit of a beat, or null for the default if new beats cannot have it. */
+function offered({ kit }: Job, kits: Kits | undefined): string | null {
+  return kits?.kits.some((each) => each.id === kit && each.offered) ? kit : null
 }
 
 export function invalidFields(settings: Settings, usul: Usul): InvalidField[] {
@@ -87,21 +97,35 @@ export function invalidFields(settings: Settings, usul: Usul): InvalidField[] {
 }
 
 export function toRequest(settings: Settings): BeatRequest {
-  const { usulId, bpm, unit, density, variation, groove, seedLocked, seed } = settings
+  const { usulId, bpm, unit, density, variation, groove, kit, seedLocked, seed } = settings
   return {
     usulId,
     tempo: { bpm: Number(bpm), unit },
     density,
     variation,
     groove,
+    ...(kit !== null && { kit }),
     ...(seedLocked && { seed: Number(seed) }),
   }
 }
 
 /** The settings of a beat for another take, without its seed. With `sameSeed` it is an exact repeat. */
-export function requestOf(job: Job, { sameSeed }: { sameSeed: boolean }): BeatRequest {
+export function requestOf(
+  job: Job,
+  { sameSeed }: { sameSeed: boolean },
+  kits: Kits | undefined,
+): BeatRequest {
   const { usulId, tempo, density, variation, groove, seed } = job
-  return { usulId, tempo, density, variation, groove, ...(sameSeed && { seed }) }
+  const kit = offered(job, kits)
+  return {
+    usulId,
+    tempo,
+    density,
+    variation,
+    groove,
+    ...(kit !== null && { kit }),
+    ...(sameSeed && { seed }),
+  }
 }
 
 function wholeNumber(text: string): number | undefined {

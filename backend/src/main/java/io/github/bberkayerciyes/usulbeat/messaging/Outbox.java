@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.NullNode;
 
 /** Stores messages in the caller's transaction. {@link OutboxPublisher} sends them. */
 @Component
@@ -56,6 +57,10 @@ public class Outbox {
     payload.put("groove", request.groove());
     payload.put("seed", request.seed());
     payload.put("modelVersion", request.modelVersion());
+    payload.put("kit", request.kit());
+    // The mapper leaves out null, but the contract asks for it.
+    payload.put(
+        "mixPreset", request.mixPreset() == null ? NullNode.getInstance() : request.mixPreset());
     return payload;
   }
 

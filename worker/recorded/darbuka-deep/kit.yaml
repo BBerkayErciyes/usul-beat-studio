@@ -1,0 +1,46 @@
+format_version: 2
+name: darbuka-deep
+version: '1'
+source: Versilian Community Sample Library, CC0 1.0, see data/manifest.yaml. Made by tools/build_recorded_kits.py.
+onset_frames: 66
+sounds:
+  dum:
+    gain_db: 4.9
+    pan: 0.0
+    layers:
+    - max_velocity: 74
+      files:
+      - dum-soft-1.wav
+      - dum-soft-2.wav
+    - max_velocity: 127
+      files:
+      - dum-strong-1.wav
+      - dum-strong-2.wav
+  tek:
+    gain_db: 3.9
+    pan: 0.12
+    layers:
+    - max_velocity: 74
+      files:
+      - tek-soft-1.wav
+      - tek-soft-2.wav
+    - max_velocity: 127
+      files:
+      - tek-strong-1.wav
+      - tek-strong-2.wav
+  ka:
+    gain_db: 2.2
+    pan: -0.12
+    layers:
+    - max_velocity: 74
+      low_pass_hz: 1800
+      gain_db: 1.3
+      files:
+      - tek-soft-2.wav
+      - tek-soft-1.wav
+    - max_velocity: 127
+      low_pass_hz: 1800
+      gain_db: 1.6
+      files:
+      - tek-strong-2.wav
+      - tek-strong-1.wav

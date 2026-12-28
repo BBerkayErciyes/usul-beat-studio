@@ -4,6 +4,7 @@ import { useBeatFile, usePattern, useRetry, useSaveAgain, useSound, type useJob 
 import type { LoopPlayer } from '../audio/loopPlayer.ts'
 import { BARS } from '../beat/pattern.ts'
 import { barSeconds, createTimeline, parseMeter, type Timeline } from '../beat/timeline.ts'
+import type { Kits } from '../beat/preset.ts'
 import { useTexts } from '../i18n/language.ts'
 import { failureOf, messageOf } from '../i18n/messages.ts'
 import { quartersPerMinute, requestOf } from '../settings/settings.ts'
@@ -22,6 +23,7 @@ import { useSpaceKey } from './useSpaceKey.ts'
 const SILENT: Clock = { running: false, read: () => null }
 
 type Common = {
+  kits: Kits | undefined
   player: LoopPlayer
   volume: number
   onVolume: (volume: number) => void
@@ -61,7 +63,7 @@ export function OpenBeat({ id, job, usuls, ...common }: OpenProps) {
             </button>
           </Notice>
         ) : job.data?.state === 'FAILED' ? (
-          <FailedJob job={job.data} busy={common.busy} onMake={common.onMake} />
+          <FailedJob job={job.data} kits={common.kits} busy={common.busy} onMake={common.onMake} />
         ) : inProgress ? (
           <Progress job={inProgress} connected={job.connected} />
         ) : (
@@ -84,7 +86,7 @@ function WaitingDrum({ timeline, label, job }: { timeline: Timeline; label: stri
   return <DrumHead timeline={timeline} label={label} clock={clock} countsOnly />
 }
 
-function FailedJob({ job, busy, onMake }: { job: Job } & Pick<Common, 'busy' | 'onMake'>) {
+function FailedJob({ job, kits, busy, onMake }: { job: Job } & Pick<Common, 'kits' | 'busy' | 'onMake'>) {
   const t = useTexts()
   const { sameSeed, ...message } = failureOf(job, t)
   const saveAgain = useSaveAgain(openBeat)
@@ -99,7 +101,7 @@ function FailedJob({ job, busy, onMake }: { job: Job } & Pick<Common, 'busy' | '
           onClick={() =>
             job.parentId
               ? saveAgain.mutate({ job, key: crypto.randomUUID() })
-              : onMake(requestOf(job, { sameSeed }))
+              : onMake(requestOf(job, { sameSeed }, kits))
           }
         >
           {sameSeed ? t.tryAgain : t.anotherTake}
@@ -195,6 +197,10 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
             <dt>{t.tempo}</dt>
             <dd>
               {job.tempo.bpm} {t.perMinute[job.tempo.unit]}
+              {/* No row of its own, the grid below needs the height. */}
+              <span>
+                <strong>{t.kit}</strong> <span>{t.kits[job.kit] ?? job.kit}</span>
+              </span>
             </dd>
           </div>
           <div>
@@ -221,7 +227,7 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
             type="button"
             className="button"
             disabled={busy}
-            onClick={() => props.onMake(requestOf(job, { sameSeed: false }))}
+            onClick={() => props.onMake(requestOf(job, { sameSeed: false }, props.kits))}
           >
             {t.anotherTake}
           </button>

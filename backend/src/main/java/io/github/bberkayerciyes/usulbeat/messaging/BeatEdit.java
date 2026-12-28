@@ -11,14 +11,17 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Locale;
+import org.jspecify.annotations.Nullable;
 
 /**
- * The strokes and the sound controls of an edited beat. The API, the database and
- * beat.render.requested.v1 use the same JSON for it.
+ * The strokes, the sound controls and the kit of an edited beat. The API and the database use the
+ * same JSON for it.
  */
 public record BeatEdit(
     @NotNull @Size(min = 1, max = MAX_EVENTS) List<@NotNull @Valid Event> events,
-    @NotNull @Valid Mix mix) {
+    @NotNull @Valid Mix mix,
+    @Schema(description = "One of the offered kits. Without it the beat keeps its kit.")
+        @Nullable String kit) {
 
   public static final int MAX_EVENTS = 1024;
 

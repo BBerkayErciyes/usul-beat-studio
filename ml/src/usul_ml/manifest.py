@@ -1,6 +1,7 @@
 """Checks data/manifest.yaml against the data licensing policy (docs/adr/0006)."""
 
 import argparse
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -11,6 +12,7 @@ import yaml
 from usul_ml.config import MANIFEST_PATH
 
 FIELDS = ("name", "url", "license", "commercial_use", "attribution", "checksum", "notes")
+OPTIONAL_FIELDS = ("files",)  # For a source of many files: path to checksum.
 CHECKSUM = re.compile(r"sha256:[0-9a-f]{64}")
 NON_COMMERCIAL = re.compile(r"(?<![a-z])nc(?![a-z])|non[\s-]?commercial", re.IGNORECASE)
 NO_LICENSE = {"unknown", "none", "n/a", "tbd", "todo", "?"}
@@ -20,7 +22,7 @@ def _check_source(source: Any) -> list[str]:
     if not isinstance(source, dict):
         return ["must be a mapping"]
 
-    problems = [f"unknown field '{field}'" for field in source if field not in FIELDS]
+    problems = [f"unknown field '{field}'" for field in source if field not in FIELDS + OPTIONAL_FIELDS]
     for field in FIELDS:
         if field == "commercial_use":
             continue
@@ -46,7 +48,22 @@ def _check_source(source: Any) -> list[str]:
     checksum = source.get("checksum")
     if isinstance(checksum, str) and checksum.strip() and not CHECKSUM.fullmatch(checksum):
         problems.append("checksum must be sha256:<64 lowercase hex digits>")
+    elif "files" in source:
+        problems += _check_files(source["files"], checksum)
     return problems
+
+
+def _check_files(files: Any, checksum: Any) -> list[str]:
+    if not isinstance(files, dict) or not files:
+        return ["files must map a path to a checksum"]
+    wrong = [path for path, value in files.items() if not CHECKSUM.fullmatch(str(value))]
+    if wrong:
+        return [f"files: {path} needs sha256:<64 lowercase hex digits>" for path in wrong]
+    # The format of sha256sum, sorted by path.
+    text = "".join(f"{files[path].removeprefix('sha256:')}  {path}\n" for path in sorted(files))
+    if checksum != "sha256:" + hashlib.sha256(text.encode()).hexdigest():
+        return ["checksum does not fit the list of files"]
+    return []
 
 
 def check_manifest(manifest: Any) -> list[str]:

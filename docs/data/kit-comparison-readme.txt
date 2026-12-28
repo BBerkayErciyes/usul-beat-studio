@@ -1,23 +1,32 @@
-Darbuka sesi karşılaştırması
-============================
+Darbuka kitleri ve trap miksi, ikinci karşılaştırma
+===================================================
 
-Aynı 9/8 beat ve aynı 4/4 beat, üç sentezlenmiş darbuka ile. Vuruşlar, zamanlama ve şiddetler aynı.
-Trap davulları üç kitte de aynı, sadece dum, tek ve ka değişiyor.
-Altı dosyanın ses yüksekliği eşit: {lufs:.1f} LUFS (ITU-R BS.1770).
+Bütün dosyaların ses yüksekliği eşit: {lufs:.1f} LUFS (ITU-R BS.1770). Aynı beat içinde vuruşlar, zamanlama ve
+şiddetler de aynı.
 
-K1  Şu anki ses. Dum 95 Hz çevresinde, tek ve ka orta parlaklıkta.
-K2  Kil gövde ve kalın deri modeli. Dum daha kalın (82 Hz) ve kısa. Tek ve ka koyu, tok, çok kısa.
-K3  Metal gövde ve ince, gergin deri modeli. Dum daha tiz (128 Hz) ve uzun. Tek ve ka parlak, gövde hafif çınlıyor.
+D1  Kuru darbuka      gerçek kayıt, FreePats World Percussion, CC0
+D2  Derin darbuka     gerçek kayıt, VCSL, CC0. Varsayılan kit
+K3  Elektronik        sentez. Trap ile ön ayar almaz
 
-Ölçülen değerler, orta şiddette:
+a_9-8_...    Aynı 9/8 beat, üç kitle. 9/8'de ön ayar hiç kullanılmaz.
+b_beat1_...  Aynı 4/4 trap beat, D2 ile: ön ayarsız, V1, V2, V3.
+b_beat2_...  Aynı dörtlü, başka bir beat ile.
+c_beat1_...  b_beat1 ile aynı beat, D1 (ön ayarsız ve V3) ve K3 ile.
 
-      dum temel frekansı   tek parlaklığı (spektrum ağırlık merkezi)   tek süresi (-20 dB)
-K1    95 Hz                yaklaşık 1360 Hz                            yaklaşık 160 ms
-K2    82 Hz                yaklaşık  920 Hz                            yaklaşık  70 ms
-K3    128 Hz               yaklaşık 1990 Hz                            yaklaşık 170 ms
+V1  Tek ve ka koyulaşır (1100 Hz üstü -8 dB) ve kısılır. Akort değişmez.
+V2  Bütün darbuka 3 yarım ses pes.
+V3  Bütün darbuka 2 yarım ses pes, tek ve ka biraz koyulaşır (-6 dB) ve kısılır. Varsayılan.
+Üçünde de kick 1,4 dB kısık ve daha kısa, hi-hat 1,9 dB kısık.
 
-K2 ve K3'ün frekans oranları yayımlanmış bir darbuka ölçümüne dayanıyor. Sönüm süreleri ve malzeme farkı
-varsayım. Hiçbirini kulakla kontrol eden olmadı, hangisinin iyi olduğunu bu dosya söylemiyor.
-Kaynaklar: docs/design/phase-4b-kits.md
+Ölçümler. Dum, tek ve kick için ana vuruşların ortalaması, dB. "Kick sonrası": vuruştan 60 ile 250 ms sonra,
+90-400 Hz arasında dum'un kick'ten ne kadar yüksek olduğu. Döngü: döngü noktasındaki sıçrama, beat içindeki en
+büyük sıçramaya oranı. Tıklama olsaydı 1'e yakın olurdu.
 
-Varsayılan kit hâlâ K1. Seçimin K2 veya K3 olursa söyle, değiştirmek yeni bir model sürümü demek.
+dosya                    LUFS  dum-tek dum-kick kick sonrası onset ms   döngü
+{table}
+
+LUFS sütunu, dosyalar eşitlenmeden önceki değerdir.
+
+İki kayıtlı kitte de gerçek ka yok: ka yerine daha kısık ve koyu bir tek kullanılıyor.
+Sayılar hangisinin iyi olduğunu söylemez. Kulakla kontrol eden olmadı.
+Ön ayarı değiştirmek: sound/catalog.yaml dosyasında default_preset satırı.

@@ -20,6 +20,7 @@ from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import HttpWaitStrategy, LogMessageWaitStrategy
 
 from usul_worker import service as service_module
+from usul_worker.catalog import catalog, service_kit
 from usul_worker.config import Settings
 from usul_worker.export import EncodedBeat, encode_beat
 from usul_worker.job import JobError
@@ -143,7 +144,7 @@ def start(settings, kit):
 
     def _start(store=None, sampler=None, **changes):
         service = Service(
-            settings.model_copy(update=changes), store or S3Store(settings), sampler or Sampler(kit)
+            settings.model_copy(update=changes), store or S3Store(settings), lambda _: sampler or Sampler(kit)
         )
         thread = threading.Thread(target=service.run)
         thread.start()
@@ -212,6 +213,26 @@ def test_edited_beat_is_rendered_and_the_kit_is_stored_once(broker, start, setti
     assert stored == {"kit.json": expected.description, "kit.wav": expected.wav}
 
 
+def test_every_kit_is_in_the_storage_without_a_job(broker, start, settings):
+    broker.declare_requests()
+    store = S3Store(settings)
+    start(store=store)
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            index = json.loads(
+                store._s3.get_object(Bucket=settings.s3_bucket, Key="kits/index.json")["Body"].read()
+            )
+            break
+        except store._s3.exceptions.ClientError:
+            assert time.monotonic() < deadline
+            time.sleep(0.2)
+    assert index == {"kits": {kit_id: service_kit(kit_id).sha256 for kit_id in catalog().kits}}
+    for checksum in index["kits"].values():
+        for name in ("kit.json", "kit.wav"):
+            store._s3.head_object(Bucket=settings.s3_bucket, Key=f"kits/{checksum}/{name}")
+
+
 def test_same_request_twice_is_rendered_once(broker, start, kit):
     broker.declare_requests()
     sampler = SlowSampler(kit, 0)
@@ -256,6 +277,9 @@ class FailingStore:
 
     def keep_kit(self, kit):
         self._store.keep_kit(kit)
+
+    def keep_kit_list(self, kits):
+        raise JobError("STORAGE_FAILED", "down", transient=True)
 
 
 def test_transient_errors_are_retried_with_a_rising_delay(broker, start, settings):

@@ -102,7 +102,7 @@ describe('mix', () => {
 })
 
 describe('history', () => {
-  const original: Edit = { events: [anchor], mix: NEUTRAL_MIX }
+  const original: Edit = { events: [anchor], mix: NEUTRAL_MIX, kit: 'darbuka-deep' }
   const step = (velocity: number): Edit => ({ ...original, events: [{ ...anchor, velocity }] })
 
   test('undo, redo, and a new change that ends redo', () => {
@@ -139,6 +139,7 @@ describe('history', () => {
     })
     expect(isChanged(history)).toBe(false)
     expect(isSameEdit(original, step(3))).toBe(false)
+    expect(isSameEdit(original, { ...original, kit: 'darbuka-dry' })).toBe(false)
   })
 })
 

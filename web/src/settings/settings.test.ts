@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { job, MAQSUM, ROMAN } from '../test/fixtures.ts'
+import { job, KITS, MAQSUM, ROMAN } from '../test/fixtures.ts'
 import {
   initialSettings,
   invalidFields,
@@ -55,25 +55,41 @@ describe('seed', () => {
 
   test('changes for another take and stays for a repeat', () => {
     const beat = job({ seed: 42, density: 0.7 })
-    expect(requestOf(beat, { sameSeed: false })).toEqual({
+    expect(requestOf(beat, { sameSeed: false }, KITS)).toEqual({
       usulId: ROMAN.id,
       tempo: { bpm: 110, unit: 'quarter' },
       density: 0.7,
       variation: 0.4,
       groove: 0.5,
+      kit: 'darbuka-deep',
     })
-    expect(requestOf(beat, { sameSeed: true }).seed).toBe(42)
+    expect(requestOf(beat, { sameSeed: true }, KITS).seed).toBe(42)
   })
 })
 
 test('settings of an earlier beat replace the form but not the seed', () => {
   const beat = job({ usulId: MAQSUM.id, tempo: { bpm: 150, unit: 'eighth' }, density: 0.1 })
-  expect(withJob(withLockedSeed(settings, 9), beat)).toMatchObject({
+  expect(withJob(withLockedSeed(settings, 9), beat, KITS)).toMatchObject({
     usulId: MAQSUM.id,
     bpm: '150',
     unit: 'eighth',
     density: 0.1,
     seedLocked: true,
     seed: '9',
+  })
+})
+
+describe('kit', () => {
+  test('is left to the server until one is chosen', () => {
+    expect(toRequest(settings)).not.toHaveProperty('kit')
+    expect(toRequest({ ...settings, kit: 'darbuka-dry' })).toMatchObject({ kit: 'darbuka-dry' })
+  })
+
+  test('of an earlier beat is used again only if new beats can have it', () => {
+    expect(withJob(settings, job({ kit: 'synth-metal' }), KITS).kit).toBe('synth-metal')
+    const old = job({ kit: 'synth-basic' })
+    expect(withJob({ ...settings, kit: 'synth-metal' }, old, KITS).kit).toBeNull()
+    expect(requestOf(old, { sameSeed: true }, KITS)).not.toHaveProperty('kit')
+    expect(requestOf(job(), { sameSeed: true }, undefined)).not.toHaveProperty('kit')
   })
 })

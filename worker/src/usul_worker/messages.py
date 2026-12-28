@@ -25,8 +25,12 @@ from usul_worker.config import REPO_ROOT
 
 SCHEMA_DIR = REPO_ROOT / "contracts" / "schemas"
 
-REQUESTED = "beat.job.requested.v2"
-RENDER_REQUESTED = "beat.render.requested.v1"
+REQUESTED = "beat.job.requested.v3"
+RENDER_REQUESTED = "beat.render.requested.v2"
+# Without a kit. They can still be in the queue when a new version starts.
+REQUESTED_BEFORE = "beat.job.requested.v2"
+RENDER_REQUESTED_BEFORE = "beat.render.requested.v1"
+KIT_BEFORE = "synth-basic"
 PROGRESSED = "beat.job.progressed.v1"
 COMPLETED = "beat.job.completed.v1"
 FAILED = "beat.job.failed.v1"
@@ -55,6 +59,8 @@ class JobRequest:
     variation: float
     groove: float
     model_version: str
+    kit: str
+    mix_preset: str | None
     edit: Edit | None = None
 
     def parameters(self) -> BeatParameters:
@@ -88,8 +94,9 @@ class Event:
 def read_request(body: bytes) -> JobRequest:
     try:
         message = json.loads(body, parse_constant=_no_constant)
-        is_render = isinstance(message, dict) and message.get("type") == RENDER_REQUESTED
-        validator = _validator(RENDER_REQUESTED if is_render else REQUESTED)
+        type_ = message.get("type") if isinstance(message, dict) else None
+        known = type_ in (RENDER_REQUESTED, REQUESTED_BEFORE, RENDER_REQUESTED_BEFORE)
+        validator = _validator(type_ if known else REQUESTED)
         problems = [f"{error.json_path}: {error.message}" for error in validator.iter_errors(message)]
     except (ValueError, OverflowError, RecursionError) as error:
         raise InvalidMessageError(f"not a JSON message: {error}") from error
@@ -98,7 +105,7 @@ def read_request(body: bytes) -> JobRequest:
 
     payload = message["payload"]
     try:
-        edit = _edit(payload) if is_render else None
+        edit = _edit(payload) if type_ in (RENDER_REQUESTED, RENDER_REQUESTED_BEFORE) else None
     except ParameterError as error:
         raise InvalidMessageError(str(error)) from error
     request = JobRequest(
@@ -110,6 +117,8 @@ def read_request(body: bytes) -> JobRequest:
         variation=payload["variation"],
         groove=payload["groove"],
         model_version=payload["modelVersion"],
+        kit=payload.get("kit", KIT_BEFORE),
+        mix_preset=payload.get("mixPreset"),
         edit=edit,
     )
     try:

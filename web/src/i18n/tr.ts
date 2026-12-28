@@ -20,6 +20,14 @@ export const tr: Texts = {
     closed_hat: 'Hat',
     open_hat: 'Açık hat',
   },
+  kit: 'Darbuka',
+  /** By the ids of sound/catalog.yaml. */
+  kits: {
+    'darbuka-dry': 'Kuru darbuka',
+    'darbuka-deep': 'Derin darbuka',
+    'synth-metal': 'Elektronik',
+    'synth-basic': 'Önceki ses',
+  },
   notReviewed: 'Bu kalıbı henüz bir müzisyen incelemedi. Yayımlanmış kaynaklara dayanıyor.',
 
   empty: 'Ayarları seç ve bir beat oluştur. Her vuruş çalındığı yerde görünür.',

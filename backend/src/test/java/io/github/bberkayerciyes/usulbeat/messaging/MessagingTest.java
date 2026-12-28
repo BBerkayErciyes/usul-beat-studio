@@ -39,7 +39,7 @@ class MessagingTest extends BackendTest {
     Message message = receiveRequest();
     String body = new String(message.getBody(), java.nio.charset.StandardCharsets.UTF_8);
     String schema =
-        Files.readString(Path.of("../contracts/schemas/beat.job.requested.v2.schema.json"));
+        Files.readString(Path.of("../contracts/schemas/beat.job.requested.v3.schema.json"));
     assertThat(
             SchemaRegistry.withDialect(Dialects.getDraft202012())
                 .getSchema(schema, InputFormat.JSON)
@@ -75,7 +75,7 @@ class MessagingTest extends BackendTest {
   void rowLockedByAnotherInstanceIsSkipped() {
     transaction.executeWithoutResult(status -> {
       // Not committed, so no publisher can take it. SKIP LOCKED must not wait for it either.
-      insertOutboxRow("beat.job.requested.v2");
+      insertOutboxRow("beat.job.requested.v3");
       CompletableFuture.runAsync(publisher::publishPending).orTimeout(3, TimeUnit.SECONDS).join();
       assertThat(unsent()).isEqualTo(1);
     });
@@ -86,7 +86,7 @@ class MessagingTest extends BackendTest {
   @Test
   void parallelPublishersDoNotSendTwice() {
     for (int i = 0; i < 40; i++) {
-      insertOutboxRow("beat.job.requested.v2");
+      insertOutboxRow("beat.job.requested.v3");
     }
     var second = context.getAutowireCapableBeanFactory().createBean(OutboxPublisher.class);
     var runs =
@@ -109,6 +109,8 @@ class MessagingTest extends BackendTest {
     UUID id = createJob();
     UUID messageId = UUID.randomUUID();
     sendCompleted(messageId, id, 1, 2);
+    // Without this wait the progress can arrive first, because channels differ.
+    awaitEventsHandled(1);
     sendCompleted(messageId, id, 1, 2);
     sendProgress(id, "GENERATING", 1);
     awaitEventsHandled(2);

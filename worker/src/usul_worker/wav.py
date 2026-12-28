@@ -25,11 +25,21 @@ def encode_wav(samples: np.ndarray) -> bytes:
     numbers = np.rint(samples * FULL_SCALE).astype("<i4")
     # Each sample takes four bytes, little endian. The highest byte only repeats the sign.
     data = numbers.reshape(-1, 1).view(np.uint8).reshape(-1, 4)[:, :3].tobytes()
+    return _file(data, samples.shape[1], 3)
 
+
+def encode_wav_16(samples: np.ndarray) -> bytes:
+    """16 bit PCM, mono, for recordings that are kept in the repository."""
+    if samples.ndim != 1 or np.abs(samples).max() > 1:
+        raise WavError("expected mono samples from -1 to 1")
+    return _file(np.rint(samples * (2**15 - 1)).astype("<i2").tobytes(), 1, 2)
+
+
+def _file(data: bytes, channels: int, width: int) -> bytes:
     buffer = BytesIO()
     with wave.open(buffer, "wb") as file:
-        file.setnchannels(samples.shape[1])
-        file.setsampwidth(3)
+        file.setnchannels(channels)
+        file.setsampwidth(width)
         file.setframerate(SAMPLE_RATE)
         file.writeframes(data)
     return buffer.getvalue()

@@ -1,5 +1,6 @@
 package io.github.bberkayerciyes.usulbeat.job;
 
+import io.github.bberkayerciyes.usulbeat.catalog.Sound;
 import io.github.bberkayerciyes.usulbeat.catalog.Tempo;
 import io.github.bberkayerciyes.usulbeat.catalog.TempoUnit;
 import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent.StoredFile;
@@ -40,9 +41,9 @@ class JobRepository {
     jdbc.sql(
             """
             INSERT INTO job (id, state, attempt, version, usul_id, tempo_bpm, tempo_unit, density,
-              variation, groove, seed, model_version, parent_id, idempotency_key, request_hash,
-              created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              variation, groove, seed, model_version, kit, mix_preset, parent_id, idempotency_key,
+              request_hash, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """)
         .params(
             job.id(),
@@ -57,6 +58,8 @@ class JobRepository {
             parameters.groove(),
             job.seed(),
             job.modelVersion(),
+            job.sound().kit(),
+            job.sound().mixPreset(),
             job.parentId(),
             idempotencyKey,
             requestHash,
@@ -189,6 +192,7 @@ class JobRepository {
             rs.getDouble("density"),
             rs.getDouble("variation"),
             rs.getDouble("groove")),
+        new Sound(rs.getString("kit"), rs.getString("mix_preset")),
         rs.getLong("seed"),
         rs.getString("model_version"),
         rs.getObject("parent_id", UUID.class),

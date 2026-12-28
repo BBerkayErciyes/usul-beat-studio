@@ -1,3 +1,5 @@
+from hashlib import sha256
+
 import pytest
 import yaml
 
@@ -51,6 +53,17 @@ def test_policy_violation_is_reported(changes, expected):
     problems = problems_for(**changes)
     assert len(problems) == 1
     assert expected in problems[0]
+
+
+FILES = {"b.wav": "sha256:" + "2" * 64, "LICENSE": "sha256:" + "1" * 64}
+LIST = "sha256:" + sha256(f"{'1' * 64}  LICENSE\n{'2' * 64}  b.wav\n".encode()).hexdigest()
+
+
+def test_source_of_many_files():
+    assert problems_for(files=FILES, checksum=LIST) == []
+    assert problems_for(files=FILES) == ["Example set: checksum does not fit the list of files"]
+    assert "b.wav needs" in problems_for(files=FILES | {"b.wav": "sha256:12"}, checksum=LIST)[0]
+    assert problems_for(files={}) == ["Example set: files must map a path to a checksum"]
 
 
 def test_license_name_that_contains_nc_letters_passes():

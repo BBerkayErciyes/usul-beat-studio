@@ -19,6 +19,14 @@ export const en = {
     closed_hat: 'Hat',
     open_hat: 'Open hat',
   },
+  kit: 'Darbuka',
+  /** By the ids of sound/catalog.yaml. */
+  kits: {
+    'darbuka-dry': 'Dry darbuka',
+    'darbuka-deep': 'Deep darbuka',
+    'synth-metal': 'Electronic',
+    'synth-basic': 'Earlier sound',
+  } as Readonly<Record<string, string>>,
   notReviewed: 'No musician has reviewed this pattern yet. It is based on published sources.',
 
   empty: 'Choose the settings and make a beat. Every stroke appears where it is played.',

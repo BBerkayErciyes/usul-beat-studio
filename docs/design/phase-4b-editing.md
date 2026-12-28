@@ -1,8 +1,9 @@
 # Phase 4b: editing, playing and mixing a beat
 
 Scope: change the strokes of a finished beat, play strokes from the computer keyboard, set volume and tuning for
-each instrument, and save the result as a new beat. Out of scope: effects, melody, a kit selector, another number
-of bars, another tempo for an existing beat.
+each instrument, and save the result as a new beat. Out of scope: effects, melody, another number
+of bars, another tempo for an existing beat. The choice of a kit was added later, see
+[recorded-kits.md](recorded-kits.md).
 
 ## User flow
 
@@ -67,16 +68,18 @@ from, not how to make it again.
 
 | Request | Answer |
 | --- | --- |
-| `POST /jobs/{id}/edits` with `events` and `mix` | 202 and the new job, as for `POST /jobs`, also with `Idempotency-Key`. 400 `INVALID_REQUEST` for a value out of its range, 400 `INVALID_EDIT` for a rule between values, 409 `BEAT_NOT_READY` if the parent is not completed, 409 `MODEL_VERSION_CHANGED` if it was made by another version |
+| `POST /jobs/{id}/edits` with `events`, `mix` and optionally `kit` | 202 and the new job, as for `POST /jobs`, also with `Idempotency-Key`. 400 `INVALID_REQUEST` for a value out of its range, 400 `INVALID_EDIT` for a rule between values, 409 `BEAT_NOT_READY` if the parent is not completed, 409 `MODEL_VERSION_CHANGED` if it was made by another version |
 | `GET /jobs/{id}/edit` | What was sent. 404 `EDIT_NOT_FOUND` for a generated beat |
+| `GET /kits` | The kits with their checksums, the default kit and the default mix preset |
 | `GET /kits/{sha256}/kit.json`, `kit.wav` | The sounds of the worker. 404 `KIT_NOT_FOUND` |
 
 A job has two new fields: `parentId`, and `editable`, which is false when another model version made the beat.
-Editing it would change its sound, because the samples belong to the model version.
+Its rules are not known any longer. The sound is not a reason: kit and preset are stored with every beat, see
+[ADR 0011](../adr/0011-kits-and-mix-presets.md).
 
 ## Messages
 
-`beat.render.requested.v1`: render these events. It has the parent id, the musical settings, the events and the mix.
+`beat.render.requested.v1`, since the choice of a kit `v2` with `kit` and `mixPreset`: render these events. It has the parent id, the musical settings, the events and the mix.
 Its own type, because the worker does something else with it, and because a published schema does not change. Volume
 and tuning are in the first version, so part 5 needs no second one.
 
@@ -98,6 +101,12 @@ The browser renders the loop in the same way as the worker, see [ADR 0010](../ad
 after another, at the level the sampler uses) and `kits/<sha256>/kit.json` (gain, pan, layers, position of every
 take). `beat.json` names the checksum. So whoever can read a beat can read exactly the sounds that made it. The
 address contains the checksum, therefore the browser may keep the files for ever.
+
+**Another kit.** The choice is part of the edit, so it can be undone and saved. The kits that can be chosen are loaded
+after the one of the beat. In a local test the new loop was ready 0.3 s after the click, as after any other change.
+The same kit keeps the preset of the beat, also if the default changes later. With another kit the beat keeps its preset if
+both kits have one, gets the default preset if it had none, and loses it with a kit that has none. The rule is in
+`SoundCatalog.java` and `web/src/beat/preset.ts`.
 
 **Sampler.** The same steps as `sampler.py`: events by sounding tick, takes in turn for each stroke and layer, gain
 `(velocity / 127)² · 10^(dB / 20)`, constant power pan, frame of a tick from the tempo of the MIDI file, tails that

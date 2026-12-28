@@ -1,10 +1,12 @@
 """Checks a list of events that a person has edited. The backend checks the same rules first."""
 
 from usul_worker.beat.model import (
+    DARBUKA,
     PPQ,
     Beat,
     BeatParameters,
     Mix,
+    MixPreset,
     NoteEvent,
     ParameterError,
     Pattern,
@@ -19,7 +21,6 @@ MAX_EVENTS = 1024
 GRID = 20  # The largest distance that fits 16th notes and the 32nd and triplet rolls of the trap layer.
 MAX_OFFSET = PPQ // 8 - 1  # Less than half of a 16th note, so every stroke belongs to one step.
 MIN_DISTANCE = 2  # A MIDI note needs an end before the next one of the same pitch.
-DARBUKA = (Stroke.DUM, Stroke.TEK, Stroke.KA)
 
 
 def track_of(stroke: Stroke) -> Track:
@@ -33,13 +34,14 @@ def edited_beat(
     events: list[NoteEvent],
     mix: Mix,
     parent_job_id: str,
+    preset: MixPreset | None = None,
 ) -> Beat:
     """The beat with exactly these events. Raises ParameterError if one breaks the rules."""
     parameters.check_against(usul)
     pattern = Pattern(usul, parameters.tempo, sort_events(events))
     if problem := _problem(pattern, mix):
         raise ParameterError(problem)
-    return Beat(parameters, groove_model, pattern, mix=mix, parent_job_id=parent_job_id)
+    return Beat(parameters, groove_model, pattern, mix=mix, parent_job_id=parent_job_id, preset=preset)
 
 
 def _problem(pattern: Pattern, mix: Mix) -> str | None:

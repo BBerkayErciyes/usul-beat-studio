@@ -21,7 +21,19 @@ Not allowed:
 `usul-ml-check-manifest` fails if a source has no license, is NonCommercial, or does not have
 `commercial_use: true`. CI runs it on every push.
 
-Raw data, model weights and audio files are git ignored.
+Raw data, model weights and audio files are git ignored, with one exception.
+
+### Exception: recordings that the application needs (2026-12-28)
+
+`worker/recorded/<kit>/` is in git. The worker needs these files to run, and a build must not depend on a download.
+The exception holds only if all of this is true:
+
+- the source is CC0 and has a manifest entry with the commit and the checksum of every file used
+- the files are processed and only the ones a kit uses, together below 2 MB
+- the license text of the source is next to them
+- a script makes them again from the sources: `worker/tools/build_recorded_kits.py`
+
+The originals stay in `data/raw/`, which is git ignored. A test checks the size and the license text.
 
 ## Trade-offs
 

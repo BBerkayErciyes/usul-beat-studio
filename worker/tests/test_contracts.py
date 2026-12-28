@@ -11,12 +11,14 @@ CONTRACTS = REPO_ROOT / "contracts"
 MESSAGES = [
     "beat.job.requested.v1",
     "beat.job.requested.v2",
+    "beat.job.requested.v3",
     "beat.job.progressed.v1",
     "beat.job.completed.v1",
     "beat.job.failed.v1",
     "beat.render.requested.v1",
+    "beat.render.requested.v2",
 ]
-FILES = ["beat.file.v2"]  # Not a message. test_edit.py checks real files against it.
+FILES = ["beat.file.v2", "beat.file.v3"]  # Not a message. test_edit.py checks real files against it.
 
 
 def load(path):

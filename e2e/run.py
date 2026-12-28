@@ -88,6 +88,24 @@ class Stack:
     def job(self, job_id: str) -> dict:
         return json.loads(self.request(f"/jobs/{job_id}")[2])
 
+    def publish(self, job_id: str, routing_key: str, body: str) -> None:
+        """Sends a message to the worker past the outbox."""
+        message = {
+            "properties": {"delivery_mode": 2, "correlation_id": job_id},
+            "routing_key": routing_key,
+            "payload": body,
+            "payload_encoding": "string",
+        }
+        login = b64encode(b"usul:usul-local-dev").decode()  # From .env.example.
+        request = Request(
+            f"http://127.0.0.1:{self.ports['RABBITMQ_MANAGEMENT_PORT']}"
+            "/api/exchanges/%2F/usul.messages/publish",
+            json.dumps(message).encode(),
+            {"Content-Type": "application/json", "Authorization": f"Basic {login}"},
+        )
+        with urlopen(request, timeout=10) as response:
+            expect(json.loads(response.read())["routed"], f"{routing_key} is in the queue")
+
     def follow(self, job_id: str, timeout: float = 90) -> list[dict]:
         """Reads the event stream until the server closes it."""
         events = []
@@ -226,20 +244,7 @@ def duplicate(stack: Stack) -> str:
     before = stack.follow(job["id"])[-1]
     body = stack.sql(f"SELECT body FROM outbox WHERE job_id = '{job['id']}'")
     modified = stack.request(f"/jobs/{job['id']}/artifacts/wav")[1]["Last-Modified"]
-    message = {
-        "properties": {"delivery_mode": 2, "correlation_id": job["id"]},
-        "routing_key": "beat.job.requested.v2",
-        "payload": body,
-        "payload_encoding": "string",
-    }
-    login = b64encode(b"usul:usul-local-dev").decode()  # From .env.example.
-    request = Request(
-        f"http://127.0.0.1:{stack.ports['RABBITMQ_MANAGEMENT_PORT']}/api/exchanges/%2F/usul.messages/publish",
-        json.dumps(message).encode(),
-        {"Content-Type": "application/json", "Authorization": f"Basic {login}"},
-    )
-    with urlopen(request, timeout=10) as response:
-        expect(json.loads(response.read())["routed"], "second message is in the queue")
+    stack.publish(job["id"], "beat.job.requested.v3", body)
 
     def done() -> int:
         return sum("Done: completed" in line for line in stack.worker_log(job["id"]))
@@ -297,6 +302,48 @@ def edit_of(stack: Stack, job: dict) -> dict:
         "events": [{name: event[key] for name, key in names.items()} for event in metadata["events"]],
         "mix": {"darbukaSemitones": 0, "strokes": []},
     }
+
+
+def kits(stack: Stack) -> str:
+    """Every kit, the mix preset, and a beat that was requested before there was a choice."""
+    listed = json.loads(stack.request("/kits")[2])
+    default, preset = listed["defaultKit"], listed["defaultPreset"]["id"]
+    trap = {"usulId": "darbuka-4-4-maqsum", "tempo": {"bpm": 95, "unit": "quarter"}}
+    offered = [kit for kit in listed["kits"] if kit["offered"]]
+    for kit in offered:
+        for changes, wanted in (({}, None), (trap, preset if kit["presets"] else None)):
+            job = stack.follow(stack.create(9, kit=kit["id"], **changes)["id"])[-1]
+            expect((job["kit"], job.get("mixPreset")) == (kit["id"], wanted), f"sound of {job['id']}")
+            metadata = json.loads(stack.request(f"/jobs/{job['id']}/artifacts/metadata")[2])
+            expect(metadata["kit"]["name"] == kit["id"], "kit in beat.json")
+            expect(metadata["kit"]["sha256"] == kit["sha256"], "the listed kit is the one that was used")
+            expect((metadata["preset"] or {}).get("id") == wanted, "preset in beat.json")
+    expect(stack.job(stack.create(9)["id"])["kit"] == default, "default kit")
+
+    # What a backend from before the kits has sent, for a job that the migration has filled in.
+    job = stack.create(9, **trap)
+    expect(stack.follow(job["id"])[-1]["state"] == "COMPLETED", "job is completed")
+    old = str(uuid4())
+    columns = (
+        "usul_id, tempo_bpm, tempo_unit, density, variation, groove, seed, model_version, request_hash, "
+        "created_at, updated_at"
+    )
+    stack.sql(
+        f"INSERT INTO job (id, state, kit, {columns}) "
+        f"SELECT '{old}', 'QUEUED', 'synth-basic', {columns} FROM job WHERE id = '{job['id']}'"
+    )
+    body = json.loads(stack.sql(f"SELECT body FROM outbox WHERE job_id = '{job['id']}'"))
+    del body["payload"]["kit"], body["payload"]["mixPreset"]
+    body |= {"jobId": old, "messageId": str(uuid4()), "type": "beat.job.requested.v2"}
+    stack.publish(old, "beat.job.requested.v2", json.dumps(body))
+    before = stack.follow(old)[-1]
+    expect(before["state"] == "COMPLETED", f"old request is completed, not {before}")
+    expect(before["kit"] == "synth-basic" and "mixPreset" not in before, "old beat keeps its sound")
+    saved = json.loads(stack.request(f"/jobs/{old}/edits", edit_of(stack, before))[2])
+    after = stack.follow(saved["id"])[-1]
+    for one, other in zip(before["artifacts"][:2], after["artifacts"][:2], strict=True):
+        expect(one["sha256"] == other["sha256"], f"same {one['type']} as the old beat")
+    return f"{len(offered)} kits, preset {preset} only with trap drums, an old request gives the old sound"
 
 
 def storage_down(stack: Stack) -> str:
@@ -394,6 +441,7 @@ CASES = {
     "worker-killed": worker_killed,
     "duplicate": duplicate,
     "edit": edit,
+    "kits": kits,
     "storage-down": storage_down,
     "poison": poison,
     "hundred-jobs": hundred_jobs,

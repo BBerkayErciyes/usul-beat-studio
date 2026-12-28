@@ -8,6 +8,7 @@
 !worker/uv.lock
 !worker/README.md
 !worker/src
+!worker/recorded
 !web/.npmrc
 !web/index.html
 !web/nginx.conf
@@ -17,6 +18,7 @@
 !web/tsconfig*.json
 !web/vite.config.ts
 !usul
+!sound
 !contracts/schemas
 **/__pycache__
 **/.env*

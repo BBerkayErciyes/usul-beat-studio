@@ -33,15 +33,16 @@ to `output/player-files/`. Send the two numbered folders. Do not send the answer
 | `--variation` | Difference between bars, 0 to 1. Default 0.4 |
 | `--groove` | Strength of the groove model, 0 to 1. Default 0.5 |
 | `--groove-model` | `rule-based` (default) or `straight` |
-| `--kit` | Kit folder. Default: the synthesized kit |
+| `--kit` | Id from [sound/catalog.yaml](../sound/catalog.yaml), or a kit folder. Default for `generate`: the default kit of the studio, for the other commands `synth-basic` |
+| `--preset` | Mix preset for 4/4 beats, or `none`. Default: what the studio uses. For `generate` only |
 | `--name`, `--out` | File name and output folder |
 
 ## Kits
 
 A kit is a folder with `kit.yaml` and WAV files (44100 Hz, 16 or 24 bit, mono or stereo). The default kit is
 built on first use in `kits/synth-basic/` and shows the full format. `uv run usul-beat kit-comparison` writes the
-same two beats with this kit and two other synthesized darbukas, see
-[phase-4b-kits.md](../docs/design/phase-4b-kits.md).
+same beats with every kit and every mix preset at the same loudness, with measurements, to
+`output/kit-comparison-2/`. The kits and presets of the service are in [sound/catalog.yaml](../sound/catalog.yaml).
 
 ```yaml
 format_version: 1
@@ -63,6 +64,16 @@ sounds:
 - The loader brings every file to the same peak level. `gain_db` sets the balance between strokes.
 - The files of a layer take turns, so repeated strokes do not sound identical.
 - A 9/8 beat needs only `dum`, `tek` and `ka`.
+Format 2 is for recordings with matched levels, such as those in `recorded/`. The loader keeps their level. New fields:
+
+| Field | Meaning |
+| --- | --- |
+| `onset_frames` | Frame of every file where the stroke begins. The sampler starts the file that much earlier |
+| `gain_db` of a layer | Added to the gain of the sound, for a layer with a filter |
+| `low_pass_hz` of a layer | First order low pass, for a softer or darker layer from the same file |
+
+In format 2 a stroke never uses the same file twice in a row, see [recorded-kits.md](../docs/design/recorded-kits.md).
+
 - Samples from other people need an entry in [data/manifest.yaml](../data/manifest.yaml) first.
 
 ## Settings

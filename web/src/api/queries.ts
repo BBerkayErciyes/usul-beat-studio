@@ -1,5 +1,6 @@
 import {
   QueryClient,
+  queryOptions,
   skipToken,
   useMutation,
   useQuery,
@@ -136,7 +137,11 @@ export function useCreateBeat(onCreated: (id: string) => void) {
 export function useSaveEdit(onSaved: (id: string) => void) {
   return useNewJob(
     (api, { parentId, edit, key }: { parentId: string; edit: Edit; key: string }) =>
-      api.saveEdit(parentId, { events: [...edit.events], mix: { ...edit.mix, strokes: [...edit.mix.strokes] } }, key),
+      api.saveEdit(
+        parentId,
+        { events: [...edit.events], mix: { ...edit.mix, strokes: [...edit.mix.strokes] }, kit: edit.kit },
+        key,
+      ),
     onSaved,
   )
 }
@@ -160,19 +165,43 @@ export function useBeatFile(job: Job) {
   })
 }
 
-export function useKit(sha256: string | undefined) {
+/** Without it the page still works: new beats get the default of the server. */
+export function useKits() {
   const api = useApi()
   return useQuery({
+    queryKey: ['kits'],
+    queryFn: ({ signal }) => api.listKits(signal),
+    // The checksums come from the worker. Right after the first start they can be missing.
+    staleTime: ({ state }) => (state.data?.kits.every(({ sha256 }) => sha256) ? Infinity : 0),
+    refetchInterval: ({ state }) => (state.data?.kits.every(({ sha256 }) => sha256) ? false : 5000),
+    ...untilItAnswers,
+  })
+}
+
+const kitQuery = (api: BeatApi, sha256: string) =>
+  queryOptions({
     queryKey: ['kit', sha256],
-    queryFn:
-      sha256 === undefined
-        ? skipToken
-        : async ({ signal }) => {
-            const { description, wav } = await api.loadKit(sha256, signal)
-            return decodeKit(description, wav)
-          },
+    queryFn: async ({ signal }) => {
+      const { description, wav } = await api.loadKit(sha256, signal)
+      return decodeKit(description, wav)
+    },
     staleTime: Infinity,
   })
+
+/** The sounds of a kit. Once they are there, those of `next` are loaded too, so that a change is heard at once. */
+export function useKit(sha256: string | undefined, next: readonly string[]) {
+  const api = useApi()
+  const client = useQueryClient()
+  const query = useQuery(
+    sha256 === undefined ? { queryKey: ['kit', ''], queryFn: skipToken } : kitQuery(api, sha256),
+  )
+  const isReady = query.data !== undefined
+  const others = next.join(' ')
+  useEffect(() => {
+    if (!isReady || !others) return
+    for (const each of others.split(' ')) void client.prefetchQuery(kitQuery(api, each))
+  }, [api, client, isReady, others])
+  return query
 }
 
 /** The files of a completed job never change. */

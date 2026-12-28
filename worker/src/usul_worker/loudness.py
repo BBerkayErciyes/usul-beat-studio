@@ -35,3 +35,11 @@ def loudness(samples: np.ndarray) -> float:
 
 def _lufs(power: np.ndarray) -> np.ndarray:
     return -0.691 + 10 * np.log10(np.maximum(power, 1e-20))
+
+
+def hit_loudness(sound: np.ndarray) -> float:
+    """Loudness of one stroke in LUFS: its first 400 ms, one block of the recommendation."""
+    # The filters look back only, so the rest of the stroke cannot change this block.
+    padded = np.zeros((_BLOCK + 2 * SAMPLE_RATE, sound.shape[1]))
+    padded[: min(len(sound), _BLOCK)] = sound[:_BLOCK]
+    return float(_lufs((weighted(padded)[:_BLOCK] ** 2).sum() / _BLOCK))

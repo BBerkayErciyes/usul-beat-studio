@@ -48,14 +48,15 @@ class JobController {
           "Returns at once. Follow the job with its event stream. A repeated Idempotency-Key with"
               + " the same request returns the first job.")
   @ApiResponse(responseCode = "202", description = "Accepted. Location is the job.")
-  @ApiResponse(responseCode = "400", description = "Invalid request, unknown usul or tempo")
+  @ApiResponse(responseCode = "400", description = "Invalid request, unknown usul, tempo or kit")
   @ApiResponse(responseCode = "422", description = "Idempotency-Key used with another request")
   @ApiResponse(responseCode = "429", description = "Too many active jobs")
   ResponseEntity<JobView> create(
       @Valid @RequestBody CreateJobRequest request,
       @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
     checkKey(idempotencyKey);
-    return accepted(service.create(request.parameters(), request.seed(), idempotencyKey));
+    return accepted(
+        service.create(request.parameters(), request.kit(), request.seed(), idempotencyKey));
   }
 
   @PostMapping("/{id}/edits")
@@ -63,9 +64,9 @@ class JobController {
       summary = "Save an edited version of a beat as a new beat",
       description =
           "The original does not change. The new job renders the given events, nothing is"
-              + " generated. Repeats and limits work as for a new beat.")
+              + " generated. Without a kit it keeps the one of the original. Repeats and limits work as for a new beat.")
   @ApiResponse(responseCode = "202", description = "Accepted. Location is the new job.")
-  @ApiResponse(responseCode = "400", description = "Events or sound controls are not valid")
+  @ApiResponse(responseCode = "400", description = "Events, sound controls or kit are not valid")
   @ApiResponse(responseCode = "404", description = "There is no beat with this id")
   @ApiResponse(
       responseCode = "409",

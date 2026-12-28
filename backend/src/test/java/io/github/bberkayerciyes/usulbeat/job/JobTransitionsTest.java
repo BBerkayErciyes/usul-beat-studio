@@ -2,6 +2,7 @@ package io.github.bberkayerciyes.usulbeat.job;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.bberkayerciyes.usulbeat.catalog.Sound;
 import io.github.bberkayerciyes.usulbeat.catalog.Tempo;
 import io.github.bberkayerciyes.usulbeat.catalog.TempoUnit;
 import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent;
@@ -100,7 +101,8 @@ class JobTransitionsTest {
   private static Job job(JobState state, int attempt) {
     var parameters =
         new JobParameters("roman-9-8-2223", new Tempo(110, TempoUnit.QUARTER), 0.5, 0.4, 0.5);
-    Job queued = Job.queued(ID, parameters, 7, "rule-v1", null, CREATED);
+    Job queued =
+        Job.queued(ID, parameters, new Sound("darbuka-deep", null), 7, "rule-v1", null, CREATED);
     return switch (state) {
       case QUEUED -> queued;
       case GENERATING, RENDERING -> queued.progressedTo(state, attempt, CREATED);

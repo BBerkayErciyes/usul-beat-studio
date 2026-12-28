@@ -2,19 +2,22 @@
 
 import argparse
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from usul_worker.beat.generate import generate_beat
 from usul_worker.beat.groove import GROOVE_MODELS
 from usul_worker.beat.model import GENERATOR_VERSION, BeatParameters, ParameterError, Tempo, TempoUnit
+from usul_worker.beat.trap import has_trap_layer
+from usul_worker.catalog import CatalogError, catalog, service_kit
 from usul_worker.config import REPO_ROOT
 from usul_worker.export import export_beat
-from usul_worker.kit import KitError, load_kit
+from usul_worker.kit import Kit, KitError, load_kit
 from usul_worker.kit_comparison import write_kit_comparison
 from usul_worker.listening_set import SCORE_SHEET, ListeningSetError, write_listening_set
 from usul_worker.player_files import PlayerFilesError, write_player_files
 from usul_worker.sampler import Sampler
-from usul_worker.synth_kit import ensure_synth_kit
+from usul_worker.synth_kit import DEFAULT_KIT
 from usul_worker.usul_template import UsulTemplateError, load_usul, playable_usuls
 
 OUTPUT_DIR = REPO_ROOT / "output"
@@ -47,11 +50,16 @@ def _parser() -> argparse.ArgumentParser:
     player = commands.add_parser("player-files", help="pattern comparison and click tracks for a player")
     player.add_argument("--out", type=Path, default=OUTPUT_DIR / "player-files")
 
-    kits = commands.add_parser("kit-comparison", help="the same beats with every synthesized kit")
-    kits.add_argument("--out", type=Path, default=OUTPUT_DIR / "kit-comparison")
+    kits = commands.add_parser("kit-comparison", help="the same beats with every kit and mix preset")
+    kits.add_argument("--out", type=Path, default=OUTPUT_DIR / "kit-comparison-2")
 
-    for command in (one, many, player):
-        command.add_argument("--kit", type=Path, help="kit folder. Default: the synthesized kit")
+    kit_help = f"kit folder, or one of {', '.join(catalog().kits)}. Default: "
+    one.add_argument("--kit", default=catalog().default_kit, help=kit_help + catalog().default_kit)
+    one.add_argument(
+        "--preset", help=f"none, or one of {', '.join(catalog().presets)}. Default: as in the studio"
+    )
+    for command in (many, player):
+        command.add_argument("--kit", default=DEFAULT_KIT.name, help=kit_help + DEFAULT_KIT.name)
     return parser
 
 
@@ -71,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         ParameterError,
         UsulTemplateError,
         KitError,
+        CatalogError,
         ListeningSetError,
         PlayerFilesError,
         OSError,
@@ -91,6 +100,12 @@ def _generate(arguments: argparse.Namespace) -> None:
         groove=arguments.groove,
     )
     beat = generate_beat(usul, parameters, GROOVE_MODELS[arguments.groove_model])
+    if arguments.preset is None:
+        beat = replace(beat, preset=catalog().preset_for(usul, arguments.kit))
+    elif arguments.preset != "none":
+        if not has_trap_layer(usul):
+            raise ParameterError(f"{usul.id} has no trap drums, so it has no mix preset")
+        beat = replace(beat, preset=catalog().preset(arguments.preset))
     name = arguments.name or f"{usul.id}-{arguments.tempo}-{arguments.tempo_unit}-seed{arguments.seed}"
     if Path(name).name != name:
         raise ParameterError(f"name must be a file name without a folder, got {name!r}")
@@ -110,14 +125,18 @@ def _listening_set(arguments: argparse.Namespace) -> None:
 
 
 def _player_files(arguments: argparse.Namespace) -> None:
-    files = write_player_files(arguments.out, load_kit(arguments.kit or ensure_synth_kit()))
+    files = write_player_files(arguments.out, _kit(arguments.kit))
     print(f"Send, pattern comparison: {files.comparison.resolve()}")
     print(f"Send, click tracks:       {files.clicks.resolve()}")
     print(f"Do not send or open yet:  {files.answer_key.resolve()}")
 
 
-def _sampler(kit: Path | None) -> Sampler:
-    return Sampler(load_kit(kit or ensure_synth_kit()))
+def _kit(name: str) -> Kit:
+    return service_kit(name) if name in catalog().kits else load_kit(Path(name))
+
+
+def _sampler(kit: str) -> Sampler:
+    return Sampler(_kit(kit))
 
 
 if __name__ == "__main__":

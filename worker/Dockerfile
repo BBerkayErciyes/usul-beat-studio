@@ -9,11 +9,13 @@ WORKDIR /app/worker
 COPY worker/pyproject.toml worker/uv.lock worker/README.md ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-install-project
 COPY worker/src src
+COPY worker/recorded recorded
 COPY usul ../usul
+COPY sound ../sound
 COPY contracts/schemas ../contracts/schemas
-# The kit is synthesized once, so the container needs no writable directory.
+# The synthesized kits are made once, so the container needs no writable directory.
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev \
-    && .venv/bin/python -c "from usul_worker.synth_kit import ensure_synth_kit; ensure_synth_kit()"
+    && .venv/bin/python -c "from usul_worker.catalog import catalog, service_kit; [service_kit(kit) for kit in catalog().kits]"
 ENV PATH=/app/worker/.venv/bin:$PATH
 USER 10001:10001
 EXPOSE 9100

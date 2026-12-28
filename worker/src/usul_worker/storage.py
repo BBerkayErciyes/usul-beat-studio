@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+from collections.abc import Mapping
 
 import boto3
 from botocore.config import Config
@@ -83,6 +84,15 @@ class S3Store:
                 files = bundle(kit)
                 self._put(f"kits/{kit.sha256}/kit.wav", WAV, files.wav)
                 self._put(description, METADATA, files.description)
+        except (ClientError, BotoCoreError, OSError) as error:
+            raise _unavailable(error) from error
+
+    def keep_kit_list(self, kits: Mapping[str, Kit]) -> None:
+        for kit in kits.values():
+            self.keep_kit(kit)
+        index = {"kits": {kit_id: kit.sha256 for kit_id, kit in kits.items()}}
+        try:
+            self._put("kits/index.json", METADATA, json.dumps(index, indent=2).encode())
         except (ClientError, BotoCoreError, OSError) as error:
             raise _unavailable(error) from error
 

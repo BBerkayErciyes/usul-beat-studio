@@ -1,11 +1,24 @@
 """Renders a beat with a kit."""
 
+import math
+from collections.abc import Iterator
 from fractions import Fraction
 from typing import Protocol
 
 import numpy as np
 
-from usul_worker.beat.model import PPQ, Beat, Pattern, Stroke
+from usul_worker.beat.model import (
+    DARBUKA,
+    PPQ,
+    Beat,
+    Mix,
+    MixPreset,
+    NoteEvent,
+    Pattern,
+    Stroke,
+    StrokePreset,
+)
+from usul_worker.filters import high_shelf, shorter_tail
 from usul_worker.kit import Kit, KitError
 from usul_worker.pitch import tuned
 from usul_worker.wav import SAMPLE_RATE
@@ -33,31 +46,54 @@ class Sampler:
 
     def render(self, beat: Beat) -> np.ndarray:
         pattern = beat.audible
-        missing = {event.stroke for event in pattern.events} - set(self.kit.sounds)
+        missing = set(pattern.strokes) - set(self.kit.sounds)
         if missing:
             raise KitError(f"kit {self.kit.name} has no sound for: {', '.join(sorted(missing))}")
 
-        length = sample_position(pattern, pattern.total_ticks)
-        mix = np.zeros((length, 2))
-        turns: dict[tuple[Stroke, int], int] = {}
-        # A loop has many hits of few takes, so each take is tuned once.
-        takes: dict[tuple[Stroke, int, int], np.ndarray] = {}
-        for event in sorted(pattern.events, key=pattern.position):
-            sound = self.kit.sounds[event.stroke]
-            layer = sound.layer_for(event.velocity)
-            turn = turns.get((event.stroke, layer), 0)
-            turns[event.stroke, layer] = turn + 1
-            take = turn % len(sound.layers[layer].takes)
-            key = (event.stroke, layer, take)
-            if key not in takes:
-                takes[key] = tuned(sound.layers[layer].takes[take], beat.mix.semitones(event.stroke))
-            level = sound.gain_db + beat.mix.of(event.stroke).gain_db
-            gain = (event.velocity / 127) ** 2 * 10 ** (level / 20)
-            start = sample_position(pattern, pattern.position(event))
-            _add_circular(mix, takes[key] * _pan(sound.pan) * gain, start)
+        mix = np.zeros((sample_position(pattern, pattern.total_ticks), 2))
+        # In the order of time for all strokes together. Another order could change the last bit of a sum.
+        for _, sound, gain, start in self.hits(beat):
+            _add_circular(mix, sound * gain, start)
 
         peak = np.abs(mix).max()
         return mix * (PEAK / peak)
+
+    def hits(self, beat: Beat) -> Iterator[tuple[Stroke, np.ndarray, float, int]]:
+        """Every hit in the order of time: its sound, gain and first frame, which can be before the loop."""
+        pattern = beat.audible
+        preset = beat.sounding_preset or MixPreset("none")
+        events = sorted(pattern.events, key=pattern.position)
+        voices = {stroke: self._voice(stroke, events, beat.mix, preset) for stroke in pattern.strokes}
+        for event in events:
+            sound, level, onset = next(voices[event.stroke])
+            gain = (event.velocity / 127) ** 2 * 10 ** (level / 20)
+            yield event.stroke, sound, gain, sample_position(pattern, pattern.position(event)) - onset
+
+    def _voice(
+        self, stroke: Stroke, events: list[NoteEvent], mix: Mix, preset: MixPreset
+    ) -> Iterator[tuple[np.ndarray, float, int]]:
+        """For every hit of a stroke: its sound, the level in dB, and the frame where the stroke begins."""
+        sound, own = self.kit.sounds[stroke], preset.of(stroke)
+        semitones = mix.semitones(stroke) + (preset.darbuka_semitones if stroke in DARBUKA else 0)
+        level = sound.gain_db + own.gain_db + mix.of(stroke).gain_db
+        onset = math.floor(sound.onset_frames / 2 ** (semitones / 12) + 0.5)
+        # A loop has many hits of few takes, so each take is prepared once.
+        ready: dict[tuple[int, int], np.ndarray] = {}
+        velocities = [event.velocity for event in events if event.stroke == stroke]
+        for layer, take in self.kit.choose_takes(stroke, velocities):
+            if (layer, take) not in ready:
+                processed = _processed(sound.layers[layer].takes[take], semitones, own)
+                ready[layer, take] = processed * _pan(sound.pan)
+            yield ready[layer, take], level, onset
+
+
+def _processed(take: np.ndarray, semitones: float, preset: StrokePreset) -> np.ndarray:
+    take = tuned(take, semitones)
+    if preset.shelf:
+        take = high_shelf(take, preset.shelf.hz, preset.shelf.gain_db)
+    if preset.tail:
+        take = shorter_tail(take, preset.tail.hold_ms, preset.tail.decay_ms)
+    return take
 
 
 def _pan(position: float) -> np.ndarray:

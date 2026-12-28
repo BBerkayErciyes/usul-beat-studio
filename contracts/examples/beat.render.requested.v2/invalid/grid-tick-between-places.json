@@ -1,0 +1,53 @@
+{
+  "messageId": "a1b2c3d4-0000-4000-8000-000000000005",
+  "type": "beat.render.requested.v2",
+  "occurredAt": "2026-01-15T10:05:00Z",
+  "jobId": "3f0c2b7e-6d0f-4c7a-9b53-0f6f0f1c2a12",
+  "payload": {
+    "parentJobId": "3f0c2b7e-6d0f-4c7a-9b53-0f6f0f1c2a11",
+    "usulId": "roman-9-8-2223",
+    "bpm": 110.5,
+    "bars": 8,
+    "density": 0.5,
+    "variation": 0.4,
+    "groove": 0.5,
+    "seed": 42,
+    "modelVersion": "rule-v1",
+    "kit": "darbuka-deep",
+    "mixPreset": "trap-v3-1",
+    "events": [
+      {
+        "gridTick": 130,
+        "offset": 0,
+        "stroke": "dum",
+        "role": "anchor",
+        "velocity": 112
+      },
+      {
+        "gridTick": 480,
+        "offset": 3,
+        "stroke": "dum",
+        "role": "anchor",
+        "velocity": 104
+      },
+      {
+        "gridTick": 960,
+        "offset": -4,
+        "stroke": "tek",
+        "role": "anchor",
+        "velocity": 96
+      },
+      {
+        "gridTick": 1080,
+        "offset": 0,
+        "stroke": "ka",
+        "role": "user",
+        "velocity": 50
+      }
+    ],
+    "mix": {
+      "darbukaSemitones": 0,
+      "strokes": []
+    }
+  }
+}
