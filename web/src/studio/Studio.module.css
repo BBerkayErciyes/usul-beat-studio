@@ -1,4 +1,5 @@
-.studio {
+.studio,
+.editing {
   position: relative;
   min-height: 100vh;
 }
@@ -14,8 +15,10 @@
   padding: 24px 24px 40px;
 }
 
+/* Above the title, which has the full width on a phone. */
 .languages {
   position: absolute;
+  z-index: 1;
   top: 16px;
   right: 24px;
   display: flex;

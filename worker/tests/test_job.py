@@ -4,10 +4,12 @@ import sys
 from hashlib import sha256
 
 import pytest
-from job_requests import request_body
+from beats import DARBUKA, ROMAN, make_beat
+from job_requests import render_body, request_body
 
 from usul_worker import job as job_module
 from usul_worker.cli import main
+from usul_worker.export import encode_beat
 from usul_worker.job import JobError, JobProcessor
 from usul_worker.messages import StoredBeat, StoredFile, read_request
 from usul_worker.sampler import Sampler
@@ -16,6 +18,7 @@ from usul_worker.sampler import Sampler
 class MemoryStore:
     def __init__(self):
         self.beats = {}
+        self.kits = set()
 
     def find(self, job_id):
         return self._stored(job_id) if job_id in self.beats else None
@@ -23,6 +26,9 @@ class MemoryStore:
     def save(self, job_id, beat):
         self.beats[job_id] = beat
         return self._stored(job_id)
+
+    def keep_kit(self, kit):
+        self.kits.add(kit.sha256)
 
     def _stored(self, job_id):
         beat = self.beats[job_id]
@@ -129,3 +135,22 @@ def test_job_logic_needs_no_broker_and_no_storage_library():
     code = "import sys, usul_worker.job; print({'pika', 'boto3', 'botocore'} & set(sys.modules))"
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert result.stdout.strip() == "set()"
+
+
+@pytest.mark.parametrize("usul_id", [ROMAN, DARBUKA])
+def test_unchanged_edit_makes_the_same_files(processor, store, events, kit, usul_id):
+    original = encode_beat(make_beat(usul_id, seed=9), Sampler(kit))
+    request = read_request(render_body(make_beat(usul_id, seed=9)))
+    processor.process(request, 1)
+    assert steps(events) == [("progressed", "RENDERING", 1), ("completed", None, None)]
+    beat = store.beats[request.job_id]
+    assert (beat.midi, beat.wav) == (original.midi, original.wav)
+    assert store.kits == {kit.sha256}
+
+
+@pytest.mark.parametrize("changes", [{"modelVersion": "rule-v2"}, {"usulId": ROMAN}])
+def test_wrong_edits_are_permanent_errors(processor, store, changes):
+    with pytest.raises(JobError) as error:
+        processor.process(read_request(render_body(make_beat(DARBUKA), **changes)), 1)
+    assert (error.value.code, error.value.transient) == ("INVALID_REQUEST", False)
+    assert store.beats == {}

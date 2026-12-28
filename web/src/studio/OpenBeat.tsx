@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { fileUrl, isFinal, type BeatRequest, type Job, type Usul } from '../api/beatApi.ts'
-import { useJob, usePattern, useRetry, useSound } from '../api/queries.ts'
+import { useBeatFile, usePattern, useRetry, useSaveAgain, useSound, type useJob } from '../api/queries.ts'
 import type { LoopPlayer } from '../audio/loopPlayer.ts'
 import { BARS } from '../beat/pattern.ts'
 import { barSeconds, createTimeline, parseMeter, type Timeline } from '../beat/timeline.ts'
@@ -10,6 +10,8 @@ import { quartersPerMinute, requestOf } from '../settings/settings.ts'
 import { DrumHead } from './DrumHead.tsx'
 import { Grid } from './Grid.tsx'
 import { Notice } from './Notice.tsx'
+import { PlayButton } from './PlayButton.tsx'
+import { editBeat, openBeat } from './place.ts'
 import styles from './OpenBeat.module.css'
 import { usePlayhead, type Clock } from './playhead.ts'
 import { Progress } from './Progress.tsx'
@@ -31,10 +33,11 @@ type Common = {
   onLockSeed: (seed: number) => void
 }
 
-export function OpenBeat({ id, usuls, ...common }: Common & { id: string; usuls: readonly Usul[] }) {
+type OpenProps = Common & { id: string; job: ReturnType<typeof useJob>; usuls: readonly Usul[] }
+
+export function OpenBeat({ id, job, usuls, ...common }: OpenProps) {
   const t = useTexts()
   const retry = useRetry()
-  const job = useJob(id)
   const usul = usuls.find((each) => each.id === job.data?.usulId)
   const timeline = useMemo(() => createTimeline(parseMeter(usul?.meter ?? '4/4'), usul?.grouping ?? [], BARS), [usul])
   const problem = job.error ?? (job.data ? null : job.failureReason)
@@ -84,17 +87,25 @@ function WaitingDrum({ timeline, label, job }: { timeline: Timeline; label: stri
 function FailedJob({ job, busy, onMake }: { job: Job } & Pick<Common, 'busy' | 'onMake'>) {
   const t = useTexts()
   const { sameSeed, ...message } = failureOf(job, t)
+  const saveAgain = useSaveAgain(openBeat)
   return (
-    <Notice message={message}>
-      <button
-        type="button"
-        className="button"
-        disabled={busy}
-        onClick={() => onMake(requestOf(job, { sameSeed }))}
-      >
-        {sameSeed ? t.tryAgain : t.anotherTake}
-      </button>
-    </Notice>
+    <>
+      {saveAgain.error && <Notice message={messageOf(saveAgain.error, t)} />}
+      <Notice message={message}>
+        <button
+          type="button"
+          className="button"
+          disabled={busy || saveAgain.isPending}
+          onClick={() =>
+            job.parentId
+              ? saveAgain.mutate({ job, key: crypto.randomUUID() })
+              : onMake(requestOf(job, { sameSeed }))
+          }
+        >
+          {sameSeed ? t.tryAgain : t.anotherTake}
+        </button>
+      </Notice>
+    </>
   )
 }
 
@@ -104,6 +115,7 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
   const t = useTexts()
   const pattern = usePattern(job, usul?.grouping ?? [])
   const sound = useSound(job)
+  const file = useBeatFile(job)
   const [startBar, setStartBar] = useState(0)
   const [playingBar, setPlayingBar] = useState<number | null>(null)
   const [playError, setPlayError] = useState<unknown>(null)
@@ -168,24 +180,17 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
           </Notice>
         )}
 
-        <div className={styles.transport}>
-          <button type="button" className={styles.play} aria-keyshortcuts="Space" disabled={!sound.data} onClick={toggle}>
-            <svg viewBox="-12 -12 24 24" aria-hidden="true">
-              <path d={isPlaying ? 'M-7-7H7V7H-7Z' : 'M-5-9L10 0L-5 9Z'} />
-            </svg>
-            {isPlaying ? t.stop : sound.isPending ? t.loadingSound : t.play}
-          </button>
-          <Slider
-            label={t.volume}
-            value={volume}
-            min={0}
-            max={1}
-            hideValue
-            onChange={onVolume}
-          />
-        </div>
-
         <dl className={styles.facts}>
+          {job.parentId && (
+            <div>
+              <dt>{t.edited}</dt>
+              <dd>
+                <button type="button" className="link" onClick={() => openBeat(job.parentId!)}>
+                  {t.openParent}
+                </button>
+              </dd>
+            </div>
+          )}
           <div>
             <dt>{t.tempo}</dt>
             <dd>
@@ -229,7 +234,31 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
             </a>
           </span>
         </div>
+        {job.parentId && <p className="small-print">{t.downloadNote}</p>}
       </Stage>
+      <div className={styles.transport}>
+        <PlayButton state={state} ready={sound.data !== undefined} onClick={toggle} />
+        <Slider
+          label={t.volume}
+          value={volume}
+          min={0}
+          max={1}
+          hideValue
+          onChange={onVolume}
+        />
+        {!job.editable || file.data === null ? (
+          <p className={styles.fixed}>{job.editable ? t.edit.tooOld : t.edit.otherVersion}</p>
+        ) : (
+          <button
+            type="button"
+            className={`button ${styles.edit}`}
+            disabled={!file.data}
+            onClick={() => editBeat(job.id)}
+          >
+            {t.edit.open}
+          </button>
+        )}
+      </div>
       <Grid
         timeline={timeline}
         notes={notes}

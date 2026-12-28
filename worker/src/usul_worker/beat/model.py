@@ -1,7 +1,7 @@
 """Events, tempo, templates and parameters."""
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from fractions import Fraction
 
@@ -9,6 +9,10 @@ PPQ = 480
 BARS = 8
 GENERATOR_VERSION = "rule-v1"
 MAX_SEED = 2**32 - 1
+
+# Limits of the sound controls.
+SEMITONES = (-6.0, 6.0)
+GAIN_DB = (-24.0, 6.0)
 
 
 class ParameterError(ValueError):
@@ -61,6 +65,7 @@ class Role(StrEnum):
     ANCHOR = "anchor"
     OPTIONAL = "optional"
     FILL = "fill"
+    USER = "user"  # Added by a person. The generator never uses it.
 
 
 @dataclass(frozen=True, slots=True)
@@ -193,6 +198,10 @@ class Pattern:
     def total_ticks(self) -> int:
         return self.bars * self.usul.bar_ticks
 
+    def position(self, event: NoteEvent) -> int:
+        """Where a stroke sounds. A hit just before the loop ends can belong to its first step."""
+        return event.tick % self.total_ticks
+
     @property
     def seconds(self) -> Fraction:
         return Fraction(self.total_ticks * self.tempo.microseconds_per_quarter, PPQ * 1_000_000)
@@ -204,17 +213,69 @@ class Pattern:
 
 
 @dataclass(frozen=True, slots=True)
+class StrokeMix:
+    """Volume, tuning and mute of one stroke. Solo is for listening only, so it is not here."""
+
+    gain_db: float = 0.0
+    semitones: float = 0.0
+    muted: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Mix:
+    """Strokes that are not listed are neutral."""
+
+    darbuka_semitones: float = 0.0
+    strokes: tuple[tuple[Stroke, StrokeMix], ...] = ()
+
+    def __post_init__(self) -> None:
+        problems = [_problem("tuning of the darbuka", self.darbuka_semitones, SEMITONES)]
+        for stroke, control in self.strokes:
+            problems.append(_problem(f"volume of {stroke}", control.gain_db, GAIN_DB))
+            problems.append(_problem(f"tuning of {stroke}", control.semitones, SEMITONES))
+        if len({stroke for stroke, _ in self.strokes}) != len(self.strokes):
+            problems.append("a stroke is listed twice in the mix")
+        if text := "; ".join(filter(None, problems)):
+            raise ParameterError(text)
+
+    def of(self, stroke: Stroke) -> StrokeMix:
+        return dict(self.strokes).get(stroke, StrokeMix())
+
+    def semitones(self, stroke: Stroke) -> float:
+        """The strokes of the darbuka are one drum, so they share one more control."""
+        common = self.darbuka_semitones if stroke in (Stroke.DUM, Stroke.TEK, Stroke.KA) else 0.0
+        return common + self.of(stroke).semitones
+
+
+@dataclass(frozen=True, slots=True)
 class Beat:
     parameters: BeatParameters
     groove_model: str
     pattern: Pattern
     generator_version: str = GENERATOR_VERSION
+    mix: Mix = field(default_factory=Mix)
+    parent_job_id: str | None = None
+
+    @property
+    def audible(self) -> Pattern:
+        """What the MIDI and the WAV file have. Muted strokes stay in the event list only."""
+        muted = {stroke for stroke, control in self.mix.strokes if control.muted}
+        if not muted:
+            return self.pattern
+        return replace(self.pattern, events=tuple(e for e in self.pattern.events if e.stroke not in muted))
 
 
 def sort_events(events: list[NoteEvent]) -> tuple[NoteEvent, ...]:
     tracks = list(Track)
     strokes = list(Stroke)
     return tuple(sorted(events, key=lambda e: (e.grid_tick, tracks.index(e.track), strokes.index(e.stroke))))
+
+
+def _problem(name: str, value: float, limits: tuple[float, float]) -> str | None:
+    low, high = limits
+    if low <= value <= high and value * 2 == int(value * 2):
+        return None
+    return f"{name} must be {low:g} to {high:g} in half steps, got {value!r}"
 
 
 def _is_int(value: object) -> bool:

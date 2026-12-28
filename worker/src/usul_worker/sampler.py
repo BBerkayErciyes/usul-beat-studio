@@ -7,6 +7,7 @@ import numpy as np
 
 from usul_worker.beat.model import PPQ, Beat, Pattern, Stroke
 from usul_worker.kit import Kit, KitError
+from usul_worker.pitch import tuned
 from usul_worker.wav import SAMPLE_RATE
 
 PEAK = 10 ** (-1 / 20)  # -1 dBFS
@@ -31,7 +32,7 @@ class Sampler:
         self.kit = kit
 
     def render(self, beat: Beat) -> np.ndarray:
-        pattern = beat.pattern
+        pattern = beat.audible
         missing = {event.stroke for event in pattern.events} - set(self.kit.sounds)
         if missing:
             raise KitError(f"kit {self.kit.name} has no sound for: {', '.join(sorted(missing))}")
@@ -39,16 +40,21 @@ class Sampler:
         length = sample_position(pattern, pattern.total_ticks)
         mix = np.zeros((length, 2))
         turns: dict[tuple[Stroke, int], int] = {}
-        for event in sorted(pattern.events, key=lambda event: event.tick):
+        # A loop has many hits of few takes, so each take is tuned once.
+        takes: dict[tuple[Stroke, int, int], np.ndarray] = {}
+        for event in sorted(pattern.events, key=pattern.position):
             sound = self.kit.sounds[event.stroke]
             layer = sound.layer_for(event.velocity)
             turn = turns.get((event.stroke, layer), 0)
             turns[event.stroke, layer] = turn + 1
-            takes = sound.layers[layer].takes
-            gain = (event.velocity / 127) ** 2 * 10 ** (sound.gain_db / 20)
-            _add_circular(
-                mix, takes[turn % len(takes)] * _pan(sound.pan) * gain, sample_position(pattern, event.tick)
-            )
+            take = turn % len(sound.layers[layer].takes)
+            key = (event.stroke, layer, take)
+            if key not in takes:
+                takes[key] = tuned(sound.layers[layer].takes[take], beat.mix.semitones(event.stroke))
+            level = sound.gain_db + beat.mix.of(event.stroke).gain_db
+            gain = (event.velocity / 127) ** 2 * 10 ** (level / 20)
+            start = sample_position(pattern, pattern.position(event))
+            _add_circular(mix, takes[key] * _pan(sound.pan) * gain, start)
 
         peak = np.abs(mix).max()
         return mix * (PEAK / peak)

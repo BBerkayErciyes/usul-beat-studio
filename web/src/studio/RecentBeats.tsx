@@ -49,6 +49,7 @@ export function RecentBeats({ usuls, openId, onOpen, onReuse }: Props) {
                   {tempo}, {seed}{' '}
                 </span>
                 <span className={styles.detail}>
+                  {job.parentId && `${t.edited}, `}
                   {job.state === 'COMPLETED' ? time.format(new Date(job.createdAt)) : t.states[job.state]}
                 </span>
               </button>

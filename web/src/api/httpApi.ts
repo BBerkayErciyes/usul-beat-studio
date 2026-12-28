@@ -1,4 +1,5 @@
 import createClient from 'openapi-fetch'
+import type { KitDescription } from '../audio/kit.ts'
 import { fileUrl, type BeatApi } from './beatApi.ts'
 import { toError, UnreachableError } from './errors.ts'
 import { followJob } from './followJob.ts'
@@ -19,6 +20,12 @@ async function read<T>(request: Promise<Answer<T>>): Promise<T> {
   const { data, error, response } = await connect(request)
   if (!response.ok || data === undefined) throw toError(response.status, error)
   return data
+}
+
+async function load(url: string, signal?: AbortSignal): Promise<Response> {
+  const response = await connect(fetch(url, { signal }))
+  if (!response.ok) throw toError(response.status, await response.json().catch(() => undefined))
+  return response
 }
 
 /** The backend on the same origin. */
@@ -51,11 +58,23 @@ export function httpApi(): BeatApi {
     loadFile: async (job, type, signal) => {
       const url = fileUrl(job, type)
       if (!url) throw new Error(`Job ${job.id} has no ${type} file`)
-      const response = await connect(fetch(url, { signal }))
-      if (!response.ok) {
-        throw toError(response.status, await response.json().catch(() => undefined))
-      }
-      return connect(response.arrayBuffer())
+      return connect((await load(url, signal)).arrayBuffer())
+    },
+    saveEdit: (id, { events, mix }, idempotencyKey) =>
+      read(
+        client.POST('/api/v1/jobs/{id}/edits', {
+          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey } },
+          body: { events, mix },
+        }),
+      ),
+    getEdit: (id, signal) => read(client.GET('/api/v1/jobs/{id}/edit', { params: { path: { id } }, signal })),
+    loadKit: async (sha256, signal) => {
+      const address = `/api/v1/kits/${encodeURIComponent(sha256)}/kit`
+      const [description, wav] = await Promise.all([
+        load(`${address}.json`, signal).then((response) => connect(response.json() as Promise<KitDescription>)),
+        load(`${address}.wav`, signal).then((response) => connect(response.arrayBuffer())),
+      ])
+      return { description, wav }
     },
   }
 }

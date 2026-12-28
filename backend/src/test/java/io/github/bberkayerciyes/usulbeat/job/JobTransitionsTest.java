@@ -100,7 +100,7 @@ class JobTransitionsTest {
   private static Job job(JobState state, int attempt) {
     var parameters =
         new JobParameters("roman-9-8-2223", new Tempo(110, TempoUnit.QUARTER), 0.5, 0.4, 0.5);
-    Job queued = Job.queued(ID, parameters, 7, "rule-v1", CREATED);
+    Job queued = Job.queued(ID, parameters, 7, "rule-v1", null, CREATED);
     return switch (state) {
       case QUEUED -> queued;
       case GENERATING, RENDERING -> queued.progressedTo(state, attempt, CREATED);

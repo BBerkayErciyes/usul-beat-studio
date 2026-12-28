@@ -1,5 +1,6 @@
 package io.github.bberkayerciyes.usulbeat.job;
 
+import io.github.bberkayerciyes.usulbeat.messaging.BeatEdit;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -53,12 +54,51 @@ class JobController {
   ResponseEntity<JobView> create(
       @Valid @RequestBody CreateJobRequest request,
       @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
+    checkKey(idempotencyKey);
+    return accepted(service.create(request.parameters(), request.seed(), idempotencyKey));
+  }
+
+  @PostMapping("/{id}/edits")
+  @Operation(
+      summary = "Save an edited version of a beat as a new beat",
+      description =
+          "The original does not change. The new job renders the given events, nothing is"
+              + " generated. Repeats and limits work as for a new beat.")
+  @ApiResponse(responseCode = "202", description = "Accepted. Location is the new job.")
+  @ApiResponse(responseCode = "400", description = "Events or sound controls are not valid")
+  @ApiResponse(responseCode = "404", description = "There is no beat with this id")
+  @ApiResponse(
+      responseCode = "409",
+      description = "The beat is not completed, or another model version made it")
+  @ApiResponse(responseCode = "422", description = "Idempotency-Key used with another request")
+  @ApiResponse(responseCode = "429", description = "Too many active jobs")
+  ResponseEntity<JobView> edit(
+      @PathVariable UUID id,
+      @Valid @RequestBody BeatEdit request,
+      @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
+    checkKey(idempotencyKey);
+    return accepted(service.edit(id, request, idempotencyKey));
+  }
+
+  @GetMapping("/{id}/edit")
+  @Operation(
+      summary = "Get the events and sound controls that were saved for an edited beat",
+      description = "Exists for a failed job too, so it can be sent again.")
+  @ApiResponse(responseCode = "200", description = "What was sent")
+  @ApiResponse(responseCode = "404", description = "No such beat, or it was generated")
+  BeatEdit savedEdit(@PathVariable UUID id) {
+    return service.savedEdit(id);
+  }
+
+  private static void checkKey(String idempotencyKey) {
     if (idempotencyKey != null && !IDEMPOTENCY_KEY.matcher(idempotencyKey).matches()) {
       throw ApiException.invalid(
           "INVALID_IDEMPOTENCY_KEY",
           "Idempotency-Key must have 1 to 200 visible ASCII characters without spaces.");
     }
-    Job job = service.create(request.parameters(), request.seed(), idempotencyKey);
+  }
+
+  private ResponseEntity<JobView> accepted(Job job) {
     return ResponseEntity.accepted().location(URI.create(PATH + "/" + job.id())).body(view(job));
   }
 
@@ -107,6 +147,6 @@ class JobController {
   }
 
   private JobView view(Job job) {
-    return JobView.of(job, service.isVerified(job));
+    return JobView.of(job, service.isVerified(job), service.isEditable(job));
   }
 }

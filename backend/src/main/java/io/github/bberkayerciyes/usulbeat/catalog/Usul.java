@@ -12,6 +12,11 @@ public record Usul(
     TempoRange tempo,
     boolean verifiedByMusician) {
 
+  /** The worker adds trap drums to this meter only. */
+  public boolean hasTrapLayer() {
+    return "4/4".equals(meter);
+  }
+
   public record TempoRange(TempoUnit unit, int min, int max) {
 
     public boolean contains(Tempo tempo) {

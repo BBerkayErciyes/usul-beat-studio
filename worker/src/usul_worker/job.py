@@ -5,10 +5,12 @@ from collections.abc import Callable
 from typing import Protocol
 
 from usul_worker import metrics
+from usul_worker.beat.edit import edited_beat
 from usul_worker.beat.generate import generate_beat
 from usul_worker.beat.groove import GROOVE_MODELS
 from usul_worker.beat.model import GENERATOR_VERSION, Beat, ParameterError
 from usul_worker.export import EncodedBeat, encode_beat
+from usul_worker.kit import Kit
 from usul_worker.messages import Event, JobRequest, StoredBeat, completed, progressed
 from usul_worker.sampler import Sampler
 from usul_worker.usul_template import UsulTemplateError, load_usul, playable_usuls
@@ -36,6 +38,10 @@ class BeatStore(Protocol):
 
     def save(self, job_id: str, beat: EncodedBeat) -> StoredBeat: ...
 
+    def keep_kit(self, kit: Kit) -> None:
+        """Store the sounds for the browser unless they are there already."""
+        ...
+
 
 class JobProcessor:
     def __init__(self, store: BeatStore, sampler: Sampler, publish: Callable[[Event], None]) -> None:
@@ -49,15 +55,18 @@ class JobProcessor:
         if stored:
             LOG.info("Files exist already, sending the result again")
         else:
-            self._publish(progressed(request.job_id, "GENERATING", attempt))
-            beat = self._generate(request)
+            if request.edit is None:
+                self._publish(progressed(request.job_id, "GENERATING", attempt))
+            beat = self._beat(request)
             self._publish(progressed(request.job_id, "RENDERING", attempt))
             encoded = self._render(beat)
+            # Before the beat, so whoever can read a beat can also read the sounds it was made with.
+            self._store.keep_kit(self._sampler.kit)
             stored = self._store.save(request.job_id, encoded)
         self._publish(completed(request, stored))
 
     @staticmethod
-    def _generate(request: JobRequest) -> Beat:
+    def _beat(request: JobRequest) -> Beat:
         if request.model_version != GENERATOR_VERSION:
             raise JobError(
                 "INVALID_REQUEST", f"this worker is {GENERATOR_VERSION}, not the requested version"
@@ -65,9 +74,12 @@ class JobProcessor:
         if request.usul_id not in playable_usuls():
             raise JobError("UNKNOWN_USUL", "no playable template with this id")
         try:
-            return generate_beat(
-                load_usul(request.usul_id), request.parameters(), GROOVE_MODELS[GROOVE_MODEL]
-            )
+            usul, parameters = load_usul(request.usul_id), request.parameters()
+            if edit := request.edit:
+                return edited_beat(
+                    usul, parameters, GROOVE_MODEL, list(edit.events), edit.mix, edit.parent_job_id
+                )
+            return generate_beat(usul, parameters, GROOVE_MODELS[GROOVE_MODEL])
         except ParameterError as error:
             raise JobError("INVALID_REQUEST", str(error)) from error
         except UsulTemplateError as error:

@@ -254,6 +254,51 @@ def duplicate(stack: Stack) -> str:
     return "2 deliveries, 1 render, 1 completed event, job unchanged"
 
 
+def edit(stack: Stack) -> str:
+    """An edited beat: the same files without a change, and the guarantees of every job."""
+    results = []
+    for changes in ({"seed": 5}, {"usulId": "darbuka-4-4-maqsum", "tempo": {"bpm": 95, "unit": "quarter"}}):
+        parent = stack.follow(stack.create(**changes)["id"])[-1]
+        body = edit_of(stack, parent)
+        path, key = f"/jobs/{parent['id']}/edits", {"Idempotency-Key": str(uuid4())}
+        child = json.loads(stack.request(path, body, key)[2])
+        again = json.loads(stack.request(path, body, key)[2])
+        expect(child["id"] == again["id"] and child["parentId"] == parent["id"], "one new job with a parent")
+        events = stack.follow(child["id"])
+        expect(events[-1]["state"] == "COMPLETED", f"job is completed, not {states(events)}")
+        expect(not any(event["state"] == "GENERATING" for event in events), "nothing is generated")
+        for before, after in zip(parent["artifacts"][:2], events[-1]["artifacts"][:2], strict=True):
+            expect(before["sha256"] == after["sha256"], f"same {before['type']} as the original")
+        expect(stack.job(parent["id"]) == parent, "the original did not change")
+        results.append(len(body["events"]))
+
+    metadata = json.loads(stack.request(f"/jobs/{child['id']}/artifacts/metadata")[2])
+    kit = f"/kits/{metadata['kit']['sha256']}"
+    description = json.loads(stack.request(f"{kit}/kit.json")[2])
+    _status, headers, sounds = stack.request(f"{kit}/kit.wav")
+    expect(description["sha256"] == metadata["kit"]["sha256"] and sounds[:4] == b"RIFF", "kit of the beat")
+    expect("immutable" in headers["Cache-Control"], "the browser may keep the kit")
+
+    slow = stack.follow(stack.create(SLOW_SEED)["id"])[-1]
+    child = json.loads(stack.request(f"/jobs/{slow['id']}/edits", edit_of(stack, slow))[2])
+    wait_until(lambda: stack.job(child["id"])["state"] == "RENDERING", "edit is rendering")
+    stack.compose("exec", "-T", "worker", "python", "-c", KILL_WORKER, check=False)
+    events = stack.follow(child["id"])
+    expect(states(events)[-1] == "COMPLETED/2", f"second attempt, not {states(events)}")
+    expect(handled_once(stack, child["id"], "completed"), "one completed event")
+    return f"{results} events saved unchanged give equal files, killed render: {states(events)}"
+
+
+def edit_of(stack: Stack, job: dict) -> dict:
+    """The request that saves this beat without a change."""
+    metadata = json.loads(stack.request(f"/jobs/{job['id']}/artifacts/metadata")[2])
+    names = {"gridTick": "grid_tick"} | {name: name for name in ("offset", "stroke", "role", "velocity")}
+    return {
+        "events": [{name: event[key] for name, key in names.items()} for event in metadata["events"]],
+        "mix": {"darbukaSemitones": 0, "strokes": []},
+    }
+
+
 def storage_down(stack: Stack) -> str:
     """d) SeaweedFS is down for a while."""
     stack.compose("stop", "seaweedfs")
@@ -347,6 +392,7 @@ CASES = {
     "broker-down": broker_down,
     "worker-killed": worker_killed,
     "duplicate": duplicate,
+    "edit": edit,
     "storage-down": storage_down,
     "poison": poison,
     "hundred-jobs": hundred_jobs,

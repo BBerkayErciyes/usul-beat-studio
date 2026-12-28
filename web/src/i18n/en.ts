@@ -30,6 +30,9 @@ export const en = {
   drum: (meter: string, grouping: string) => `One bar of ${meter}, counted in groups of ${grouping}`,
 
   settings: 'Settings',
+  nextBeat: 'Settings for the next beat',
+  otherRhythmOpen: (rhythm: string) =>
+    `The open beat is still ${rhythm}. This choice is for the next one, make a new beat to hear it.`,
   rhythm: 'Rhythm',
   tempo: 'Tempo',
   tempoUnit: 'Counted note',
@@ -84,6 +87,103 @@ export const en = {
   reuse: 'Reuse',
   reuseOf: (beat: string) => `Reuse the settings of ${beat}`,
 
+  edited: 'Edited',
+  openParent: 'Open the original',
+  downloadNote:
+    'The MIDI file has the notes only. Volume and tuning are in the WAV file. Muted instruments are in neither.',
+  editFailed: 'Your changes are stored. Try again to render them.',
+  edit: {
+    open: 'Edit',
+    title: (rhythm: string) => `Edit ${rhythm}`,
+    intro: (seed: number) =>
+      `The beat with seed ${seed} stays as it is. Your version is saved as a new beat with its own files.`,
+    tooOld:
+      'This beat cannot be edited, because it was made before strokes were stored. Its settings and its seed give the same beat again.',
+    otherVersion: 'This beat cannot be edited, because an older version of the generator made it.',
+    changes: 'Changes',
+    undo: 'Undo',
+    redo: 'Redo',
+    original: 'Back to original',
+    save: 'Save as new beat',
+    close: 'Close',
+    leaveTitle: 'Leave without saving?',
+    leaveText: 'Your changes are only on this page. They are lost when you leave.',
+    stay: 'Keep editing',
+    discard: 'Discard changes',
+    noPreview: 'You hear the beat without your changes',
+    patternChanged: (count: number) =>
+      count === 1
+        ? 'A main stroke of the usul is missing, so the basic pattern has changed.'
+        : `${count} main strokes of the usul are missing, so the basic pattern has changed.`,
+    silent: 'Nothing can be heard. Add a stroke or turn an instrument on before you save.',
+    tool: 'What a click does',
+    tools: { strokes: 'Add and remove', strength: 'Strength' },
+    toolHints: {
+      strokes: 'Shift and click adds a strong stroke.',
+      strength: 'Click a stroke: soft, normal, strong.',
+    },
+    strengths: { soft: 'soft', normal: 'normal', strong: 'strong' },
+    grid: 'Strokes',
+    cell: (stroke: string, bar: number, beat: string, strength?: string) =>
+      `${stroke}, bar ${bar}, beat ${beat}${strength ? `, ${strength}` : ''}`,
+    panel: 'Sound and keys',
+  },
+
+  playing: {
+    panel: 'Recording',
+    record: 'Record',
+    stopRecording: 'Stop recording',
+    recording: 'Recording',
+    stepMode: (key: string) => `Step mode (${key})`,
+    quantize: 'Snap recorded hits to the grid',
+    click: 'Click while recording',
+    shortcuts: 'Shortcuts',
+    keys: 'Keys',
+    keysHint: 'Press a key to play its instrument. To change it, choose it here and press another one.',
+    pressKey: 'Press a key',
+    keyTaken: (stroke: string) => `This key already plays: ${stroke}.`,
+    keyRefused: 'This key has another meaning or cannot be used. Press another one, or Escape to keep the old one.',
+    resetKeys: 'Reset keys',
+    delay: 'Delay of my hits, in ms',
+    delayHint: 'Is taken away from recorded hits. Measure it when they arrive late, for example with wireless headphones.',
+    measure: 'Measure',
+    help: {
+      space: 'Space',
+      play: 'play and stop',
+      record: 'record and stop recording',
+      escape: 'stop recording',
+      step: 'step mode: keys add and remove strokes at the cursor',
+      arrows: 'move the cursor in the grid',
+      enter: 'add or remove the stroke at the cursor',
+      strengths: 'soft, normal, strong at the cursor',
+      strong: 'Shift with the key of an instrument is a strong hit.',
+    },
+    calibration: {
+      title: 'Measure the delay',
+      intro: 'You hear 12 clicks. Tap along with any key, or on the field that appears.',
+      start: 'Start',
+      tap: 'Tap along with the click',
+      taps: (count: number) => (count === 1 ? '1 tap' : `${count} taps`),
+      failed: 'There were too few taps near the clicks. Turn the volume up and try again.',
+      result: (delay: number) =>
+        delay === 0
+          ? 'Your taps arrive exactly on the click.'
+          : `Your taps arrive ${Math.abs(delay)} ms ${delay > 0 ? 'after' : 'before'} the click.`,
+      use: (delay: number) => `Use ${delay} ms`,
+      again: 'Try again',
+    },
+  },
+  sound: {
+    listening: 'Listening volume',
+    title: 'Sound',
+    hint: 'Volume, tuning and mute are saved with the beat. Solo is only for listening. A double click sets a slider to 0.',
+    darbuka: 'Darbuka tuning',
+    volume: 'Volume',
+    tuning: 'Tuning',
+    semitones: 'semitones',
+    mute: 'Mute',
+    solo: 'Solo',
+  },
   code: (code: string) => `Code: ${code}`,
   unreachable: {
     title: 'The server does not answer',
@@ -110,6 +210,18 @@ export const en = {
     TOO_MANY_ACTIVE_JOBS: {
       title: 'Too many beats are being made',
       text: 'Wait until one of them is ready, then try again.',
+    },
+    INVALID_EDIT: {
+      title: 'The server did not accept the changes',
+      text: 'Undo the last change, then save again. The page and the server may have different versions.',
+    },
+    MODEL_VERSION_CHANGED: {
+      title: 'This beat cannot be edited any more',
+      text: 'Another version of the generator is in use now. Make a new beat and edit that one.',
+    },
+    KIT_NOT_FOUND: {
+      title: 'The sounds of this beat are missing',
+      text: 'You can still change strokes and save. The saved beat has the right sound.',
     },
     JOB_NOT_FOUND: {
       title: 'This beat does not exist',
@@ -166,6 +278,10 @@ export const en = {
   decodeFailed: {
     title: 'This browser cannot play the sound',
     text: 'Download the WAV file and open it in another program.',
+  },
+  fileUnreadable: {
+    title: 'The strokes cannot be edited',
+    text: 'The data file of the beat cannot be read. You can still play the beat and download it.',
   },
   strokesUnreadable: {
     title: 'The strokes cannot be shown',

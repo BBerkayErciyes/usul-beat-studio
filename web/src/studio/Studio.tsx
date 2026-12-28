@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { BeatRequest } from '../api/beatApi.ts'
 import { ApiError } from '../api/errors.ts'
-import { useCreateBeat, useRetry, useUsuls } from '../api/queries.ts'
+import { useCreateBeat, useJob, useRetry, useUsuls } from '../api/queries.ts'
 import { LoopPlayer } from '../audio/loopPlayer.ts'
 import { BARS } from '../beat/pattern.ts'
 import { createTimeline, parseMeter } from '../beat/timeline.ts'
@@ -17,6 +17,7 @@ import {
   type Settings,
 } from '../settings/settings.ts'
 import { DrumHead } from './DrumHead.tsx'
+import { Editor } from './edit/Editor.tsx'
 import { Grid } from './Grid.tsx'
 import { Notice } from './Notice.tsx'
 import { OpenBeat } from './OpenBeat.tsx'
@@ -26,7 +27,7 @@ import { SettingsPanel } from './SettingsPanel.tsx'
 import { Stage } from './Stage.tsx'
 import { StrokeKey } from './StrokeKey.tsx'
 import styles from './Studio.module.css'
-import { useOpenBeat } from './useOpenBeat.ts'
+import { openBeat, usePlace } from './place.ts'
 
 const SILENT: Clock = { running: false, read: () => null }
 
@@ -48,7 +49,8 @@ export function Studio() {
   const { t, language, setLanguage } = useLanguage()
   const retry = useRetry()
   const usuls = useUsuls()
-  const [beatId, openBeat] = useOpenBeat()
+  const { beatId, editing } = usePlace()
+  const job = useJob(beatId)
   const [edited, setEdited] = useState<Settings | null>(null)
   const create = useCreateBeat(openBeat)
   const [volume, setVolume] = useState(DEFAULTS.volume)
@@ -85,35 +87,57 @@ export function Studio() {
     </Notice>
   )
   const isAway = !usuls.data && usuls.failureReason !== null
+  const changeVolume = (next: number) => {
+    setVolume(next)
+    player.setVolume(next)
+  }
+  const languages = (
+    <div className={styles.languages} role="group" aria-label={t.language}>
+      {(Object.keys(LANGUAGES) as Language[]).map((each) => (
+        <button
+          key={each}
+          type="button"
+          lang={each}
+          aria-pressed={each === language}
+          onClick={() => setLanguage(each)}
+        >
+          {LANGUAGES[each]}
+        </button>
+      ))}
+    </div>
+  )
+
+  const beatUsul = usuls.data?.find((each) => each.id === job.data?.usulId)
+  if (editing && job.data?.state === 'COMPLETED' && beatUsul) {
+    return (
+      <div className={styles.editing}>
+        {languages}
+        <Editor
+          key={job.data.id}
+          job={job.data}
+          usul={beatUsul}
+          player={player}
+          volume={volume}
+          onVolume={changeVolume}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className={styles.studio}>
-      <div className={styles.languages} role="group" aria-label={t.language}>
-        {(Object.keys(LANGUAGES) as Language[]).map((each) => (
-          <button
-            key={each}
-            type="button"
-            lang={each}
-            aria-pressed={each === language}
-            onClick={() => setLanguage(each)}
-          >
-            {LANGUAGES[each]}
-          </button>
-        ))}
-      </div>
+      {languages}
 
       <main className={styles.main}>
         {beatId && usuls.data ? (
           <OpenBeat
             key={beatId}
             id={beatId}
+            job={job}
             usuls={usuls.data}
             player={player}
             volume={volume}
-            onVolume={(next) => {
-              setVolume(next)
-              player.setVolume(next)
-            }}
+            onVolume={changeVolume}
             notice={notice}
             busy={create.isPending}
             onMake={make}
@@ -158,6 +182,7 @@ export function Studio() {
               onChange={change}
               refused={refusedFields(create.error)}
               busy={create.isPending}
+              openUsul={beatUsul}
               onSubmit={() => make(toRequest(settings))}
             />
             <RecentBeats

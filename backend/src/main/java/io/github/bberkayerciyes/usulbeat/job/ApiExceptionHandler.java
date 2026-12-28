@@ -28,6 +28,7 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException;
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
+  private static final int MAX_FIELD_ERRORS = 20;
 
   @Override
   protected ResponseEntity<Object> handleMethodArgumentNotValid(
@@ -37,6 +38,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       WebRequest request) {
     List<Map<String, String>> errors =
         e.getBindingResult().getFieldErrors().stream()
+            // A long list of events can have the same mistake in each of them.
+            .limit(MAX_FIELD_ERRORS)
             .map(error ->
                 Map.of("field", error.getField(), "message", "" + error.getDefaultMessage()))
             .toList();
@@ -66,7 +69,14 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   }
 
   private static String path(DatabindException e) {
-    return String.join(".", e.getPath().stream().map(part -> "" + part.getPropertyName()).toList());
+    return String.join(
+        ".",
+        e.getPath().stream()
+            .map(part ->
+                part.getPropertyName() == null
+                    ? Integer.toString(part.getIndex())
+                    : part.getPropertyName())
+            .toList());
   }
 
   /** Gives the errors of Spring MVC a code too. */

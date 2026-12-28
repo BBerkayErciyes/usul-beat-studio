@@ -1,3 +1,4 @@
+import type { KitDescription } from '../audio/kit.ts'
 import type { components } from './schema.ts'
 
 type Schemas = components['schemas']
@@ -7,7 +8,8 @@ export type JobState = Job['state']
 export type BeatRequest = Schemas['CreateJobRequest']
 export type Tempo = Schemas['Tempo']
 export type TempoUnit = Tempo['unit']
-export type FileType = 'midi' | 'wav'
+export type SavedEdit = Schemas['BeatEdit']
+export type FileType = 'midi' | 'wav' | 'metadata'
 
 export type JobListener = {
   onJob: (job: Job) => void
@@ -24,9 +26,15 @@ export interface BeatApi {
   getJob(id: string, signal?: AbortSignal): Promise<Job>
   /** The same key never creates a second job. */
   createJob(request: BeatRequest, idempotencyKey: string): Promise<Job>
+  /** Saves an edited version of a completed beat as a new beat. The same key never creates a second one. */
+  saveEdit(parentId: string, edit: SavedEdit, idempotencyKey: string): Promise<Job>
+  /** What was saved for an edited beat. */
+  getEdit(id: string, signal?: AbortSignal): Promise<SavedEdit>
   /** Reports every newer version of the job until it is final. Returns the function that stops it. */
   followJob(id: string, listener: JobListener): () => void
   loadFile(job: Job, type: FileType, signal?: AbortSignal): Promise<ArrayBuffer>
+  /** The sounds of the worker with this checksum. */
+  loadKit(sha256: string, signal?: AbortSignal): Promise<{ description: KitDescription; wav: ArrayBuffer }>
 }
 
 export function isFinal(job: Job): boolean {

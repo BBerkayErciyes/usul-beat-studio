@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{id}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save an edited version of a beat as a new beat
+         * @description The original does not change. The new job renders the given events, nothing is generated. Repeats and limits work as for a new beat.
+         */
+        post: operations["edit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/usuls": {
         parameters: {
             query?: never;
@@ -33,6 +53,40 @@ export interface paths {
          * @description The patterns come from published sources. verifiedByMusician says whether a musician has checked the template.
          */
         get: operations["list_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits/{sha256}/kit.wav": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All sounds of a kit, one after another */
+        get: operations["sounds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits/{sha256}/kit.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which sounds a kit has and where they are in kit.wav */
+        get: operations["description"];
         put?: never;
         post?: never;
         delete?: never;
@@ -70,6 +124,26 @@ export interface paths {
          * @description Server-Sent Events named 'state'. The first one is the current state. The stream closes after COMPLETED or FAILED.
          */
         get: operations["events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the events and sound controls that were saved for an edited beat
+         * @description Exists for a failed job too, so it can be sent again.
+         */
+        get: operations["savedEdit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -173,6 +247,13 @@ export interface components {
             /** Format: int64 */
             seed: number;
             modelVersion: string;
+            /**
+             * Format: uuid
+             * @description The beat that was edited. Missing for a generated beat.
+             */
+            parentId?: string;
+            /** @description False: another model version made it, so an edit would sound different. */
+            editable: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -187,6 +268,66 @@ export interface components {
             bpm: number;
             /** @enum {string} */
             unit: "quarter" | "eighth";
+        };
+        BeatEdit: {
+            events: components["schemas"]["BeatEvent"][];
+            mix: components["schemas"]["BeatMix"];
+        };
+        /** @description One stroke. It sounds at gridTick + offset. */
+        BeatEvent: {
+            /**
+             * Format: int32
+             * @description Place on the grid, a multiple of 20. A quarter note has 480 ticks, so 16th notes are 120 ticks apart.
+             * @example 480
+             */
+            gridTick: number;
+            /**
+             * Format: int32
+             * @description Timing away from the grid
+             * @example 0
+             */
+            offset: number;
+            stroke: components["schemas"]["Stroke"];
+            role: components["schemas"]["Role"];
+            /**
+             * Format: int32
+             * @example 100
+             */
+            velocity: number;
+        };
+        /** @description Sound controls. Strokes that are not listed are neutral. */
+        BeatMix: {
+            /**
+             * Format: double
+             * @description Tuning of the whole darbuka, in half steps
+             * @example 0
+             */
+            darbukaSemitones: number;
+            strokes: components["schemas"]["StrokeMix"][];
+        };
+        /**
+         * @description user: added by a person
+         * @enum {string}
+         */
+        Role: "anchor" | "optional" | "fill" | "user";
+        /** @enum {string} */
+        Stroke: "dum" | "tek" | "ka" | "kick" | "snare" | "clap" | "closed_hat" | "open_hat";
+        StrokeMix: {
+            stroke: components["schemas"]["Stroke"];
+            /**
+             * Format: double
+             * @description Added to the level of the kit, in half steps
+             * @example 0
+             */
+            gainDb: number;
+            /**
+             * Format: double
+             * @description Tuning, in half steps
+             * @example 0
+             */
+            semitones: number;
+            /** @description Left out of the MIDI and the WAV file */
+            muted: boolean;
         };
         TempoRange: {
             /** @enum {string} */
@@ -321,6 +462,79 @@ export interface operations {
             };
         };
     };
+    edit: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BeatEdit"];
+            };
+        };
+        responses: {
+            /** @description Accepted. Location is the new job. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Events or sound controls are not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no beat with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The beat is not completed, or another model version made it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency-Key used with another request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many active jobs */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_1: {
         parameters: {
             query?: never;
@@ -337,6 +551,68 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Usul"][];
+                };
+            };
+        };
+    };
+    sounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sha256: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": string;
+                };
+            };
+            /** @description No stored beat uses this kit */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    description: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sha256: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description No stored beat uses this kit */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -392,6 +668,37 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
+    savedEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BeatEdit"];
+                };
+            };
+            /** @description No such beat, or it was generated */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

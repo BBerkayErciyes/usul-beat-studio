@@ -1,7 +1,17 @@
-import { QueryClient, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import {
+  QueryClient,
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { decodeKit } from '../audio/kit.ts'
+import { parseBeatFile } from '../beat/beatFile.ts'
+import type { Edit } from '../beat/edit.ts'
 import { patternFromMidi } from '../beat/pattern.ts'
-import { isFinal, type BeatRequest, type Job } from './beatApi.ts'
+import { isFinal, type BeatApi, type BeatRequest, type Job } from './beatApi.ts'
 import { useApi } from './context.ts'
 import { isTemporary } from './errors.ts'
 
@@ -69,22 +79,22 @@ function store(client: QueryClient, job: Job): void {
   )
 }
 
-/** A job that stays current until it is final. */
-export function useJob(id: string) {
+/** A job that stays current until it is final. Without an id nothing is asked. */
+export function useJob(id: string | null) {
   const api = useApi()
   const client = useQueryClient()
   const [connected, setConnected] = useState(true)
   const query = useQuery({
-    queryKey: jobKey(id),
-    queryFn: async ({ signal }) => newest(client, await api.getJob(id, signal)),
+    queryKey: jobKey(id ?? ''),
+    queryFn: id === null ? skipToken : async ({ signal }) => newest(client, await api.getJob(id, signal)),
     staleTime: Infinity,
     ...untilItAnswers,
   })
   const isOpen = query.data !== undefined && !isFinal(query.data)
 
   useEffect(() => {
-    if (!isOpen) return
-    return api.followJob(id, {
+    if (!isOpen || id === null) return
+    const stop = api.followJob(id, {
       onJob: (job) => {
         store(client, job)
         if (isFinal(job)) void client.invalidateQueries({ queryKey: JOBS })
@@ -93,21 +103,75 @@ export function useJob(id: string) {
       // Asking once more puts the reason into the query.
       onError: () => void client.invalidateQueries({ queryKey: jobKey(id) }),
     })
+    return () => {
+      stop()
+      setConnected(true)
+    }
   }, [api, client, id, isOpen])
 
   return { ...query, connected }
 }
 
-export function useCreateBeat(onCreated: (id: string) => void) {
+/** A request that makes a new job, which is then put into the cache. */
+function useNewJob<T>(send: (api: BeatApi, variables: T) => Promise<Job>, onCreated: (id: string) => void) {
   const api = useApi()
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ request, key }: { request: BeatRequest; key: string }) => api.createJob(request, key),
+    mutationFn: (variables: T) => send(api, variables),
     onSuccess: (job) => {
       store(client, job)
       void client.invalidateQueries({ queryKey: JOBS })
       onCreated(job.id)
     },
+  })
+}
+
+export function useCreateBeat(onCreated: (id: string) => void) {
+  return useNewJob(
+    (api, { request, key }: { request: BeatRequest; key: string }) => api.createJob(request, key),
+    onCreated,
+  )
+}
+
+export function useSaveEdit(onSaved: (id: string) => void) {
+  return useNewJob(
+    (api, { parentId, edit, key }: { parentId: string; edit: Edit; key: string }) =>
+      api.saveEdit(parentId, { events: [...edit.events], mix: { ...edit.mix, strokes: [...edit.mix.strokes] } }, key),
+    onSaved,
+  )
+}
+
+/** Renders an edit again that was saved but failed. */
+export function useSaveAgain(onSaved: (id: string) => void) {
+  return useNewJob(
+    async (api, { job, key }: { job: Job; key: string }) =>
+      api.saveEdit(job.parentId!, await api.getEdit(job.id), key),
+    onSaved,
+  )
+}
+
+/** The events of a beat, or null if it was made before they were stored. */
+export function useBeatFile(job: Job) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['file', job.id],
+    queryFn: async ({ signal }) => parseBeatFile(await api.loadFile(job, 'metadata', signal)),
+    staleTime: Infinity,
+  })
+}
+
+export function useKit(sha256: string | undefined) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['kit', sha256],
+    queryFn:
+      sha256 === undefined
+        ? skipToken
+        : async ({ signal }) => {
+            const { description, wav } = await api.loadKit(sha256, signal)
+            return decodeKit(description, wav)
+          },
+    staleTime: Infinity,
   })
 }
 

@@ -227,3 +227,16 @@ Second round:
 - Download links had the blue of the browser, and could be torn apart by a line break.
 
 Third round: the drum gives room to the trap ring only when there are trap drums, so the 9/8 drum is larger.
+
+## Changes after the first use (phase 4b, part 1)
+
+- 4/4 beats with an open hat have seven rows, and the last ones were below a 900 px window. The grid now takes
+  the height of its rows and the drum fills what is left, so the drum gets smaller and not the grid
+- Play, stop and volume are in a bar above the grid. The bar sticks to the top while the grid scrolls, so play is
+  in reach on a 650 px window and on a phone
+- The settings are headed "Settings for the next beat". When their rhythm differs from the open beat, a note
+  says so next to the choice
+- A saved edited beat has two more lines in the stage. They are small print now, so all rows fit there too. With a
+  snare it has eight rows, more than any generated beat, and then the rows are a little lower
+- `web/e2e/layout.spec.ts` measures the rows of a beat as made, edited, and with other sound settings, in both
+  rhythms and languages. It also looks for texts that lie on each other, at 1440, 1024 and 390 px

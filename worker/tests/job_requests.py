@@ -26,3 +26,35 @@ def request_message(**changes) -> dict:
 
 def request_body(**changes) -> bytes:
     return json.dumps(request_message(**changes)).encode()
+
+
+def render_message(beat, mix=None, **changes) -> dict:
+    """The request to render exactly this beat, as the backend sends it."""
+    parameters = beat.parameters
+    message = request_message(
+        usulId=parameters.usul_id,
+        bpm=float(parameters.tempo.quarter_bpm),
+        density=parameters.density,
+        variation=parameters.variation,
+        groove=parameters.groove,
+        seed=parameters.seed,
+        parentJobId=str(uuid4()),
+        events=[
+            {
+                "gridTick": event.grid_tick,
+                "offset": event.offset,
+                "stroke": event.stroke.value,
+                "role": event.role.value,
+                "velocity": event.velocity,
+            }
+            for event in beat.pattern.events
+        ],
+        mix=mix or {"darbukaSemitones": 0, "strokes": []},
+    )
+    message["type"] = "beat.render.requested.v1"
+    message["payload"] |= changes
+    return message
+
+
+def render_body(beat, mix=None, **changes) -> bytes:
+    return json.dumps(render_message(beat, mix, **changes)).encode()

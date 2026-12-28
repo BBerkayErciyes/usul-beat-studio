@@ -2,6 +2,7 @@ package io.github.bberkayerciyes.usulbeat.storage;
 
 import java.io.InputStream;
 import java.time.Duration;
+import java.util.Optional;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -12,6 +13,7 @@ import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 /** Reads artifacts through the S3 API. The worker writes them. */
 @Component
@@ -43,10 +45,20 @@ public class ArtifactStorage implements DisposableBean {
 
   public record ObjectInfo(long size, String etag) {}
 
+  /** For an object that must exist. */
   public ObjectInfo info(String key) {
+    return find(key).orElseThrow(() -> new StorageException("missing " + key, null));
+  }
+
+  public Optional<ObjectInfo> find(String key) {
     try {
       var head = s3.headObject(request -> request.bucket(bucket).key(key));
-      return new ObjectInfo(head.contentLength(), head.eTag());
+      return Optional.of(new ObjectInfo(head.contentLength(), head.eTag()));
+    } catch (S3Exception e) {
+      if (e.statusCode() == 404) {
+        return Optional.empty();
+      }
+      throw new StorageException("cannot read " + key, e);
     } catch (SdkException e) {
       throw new StorageException("cannot read " + key, e);
     }

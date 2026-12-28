@@ -120,6 +120,102 @@
         }
       }
     },
+    "/api/v1/jobs/{id}/edits" : {
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Save an edited version of a beat as a new beat",
+        "description" : "The original does not change. The new job renders the given events, nothing is generated. Repeats and limits work as for a new beat.",
+        "operationId" : "edit",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BeatEdit"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Accepted. Location is the new job.",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Events or sound controls are not valid",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "There is no beat with this id",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "The beat is not completed, or another model version made it",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Idempotency-Key used with another request",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many active jobs",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/usuls" : {
       "get" : {
         "tags" : [ "usuls" ],
@@ -136,6 +232,81 @@
                   "items" : {
                     "$ref" : "#/components/schemas/Usul"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kits/{sha256}/kit.wav" : {
+      "get" : {
+        "tags" : [ "kits" ],
+        "summary" : "All sounds of a kit, one after another",
+        "operationId" : "sounds",
+        "parameters" : [ {
+          "name" : "sha256",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "audio/wav" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No stored beat uses this kit",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kits/{sha256}/kit.json" : {
+      "get" : {
+        "tags" : [ "kits" ],
+        "summary" : "Which sounds a kit has and where they are in kit.wav",
+        "operationId" : "description",
+        "parameters" : [ {
+          "name" : "sha256",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No stored beat uses this kit",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
                 }
               }
             }
@@ -210,6 +381,45 @@
               "text/event-stream" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/SseEmitter"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/edit" : {
+      "get" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Get the events and sound controls that were saved for an edited beat",
+        "description" : "Exists for a failed job too, so it can be sent again.",
+        "operationId" : "savedEdit",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "What was sent",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BeatEdit"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such beat, or it was generated",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
                 }
               }
             }
@@ -447,6 +657,15 @@
           "modelVersion" : {
             "type" : "string"
           },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The beat that was edited. Missing for a generated beat."
+          },
+          "editable" : {
+            "type" : "boolean",
+            "description" : "False: another model version made it, so an edit would sound different."
+          },
           "createdAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -469,7 +688,7 @@
             }
           }
         },
-        "required" : [ "artifacts", "attempt", "bars", "createdAt", "density", "groove", "id", "modelVersion", "seed", "state", "tempo", "updatedAt", "usulId", "variation", "verifiedByMusician", "version" ]
+        "required" : [ "artifacts", "attempt", "bars", "createdAt", "density", "editable", "groove", "id", "modelVersion", "seed", "state", "tempo", "updatedAt", "usulId", "variation", "verifiedByMusician", "version" ]
       },
       "Tempo" : {
         "type" : "object",
@@ -484,6 +703,120 @@
           }
         },
         "required" : [ "bpm", "unit" ]
+      },
+      "BeatEdit" : {
+        "type" : "object",
+        "properties" : {
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BeatEvent"
+            },
+            "maxItems" : 1024,
+            "minItems" : 1
+          },
+          "mix" : {
+            "$ref" : "#/components/schemas/BeatMix"
+          }
+        },
+        "required" : [ "events", "mix" ]
+      },
+      "BeatEvent" : {
+        "type" : "object",
+        "description" : "One stroke. It sounds at gridTick + offset.",
+        "properties" : {
+          "gridTick" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Place on the grid, a multiple of 20. A quarter note has 480 ticks, so 16th notes are 120 ticks apart.",
+            "example" : 480,
+            "maximum" : 17260,
+            "minimum" : 0
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Timing away from the grid",
+            "example" : 0,
+            "maximum" : 59,
+            "minimum" : -59
+          },
+          "stroke" : {
+            "$ref" : "#/components/schemas/Stroke"
+          },
+          "role" : {
+            "$ref" : "#/components/schemas/Role"
+          },
+          "velocity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 100,
+            "maximum" : 127,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "gridTick", "offset", "role", "stroke", "velocity" ]
+      },
+      "BeatMix" : {
+        "type" : "object",
+        "description" : "Sound controls. Strokes that are not listed are neutral.",
+        "properties" : {
+          "darbukaSemitones" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "Tuning of the whole darbuka, in half steps",
+            "example" : 0,
+            "maximum" : 6,
+            "minimum" : -6
+          },
+          "strokes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StrokeMix"
+            },
+            "maxItems" : 8,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "darbukaSemitones", "strokes" ]
+      },
+      "Role" : {
+        "type" : "string",
+        "description" : "user: added by a person",
+        "enum" : [ "anchor", "optional", "fill", "user" ]
+      },
+      "Stroke" : {
+        "type" : "string",
+        "enum" : [ "dum", "tek", "ka", "kick", "snare", "clap", "closed_hat", "open_hat" ]
+      },
+      "StrokeMix" : {
+        "type" : "object",
+        "properties" : {
+          "stroke" : {
+            "$ref" : "#/components/schemas/Stroke"
+          },
+          "gainDb" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "Added to the level of the kit, in half steps",
+            "example" : 0,
+            "maximum" : 6,
+            "minimum" : -24
+          },
+          "semitones" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "Tuning, in half steps",
+            "example" : 0,
+            "maximum" : 6,
+            "minimum" : -6
+          },
+          "muted" : {
+            "type" : "boolean",
+            "description" : "Left out of the MIDI and the WAV file"
+          }
+        },
+        "required" : [ "gainDb", "muted", "semitones", "stroke" ]
       },
       "TempoRange" : {
         "type" : "object",

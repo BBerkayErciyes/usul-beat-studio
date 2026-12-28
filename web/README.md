@@ -1,6 +1,7 @@
 # Web
 
-The studio: React, TypeScript and Vite. Design: [docs/design/phase-4a-web.md](../docs/design/phase-4a-web.md).
+The studio: React, TypeScript and Vite. Design: [the studio](../docs/design/phase-4a-web.md),
+[editing](../docs/design/phase-4b-editing.md).
 
 ```
 npm ci
@@ -15,12 +16,15 @@ npm run build
 | Directory | Content |
 | --- | --- |
 | `src/api` | API client behind the interface `BeatApi`, events, queries. `schema.ts` and `limits.ts` are generated |
-| `src/beat` | Meter, bars and strokes, and the MIDI reader. No React |
-| `src/audio` | The loop player |
-| `src/settings` | The form. The start values are in `defaults.ts` |
-| `src/studio` | The page |
+| `src/beat` | Meter, bars and strokes, the MIDI reader, and the edit with its history. No React |
+| `src/audio` | The loop player, the preview mixer, clicks and latency |
+| `src/settings` | The form, and the keys for playing. The start values are in `defaults.ts` |
+| `src/studio` | The page. `edit` is the edit view |
 | `src/i18n` | English and Turkish texts |
 | `e2e` | Browser tests and screenshots |
+
+`src/audio/preview.ts` and `src/audio/pitch.ts` repeat the arithmetic of `worker/src/usul_worker/sampler.py` and
+`pitch.py`. Change them together. `e2e/edit.spec.ts` compares the results.
 
 After a change of the API, copy `backend/target/openapi/backend.v1.json` to `contracts/openapi` and run
 `npm run api`.

@@ -1,0 +1,237 @@
+.grid {
+  --row: 26px;
+  --step: 24px;
+  display: grid;
+  gap: 14px;
+  padding: 12px 24px 20px;
+  overflow-x: auto;
+  background: var(--skin);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: max-content repeat(var(--bars), minmax(calc(var(--steps) * var(--step)), 1fr));
+  gap: 0 6px;
+}
+
+/* The names stay while the bars scroll sideways. */
+.labels {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  padding: 34px 6px 0 0;
+  background: var(--skin);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--row);
+}
+
+.label svg {
+  flex: none;
+  width: 20px;
+}
+
+.label kbd {
+  margin-left: auto;
+  min-width: 18px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.row[data-quiet] .mark,
+.label[data-quiet] svg {
+  opacity: 0.25;
+}
+
+.label[data-quiet] [data-label] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.bar {
+  position: relative;
+  min-width: 0;
+}
+
+.number {
+  display: block;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+}
+
+.number:hover {
+  text-decoration: underline;
+}
+
+.number[aria-pressed='true'] {
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.hoop {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  margin-bottom: 4px;
+  padding-right: 3px;
+}
+
+.hoop i {
+  flex-basis: 0;
+  background: var(--petrol);
+}
+
+.hoop i[data-lit] {
+  background: var(--brass);
+}
+
+.rows {
+  position: relative;
+}
+
+.group {
+  position: absolute;
+  inset-block: 0;
+}
+
+.group[data-lit] {
+  background: var(--brass-pale);
+}
+
+.cursor {
+  position: absolute;
+  inset-block: 0;
+  width: calc(100% / var(--steps));
+  background: var(--brass-pale);
+  box-shadow: inset 0 0 0 2px var(--brass);
+}
+
+.row {
+  position: relative;
+  height: var(--row);
+  border-bottom: 1px solid var(--rule);
+}
+
+:not([data-trap]) + .row[data-trap],
+:not([data-trap]) + .label[data-trap] {
+  margin-top: 8px;
+}
+
+.cell {
+  position: absolute;
+  inset-block: 0;
+  width: calc(100% / var(--steps));
+  padding: 0;
+  border: 0;
+  border-left: 1px solid color-mix(in srgb, var(--rule) 45%, transparent);
+  background: none;
+  touch-action: manipulation;
+  /* Moving with the arrows must not hide the cell under the bar or the names. */
+  scroll-margin: 130px 24px 70px 130px;
+}
+
+.cell[data-line] {
+  border-left-color: var(--rule);
+}
+
+.cell[data-group-start] {
+  border-left-color: var(--muted);
+}
+
+/* A hit between two steps lies over them, half as wide. */
+.cell[data-between] {
+  z-index: 1;
+  width: calc(50% / var(--steps));
+  border-left: 0;
+}
+
+.cell:hover {
+  background: color-mix(in srgb, var(--brass) 45%, transparent);
+}
+
+.cell:focus-visible {
+  z-index: 2;
+  outline-offset: -2px;
+}
+
+.mark {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  display: block;
+  width: var(--row);
+  margin-left: calc(var(--row) / -2);
+  /* The groove, in parts of a step. */
+  translate: calc(var(--shift) * 24px) 0;
+  pointer-events: none;
+}
+
+.mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.playhead {
+  position: absolute;
+  inset-block: -4px 0;
+  z-index: 1;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--petrol);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.playhead[data-on] {
+  visibility: visible;
+}
+
+@media (max-width: 699px) {
+  .grid {
+    padding: 12px;
+  }
+
+  .labels {
+    font-size: 13px;
+  }
+
+  .label {
+    gap: 2px;
+  }
+
+  .label svg {
+    width: 16px;
+  }
+
+  .label kbd {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mark {
+    transition: transform 0.25s ease-out;
+  }
+
+  .mark[data-hit] {
+    transform: scale(1.35);
+    transition-duration: 0s;
+  }
+}

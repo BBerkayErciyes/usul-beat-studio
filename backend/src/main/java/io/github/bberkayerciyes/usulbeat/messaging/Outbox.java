@@ -27,13 +27,26 @@ public class Outbox {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void add(BeatRequest request) {
+    add(request.jobId(), MessageTypes.REQUESTED, settings(request));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void add(RenderRequest request) {
+    Map<String, Object> payload = settings(request.origin());
+    payload.put("parentJobId", request.parentJobId().toString());
+    payload.put("events", request.edit().events());
+    payload.put("mix", request.edit().mix());
+    add(request.origin().jobId(), MessageTypes.RENDER_REQUESTED, payload);
+  }
+
+  private void add(UUID jobId, String type, Map<String, Object> payload) {
     UUID messageId = UUID.randomUUID();
     jdbc.sql("INSERT INTO outbox (message_id, job_id, type, body) VALUES (?, ?, ?, ?)")
-        .params(messageId, request.jobId(), MessageTypes.REQUESTED, body(messageId, request))
+        .params(messageId, jobId, type, body(messageId, jobId, type, payload))
         .update();
   }
 
-  String body(UUID messageId, BeatRequest request) {
+  private static Map<String, Object> settings(BeatRequest request) {
     Map<String, Object> payload = new LinkedHashMap<>();
     payload.put("usulId", request.usulId());
     payload.put("bpm", request.bpm());
@@ -43,12 +56,15 @@ public class Outbox {
     payload.put("groove", request.groove());
     payload.put("seed", request.seed());
     payload.put("modelVersion", request.modelVersion());
+    return payload;
+  }
 
+  private String body(UUID messageId, UUID jobId, String type, Map<String, Object> payload) {
     Map<String, Object> message = new LinkedHashMap<>();
     message.put("messageId", messageId.toString());
-    message.put("type", MessageTypes.REQUESTED);
+    message.put("type", type);
     message.put("occurredAt", Instant.now().truncatedTo(ChronoUnit.MILLIS).toString());
-    message.put("jobId", request.jobId().toString());
+    message.put("jobId", jobId.toString());
     message.put("payload", payload);
     return json.writeValueAsString(message);
   }

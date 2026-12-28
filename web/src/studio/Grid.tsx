@@ -45,7 +45,7 @@ export function Grid({ timeline, notes, clock, startBar, onStartBar }: Props) {
             {rows.map((stroke) => (
               <div key={stroke} className={styles.label} data-trap={isTrap(stroke) || undefined}>
                 <MarkIcon stroke={stroke} velocity={100} />
-                {t.strokes[stroke]}
+                <span data-label>{t.strokes[stroke]}</span>
               </div>
             ))}
           </div>
@@ -122,7 +122,7 @@ function Bar({ bar, rows, timeline, notes, isStart, onStart }: BarProps) {
           />
         ))}
         {rows.map((stroke) => (
-          <div key={stroke} className={styles.row} data-trap={isTrap(stroke) || undefined}>
+          <div key={stroke} className={styles.row} data-row={stroke} data-trap={isTrap(stroke) || undefined}>
             {notes
               .filter((note) => note.stroke === stroke)
               .map((note) => (

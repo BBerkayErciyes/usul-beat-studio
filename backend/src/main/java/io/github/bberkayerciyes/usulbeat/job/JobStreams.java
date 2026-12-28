@@ -123,7 +123,7 @@ class JobStreams implements DisposableBean {
             SseEmitter.event()
                 .id(Long.toString(job.version()))
                 .name("state")
-                .data(JobView.of(job, service.isVerified(job))));
+                .data(JobView.of(job, service.isVerified(job), service.isEditable(job))));
         if (job.state().isTerminal()) {
           remove(this);
           emitter.complete();

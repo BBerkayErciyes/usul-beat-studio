@@ -13,15 +13,17 @@ from uuid import uuid4
 
 import pika
 import pytest
-from job_requests import request_message
+from beats import DARBUKA, make_beat
+from job_requests import render_message, request_message
 from pydantic import SecretStr
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import HttpWaitStrategy, LogMessageWaitStrategy
 
 from usul_worker import service as service_module
 from usul_worker.config import Settings
-from usul_worker.export import EncodedBeat
+from usul_worker.export import EncodedBeat, encode_beat
 from usul_worker.job import JobError
+from usul_worker.kit_bundle import bundle
 from usul_worker.sampler import Sampler
 from usul_worker.service import EXCHANGE, REQUEST_QUEUE, Service
 from usul_worker.storage import S3Store
@@ -190,6 +192,26 @@ def test_request_becomes_files_and_events(broker, start, settings):
         assert (len(content), sha256(content).hexdigest()) == (artifact["sizeBytes"], artifact["sha256"])
 
 
+def test_edited_beat_is_rendered_and_the_kit_is_stored_once(broker, start, settings, kit):
+    broker.declare_requests()
+    start()
+    original = encode_beat(make_beat(DARBUKA), Sampler(kit))
+    for _ in range(2):
+        message = render_message(make_beat(DARBUKA))
+        broker.send(message)
+        events = broker.events_until("completed")
+        assert steps(events) == ["RENDERING", "completed"]
+        assert events[-1]["payload"]["artifacts"]["wav"]["sha256"] == sha256(original.wav).hexdigest()
+
+    s3 = S3Store(settings)._s3
+    files = {name: f"kits/{kit.sha256}/{name}" for name in ("kit.json", "kit.wav")}
+    stored = {
+        name: s3.get_object(Bucket=settings.s3_bucket, Key=key)["Body"].read() for name, key in files.items()
+    }
+    expected = bundle(kit)
+    assert stored == {"kit.json": expected.description, "kit.wav": expected.wav}
+
+
 def test_same_request_twice_is_rendered_once(broker, start, kit):
     broker.declare_requests()
     sampler = SlowSampler(kit, 0)
@@ -231,6 +253,9 @@ class FailingStore:
 
     def save(self, job_id, beat):
         return self._store.save(job_id, beat)
+
+    def keep_kit(self, kit):
+        self._store.keep_kit(kit)
 
 
 def test_transient_errors_are_retried_with_a_rising_delay(broker, start, settings):
