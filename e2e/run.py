@@ -340,7 +340,7 @@ def hundred_jobs(stack: Stack) -> str:
     deadline = time.monotonic() + 240
     while (done := int(stack.sql(finished))) < len(jobs):
         expect(time.monotonic() < deadline, f"all jobs end, {done} did")
-        # Only when it has finished some jobs since the last kill. A worker that still starts has no job to lose.
+        # Only after some more jobs are done. A worker that is still starting has no job to lose.
         if kills < 5 and done >= done_at_kill + 10:
             stack.compose("exec", "-T", "worker", "python", "-c", KILL_WORKER, check=False)
             kills, done_at_kill = kills + 1, done
