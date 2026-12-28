@@ -197,11 +197,11 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
             <dt>{t.tempo}</dt>
             <dd>
               {job.tempo.bpm} {t.perMinute[job.tempo.unit]}
+              {/* No row of its own, the grid below needs the height. */}
+              <span>
+                <strong>{t.kit}</strong> <span>{t.kits[job.kit] ?? job.kit}</span>
+              </span>
             </dd>
-          </div>
-          <div>
-            <dt>{t.kit}</dt>
-            <dd>{t.kits[job.kit] ?? job.kit}</dd>
           </div>
           <div>
             <dt>{t.settings}</dt>
