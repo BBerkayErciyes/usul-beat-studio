@@ -1,7 +1,19 @@
-import { defineConfig } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test'
 
 const PORT = process.env.DEMO_PORT ?? '15176'
 const PATH = '/some/path/'
+
+// The WebKit of Playwright for Windows has no Web Audio, so it can neither render nor play a beat. It runs on Linux
+// and macOS only, in CI on Linux.
+const HAS_WEBKIT_AUDIO = process.platform !== 'win32'
+if (!HAS_WEBKIT_AUDIO && !process.env.TEST_WORKER_INDEX) {
+  console.warn('The WebKit projects are left out: Playwright WebKit has no Web Audio on Windows.')
+}
+const webkit = [
+  { name: 'webkit', testMatch: 'demo.spec.ts', grep: /@core/, use: devices['Desktop Safari'] },
+  // Firefox cannot pretend to be a phone, so the two phones are Chromium and WebKit.
+  { name: 'webkit-phone', testMatch: 'phone.spec.ts', use: devices['iPhone 13'] },
+]
 
 /** The static demo, without any backend and under a sub path. Needs `npm run build:demo` first. */
 export default defineConfig({
@@ -14,10 +26,20 @@ export default defineConfig({
   reporter: 'list',
   outputDir: 'test-results/demo',
   use: { baseURL: `http://127.0.0.1:${PORT}${PATH}`, trace: 'retain-on-failure' },
+  // Chromium runs everything. Firefox and WebKit run the core set, which keeps the time of CI short.
   projects: [
     { name: 'demo', testMatch: 'demo.spec.ts' },
     // The tests of the full system that need no backend.
     { name: 'shared', testMatch: /(playing|sound|layout)\.spec\.ts/, grepInvert: /in the WAV file|the whole way/ },
+    { name: 'phone', testMatch: 'phone.spec.ts', use: devices['Pixel 7'] },
+    {
+      name: 'firefox',
+      testMatch: 'demo.spec.ts',
+      grep: /@core/,
+      // Chromium without a window is mute, Firefox is not.
+      use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'media.volume_scale': '0.0' } } },
+    },
+    ...(HAS_WEBKIT_AUDIO ? webkit : []),
   ],
   webServer: {
     command: `node scripts/serve-demo.mjs --port ${PORT} --path ${PATH}`,
