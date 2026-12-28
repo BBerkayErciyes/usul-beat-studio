@@ -48,7 +48,8 @@ jobs:
           working-directory: ${{ matrix.project }}
           enable-cache: true
           cache-dependency-glob: ${{ matrix.project }}/uv.lock
-      - run: uv sync --locked
+      # ml: PyTorch for the test that compares the integer model with the network.
+      - run: uv sync --locked ${{ matrix.project == 'ml' && '--group train' || '' }}
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv run --locked pytest
