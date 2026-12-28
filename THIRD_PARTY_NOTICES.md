@@ -6,12 +6,15 @@ themselves. The static demo serves all of them in one file, `THIRD_PARTY_NOTICES
 
 ## Sounds
 
-Two kits are cut from recordings. The other kits and all trap drums are synthesized by this project.
+Two kits are cut from recordings. The other kits and the trap drums of the studio are synthesized by this project.
+The rap sound test uses recorded one-shots.
 
 | Recording | Used in | License |
 | --- | --- | --- |
 | Darbuka from [FreePats World Percussion](https://github.com/freepats/world-percussion) by Xavimart, Gonzalo and Roberto | `darbuka-dry` | CC0 1.0 |
 | Darbuka from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios LLC | `darbuka-deep` | CC0 1.0 |
+| Drum and percussion one-shots from [Sonic Pi](https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples), originally from Freesound | rap sound test | CC0 1.0 |
+| Claps and grand piano from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | rap sound test | CC0 1.0 |
 
 Commits, checksums and what was read: [data/manifest.yaml](data/manifest.yaml). CC0 asks for no credit, it is given
 anyway.

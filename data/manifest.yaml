@@ -75,3 +75,66 @@ sources:
       7f9e4b50cf48d03092cbcb8091c77bc67cd81409. LICENSE is the text of CC0 1.0, and the README names commercial use.
       44.1 kHz stereo, two dynamic levels with two takes each. Used for the kit darbuka-deep: Darbuka_1 is the dum,
       Darbuka_2 is the tek. The strokes 3 to 5 of the folder are not used, and none is documented as a ka.
+
+  - name: Sonic Pi samples (CC0 drum and percussion one-shots)
+    url: https://github.com/sonic-pi-net/sonic-pi/tree/308b0d89a9dfd7d02c2af66319b744ef3b310a7b/etc/samples
+    license: CC0-1.0
+    commercial_use: true
+    attribution: >-
+      Drum and percussion sounds distributed with Sonic Pi, recorded or made by Freesound users and released under
+      CC0 1.0. CC0 asks for no credit, it is given anyway.
+    checksum: sha256:a00f80384b676e2693173711955037b5cb67a994be15aef1e11ff512057c60eb
+    files:
+      etc/samples/README.md: sha256:8f0bf923d8669fa3c9b04d84224285583aa7f98023e2ab8bfcafb6cbf3f7e2e2
+      etc/samples/bd_haus.flac: sha256:b9aa2aa81a8ccabc1a93763e689587447860497a661ed03ba3f9bd6c06e99346
+      etc/samples/bd_zome.flac: sha256:3bc806a8eda258b305ff7183785a56b45769cb41d6f5459f90b18639d78220ac
+      etc/samples/drum_splash_hard.flac: sha256:4a050000a71b313c449580b98b48d7c3a808eabfeccdffcf8dc35071d665a679
+      etc/samples/glitch_perc3.flac: sha256:413ba39bebeaa7824e75be85561efb08303e1e4b7f03d45dc6461eaf3692a020
+      etc/samples/glitch_perc4.flac: sha256:56bf863693fb16b65225983148bedfb91b9aa168a94f4df83ded08f912b9e41f
+      etc/samples/glitch_perc5.flac: sha256:ce02f617f21cc40a9b886097d50f45fe895ba98161a11e21cea2dcf1f64c0785
+      etc/samples/hat_cats.flac: sha256:df3c99c42156b82df1209d9e91ff022ff5d2ee6f70d15911b7cdd06409124692
+      etc/samples/hat_gem.flac: sha256:5ebd6917141788333711253448f5d7f58eba50058eb70bab3d51cf00d4f390d7
+      etc/samples/hat_mess.flac: sha256:8263ce5a63851888df819c436dd36c0d7d97ac8742018f0a93e8ed0578fa0f3c
+      etc/samples/hat_star.flac: sha256:e02b72878188621b8181772be7195078c32ee416ed3e0bbbd91cc744dd3ed10a
+      etc/samples/perc_snap2.flac: sha256:03242155cc005d9ffa6236b7841d389bb6d03280c5cc9c0e2ebc05e8c916c425
+      etc/samples/sn_dolf.flac: sha256:88d04c0cf427f1af163479edb9d6477b95d0db0a790633cb87bbd3f3430207c7
+      etc/samples/sn_dub.flac: sha256:165ddba961a14430ae6bbc0fad465d975c9b0b28a454c89076ab4d21b0f4613b
+    notes: |-
+      Read on 2026-12-28: the sample README of the repository at this commit, and the Freesound page of each file,
+      which shows CC0 1.0 and a description in which the uploader says or implies that the sound is their own. CC0 is
+      the uploader's statement and does not prove it. Left out on purpose: files named after a drum machine or a band.
+      Source page of each file:
+      bd_haus https://freesound.org/people/Rodrigo%20The%20Mad/sounds/137722/
+      bd_zome https://freesound.org/people/Dolfeus/sounds/55231/
+      sn_dolf https://freesound.org/people/Dolfeus/sounds/57534/
+      sn_dub https://freesound.org/people/Adriak909/sounds/173142/
+      perc_snap2 https://freesound.org/people/Peram/sounds/158615/
+      hat_star https://freesound.org/people/IanStarGem/sounds/269720/
+      hat_gem https://freesound.org/people/IanStarGem/sounds/273186/
+      hat_mess https://freesound.org/people/cabled_mess/sounds/363130/
+      hat_cats https://freesound.org/people/TheEndOfACycle/sounds/674293/
+      drum_splash_hard https://freesound.org/people/menegass/sounds/100060/
+      glitch_perc3 https://freesound.org/people/hullum/sounds/415554/
+      glitch_perc4 https://freesound.org/people/hullum/sounds/415553/
+      glitch_perc5 https://freesound.org/people/hullum/sounds/415552/
+
+  - name: Versilian Community Sample Library (claps and grand piano)
+    url: https://github.com/sgossner/VCSL/tree/7f9e4b50cf48d03092cbcb8091c77bc67cd81409
+    license: CC0-1.0
+    commercial_use: true
+    attribution: >-
+      Claps and grand piano from the Versilian Community Sample Library by Versilian Studios LLC, CC0 1.0. CC0 asks for
+      no credit, it is given anyway.
+    checksum: sha256:94df5d3f07e7c91a8e73b7f36ad946c251061a06a1a0fed7c3be1cfcd1d868e7
+    files:
+      Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_C4_vl2_rr1.wav: sha256:9c2020587943a86dec7a8b7178cdac1c254c4f3dfc016bb27acdef1af292827f
+      Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_C5_vl2_rr1.wav: sha256:167d625aeb78f0d64491d6cb8b0436302f63bd0dd4c2e21180460ef568e4faea
+      Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_E4_vl2_rr1.wav: sha256:df2dcee59e5a5d4f8a816eec041e876eab901ac4aa60c408fe82f873cb292bb5
+      Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_E5_vl2_rr1.wav: sha256:1c6d4ab5b8298a0b0858dab0d01d08af3cbc580c941fa4b2eff7ba76ff51f947
+      Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_G#4_vl2_rr1.wav: sha256:5af09c48cb511796a5c526aa4efdac6257c7525656a673a20c22d2d420fa589f
+      Idiophones/Struck Idiophones/Claps/Clap_rr1.wav: sha256:4c9f3fe4a34733b9be6ed9ce5e5aad48b19c1029ae9c6dd1b96294a847539e3f
+      Idiophones/Struck Idiophones/Claps/Clap_rr3.wav: sha256:e8c13dc41f31b479f8e3ec49e9dfc49c17d299cce36eedb657fe170f0e6fcb44
+      LICENSE: sha256:a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499
+    notes: >-
+      LICENSE (CC0 1.0) and README read at this commit on 2026-12-28. The library is published as a whole under CC0, it
+      has no page per file. Claps and soft piano notes without pedal.

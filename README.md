@@ -197,7 +197,8 @@ where the WebKit of Playwright has no Web Audio.
 | --- | --- | --- |
 | Dry darbuka | [FreePats World Percussion](https://github.com/freepats/world-percussion) by Xavimart, Gonzalo and Roberto | CC0 1.0 |
 | Deep darbuka | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios LLC | CC0 1.0 |
-| Electronic darbuka, all drum kit sounds | Synthesized by this project | |
+| Electronic darbuka, all drum kit sounds of the studio | Synthesized by this project | |
+| One-shots of the rap sound test | [Sonic Pi](https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples) (from Freesound), Versilian Community Sample Library | CC0 1.0 |
 
 The learned drum model is trained on the Groove MIDI Dataset by Google LLC, CC BY 4.0.
 
