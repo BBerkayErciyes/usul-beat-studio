@@ -71,13 +71,50 @@ cd web
 npm ci
 npm run build:demo     # needs uv, writes dist-demo
 npm run serve:demo     # http://127.0.0.1:15175
-npm run test:demo      # Playwright on the static files, needs uv for the comparison
+npm run test:demo      # Playwright on the static files, needs uv for the comparison and all three browsers
 ```
 
 `DEMO_SETS=30 npm run test:demo` compares 72 beats instead of 24.
 
+## Browsers
+
+CI runs on Linux, one job for each browser. The versions are those of the pinned Playwright.
+
+| Job | Tests |
+| --- | --- |
+| Chromium | All of `demo.spec.ts`, `playing.spec.ts`, `sound.spec.ts`, `layout.spec.ts`, and `phone.spec.ts` as a Pixel 7 |
+| Firefox | The core set, tagged `@core` in `demo.spec.ts` |
+| WebKit | The core set, and `phone.spec.ts` as an iPhone 13 |
+
+The core set: Python gets ready, the same MIDI bytes as the worker, a 9/8 beat, a 4/4 beat and one with learned drums
+made, played, edited, saved, reloaded and downloaded, a failed load, and no overlapping texts at three widths.
+`phone.spec.ts` does the same way with taps only.
+
+"Played" means that the line on the grid moves and that the browser's audio engine sends a signal to its output. The test
+measures the signal and then mutes it.
+
+A headless browser cannot show:
+
+- that a person hears anything: device, volume, the silent switch of an iPhone, Bluetooth
+- that audio is allowed to start. The autoplay rules of a test browser are not those of a visitor's
+- whether the sound stutters, or the line matches it by ear
+- memory and speed of a real phone, a locked screen, another app taking the audio
+- how a finger hits a cell. The cells of a phone are about 24 px, the smallest size WCAG 2.2 allows
+- Safari. WebKit on Linux has another audio backend, another download and another storage than Safari
+
+Notes on the test browsers:
+
+- Playwright WebKit for Windows has no Web Audio, so the WebKit projects run on Linux and macOS only.
+- Firefox starts no audio clock without a sound device. CI gives it a PulseAudio output that drops the sound.
+- The keyboard tests of `playing.spec.ts` press keys in real time and are not in the core set. Run by hand in Firefox on
+  Windows, one of them sometimes misses its moment and times out.
+
+Found by these tests: Firefox takes the output latency off both values of `getOutputTimestamp`, so a recorded hit was
+placed late by that latency, about 30 ms on the test machine and more with Bluetooth. `LoopPlayer.heardAt` now limits the
+answer by the audio clock.
+
 ## Limits
 
-- Tested in Chromium only. Firefox, Safari and phones are open, see [the checklist](../validation/release-checklist.md).
+- Real phones, Safari and listening are open, see [the checklist](../validation/release-checklist.md).
 - Nobody has listened to the demo yet. That its samples match the worker's says nothing about how a beat sounds.
 - After an update of a kit's files, an old beat of the same browser cannot find its sounds.
