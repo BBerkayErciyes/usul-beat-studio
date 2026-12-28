@@ -1,10 +1,11 @@
 # Backend
 
-Spring Boot modular monolith with the job API. Design: [docs/design/phase-3-jobs.md](../docs/design/phase-3-jobs.md).
+Spring Boot modular monolith with the job API. Design: [docs/design/phase-3-jobs.md](../docs/design/phase-3-jobs.md),
+edits: [docs/design/phase-4b-editing.md](../docs/design/phase-4b-editing.md).
 
 | Path | Content |
 | --- | --- |
-| `/api/v1` | Usuls, jobs, event streams, artifacts |
+| `/api/v1` | Usuls, jobs, edits of a beat, event streams, artifacts, kits |
 | `/swagger-ui.html`, `/v3/api-docs` | API description |
 | `/actuator/health`, `/actuator/prometheus` | Health and metrics |
 

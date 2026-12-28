@@ -8,8 +8,15 @@ bars](docs/screenshots/ready-9-8-1440.png)
 The drum is a darbuka seen from above. A dum is drawn near the middle and a tek at the rim, where they are played,
 and the hoop is cut into the beat groups. The grid below is the same hoop, unrolled eight times.
 
-**Status: early development.** Beats are generated with fixed rules and synthesized sounds. They can be played and
-downloaded, but not edited yet. See the [roadmap](docs/roadmap.md).
+**Status: early development.** Beats are generated with fixed rules and synthesized sounds. They can be played, edited
+and downloaded. See the [roadmap](docs/roadmap.md).
+
+![The edit view with a 4/4 beat: play and record at the top, the strokes as a grid of cells, volume and tuning on the
+right](docs/screenshots/edit-1440.png)
+
+A finished beat can be changed stroke by stroke, with the mouse, by touch, or played from the computer keyboard over
+the running loop. Volume and tuning can be set for each instrument. The browser mixes the loop with the same sounds
+as the server, so a change is heard at once. An edit is saved as a new beat, and the original stays.
 
 The patterns come from published sources, listed in [the design note](docs/design/phase-1-generator.md#pattern-sources).
 No musician has reviewed them yet. The studio says so, and the API has the flag `verifiedByMusician: false`.
@@ -24,11 +31,11 @@ flowchart LR
   web["web<br/>React, Vite"] -->|"POST job"| backend["backend<br/>Spring Boot"]
   backend -->|SSE| web
   backend <-->|"jobs + outbox"| db[(PostgreSQL)]
-  backend -->|"beat.job.requested"| mq{{RabbitMQ}}
+  backend -->|"beat.job.requested, beat.render.requested"| mq{{RabbitMQ}}
   mq --> worker["worker<br/>Python"]
   worker -->|"progressed, completed, failed"| mq
   mq --> backend
-  worker -->|"MIDI, WAV"| s3[(SeaweedFS, S3 API)]
+  worker -->|"MIDI, WAV, kit"| s3[(SeaweedFS, S3 API)]
   backend -->|read| s3
   ml["ml<br/>training, offline"] -.->|"model weights"| worker
 ```
@@ -119,7 +126,7 @@ cd backend; .\mvnw.cmd verify     # needs Docker, does not use the Compose servi
 cd worker;  uv run ruff check .; uv run pytest
 cd ml;      uv run ruff check .; uv run pytest; uv run usul-ml-check-manifest
 cd web;     npm run lint; npm test; npm run build
-python e2e/run.py                 # from the root. The real stack with own ports and data, about 6 minutes
+python e2e/run.py                 # from the root. The real stack with own ports and data, about 10 minutes
 ```
 
 The end to end tests also open the studio in a browser. Once before the first run:

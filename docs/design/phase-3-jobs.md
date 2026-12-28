@@ -110,7 +110,7 @@ model version that is not its own.
 
 | Queue | Bound to | Retry delay | Limit |
 | --- | --- | --- | --- |
-| `usul.worker.requests` | `beat.job.requested.v2` | `failed`: 5 s, 10 s, 15 s, ... up to 60 s | 5 deliveries |
+| `usul.worker.requests` | `beat.job.requested.v2`, since phase 4b also `beat.render.requested.v1` | `failed`: 5 s, 10 s, 15 s, ... up to 60 s | 5 deliveries |
 | `usul.backend.events` | the three worker events | `all`: 1 s and rising | 10 counted deliveries |
 | `usul.dead-letters` | dead letters of both | `all`: 1 s | none |
 

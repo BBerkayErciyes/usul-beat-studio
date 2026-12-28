@@ -2,20 +2,20 @@
 
 This describes the target design. What exists today: the rule based generator with a sampler
 ([design](design/phase-1-generator.md)), the job API, messaging and storage around it
-([design](design/phase-3-jobs.md)), and the web studio ([design](design/phase-4a-web.md)). There is no trained
-groove model, and beats cannot be edited yet. The [roadmap](roadmap.md) says when the rest is built.
+([design](design/phase-3-jobs.md)), the web studio ([design](design/phase-4a-web.md)) and editing
+([design](design/phase-4b-editing.md)). There is no trained groove model yet. The [roadmap](roadmap.md) says when the rest is built.
 
 ## Components
 
 | Component | Responsibility |
 | --- | --- |
-| `web` | Starts jobs, shows progress, plays the result and shows its strokes. Editing comes later. The container serves the page and passes `/api` to the backend on the same origin |
+| `web` | Starts jobs, shows progress, plays the result and shows its strokes. Edits a beat and mixes its preview. The container serves the page and passes `/api` to the backend on the same origin |
 | `backend` | Job API, job state, outbox, SSE. The only component that writes to PostgreSQL |
-| `worker` | Turns a job into MIDI and WAV. Has no database access |
+| `worker` | Turns a job into MIDI and WAV: it generates a pattern, or takes the events of an edited beat. Has no database access |
 | `ml` | Offline: dataset preparation, training, evaluation. Produces model weights for the worker |
 | PostgreSQL | Jobs, outbox, inbox, dead letters. Source of truth for job state |
 | RabbitMQ | Transport between backend and worker |
-| SeaweedFS | Artifacts, through its S3 API only |
+| SeaweedFS | Artifacts and the sounds of the kits, through its S3 API only |
 
 Backend modules, checked by a test (`ModuleStructureTest`):
 
@@ -71,6 +71,26 @@ sequenceDiagram
 After `completed` the browser reads both files through the backend: it plays the WAV file and draws the strokes of
 the MIDI file.
 
+An edited beat takes the same way with another message, `beat.render.requested.v1`. It has the events and the sound
+controls, so the worker skips the generation and the state `GENERATING`. The result is a new job with a `parentId`,
+and the parent never changes. The queue, the retries and the answers are the same.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as Backend
+  participant W as Worker
+  B->>A: GET beat.json of the parent: events, kit checksum
+  B->>A: GET kit.wav and kit.json, once
+  Note over B: edit, and mix the preview
+  B->>A: POST /jobs/{parent}/edits
+  A->>W: beat.render.requested.v1, through outbox and queue
+  W->>A: progressed (RENDERING), completed
+```
+
+The preview uses the sounds that the worker stored, and the rules of its sampler. A test compares both sample by
+sample. See [ADR 0010](adr/0010-preview-in-the-browser.md).
+
 Message formats: [contracts](../contracts/README.md). The web client is generated from the
 [OpenAPI document](../contracts/openapi/backend.v1.json).
 
@@ -80,6 +100,7 @@ Message formats: [contracts](../contracts/README.md). The web client is generate
 stateDiagram-v2
   [*] --> QUEUED
   QUEUED --> GENERATING
+  QUEUED --> RENDERING: edited beat
   GENERATING --> RENDERING
   RENDERING --> GENERATING: retry
   RENDERING --> COMPLETED
@@ -100,7 +121,8 @@ stateDiagram-v2
 
 Each job stores the usul id, tempo, bar count, seed and model version. The model version names a complete
 generator release: rules, weights, usul templates and samples. If any of these changes, the model version
-changes. The same input must give the same MIDI bytes. For WAV this holds only with the same renderer
+changes. For an edited beat the input is its list of
+events and its sound controls. The same input must give the same MIDI bytes. For WAV this holds only with the same renderer
 version and platform, because of floating point differences.
 
 ## Idempotency and retries
@@ -133,6 +155,8 @@ version and platform, because of floating point differences.
 | Job stays in a non-final state too long | A scheduled check in the backend marks it `FAILED` |
 | Backend is down while the page is open | The page says so, keeps the settings and asks again every 3 seconds |
 | Browser loses the SSE connection | It reconnects, and the first event of a stream is always the current state |
+| The sounds for the preview cannot be loaded | Editing and saving still work. The page says that the old sound is heard |
+| A save is sent twice | The idempotency key returns the first job |
 | Message does not match its schema | Not retried. It goes to the dead letter queue, and a known job becomes `FAILED` |
 
 ## Local environment
