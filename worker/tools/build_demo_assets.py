@@ -44,7 +44,7 @@ def write_core(path: Path) -> None:
             sources[f"usul_worker/{file.relative_to(PACKAGE).as_posix()}"] = file
     for library in LIBRARIES:
         for file in files(library) or []:
-            if file.suffix == ".py" or file.name in ("METADATA", "LICENSE"):
+            if file.suffix == ".py" or file.name.startswith(("METADATA", "LICENSE")):
                 sources[file.as_posix()] = Path(str(file.locate()))
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, file in sorted(sources.items()):
@@ -71,6 +71,7 @@ def generator_data() -> dict[str, Any]:
 def page_data() -> dict[str, Any]:
     """What the page asks the backend for in the full system, in the same form."""
     known = catalog()
+    kits = {kit_id: service_kit(kit_id) for kit_id in known.offered}
     return {
         "modelVersion": GENERATOR_VERSION,
         "usuls": [_usul_view(each) for each in playable_usuls()],
@@ -79,17 +80,26 @@ def page_data() -> dict[str, Any]:
             "defaultKit": known.default_kit,
             "defaultPreset": _preset_view(known.preset(known.default_preset)),
             "kits": [
-                {
-                    "id": entry.id,
-                    "offered": True,
-                    "presets": entry.presets,
-                    "sha256": service_kit(entry.id).sha256,
-                }
-                for entry in known.kits.values()
-                if entry.offered
+                {"id": kit_id, "offered": True, "presets": known.kits[kit_id].presets, "sha256": kit.sha256}
+                for kit_id, kit in kits.items()
             ],
         },
+        "kitNames": {
+            kit_id: {"name": kit.name, "version": kit.version, "sha256": kit.sha256}
+            for kit_id, kit in kits.items()
+        },
         "examples": [_example(*values) for values in EXAMPLES],
+        "licenses": _licenses(),
+    }
+
+
+def _licenses() -> dict[str, str]:
+    """License texts of the libraries inside core.zip."""
+    return {
+        f"{library}, {file.name}": file.read_text(encoding="utf-8")
+        for library in LIBRARIES
+        for file in files(library) or []
+        if file.name.startswith("LICENSE")
     }
 
 

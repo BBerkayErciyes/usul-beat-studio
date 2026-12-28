@@ -47,6 +47,8 @@ dist/
 # Node
 node_modules/
 *.tsbuildinfo
+/web/.demo-assets/
+/web/dist-demo/
 /web/test-results/
 /web/playwright-report/
 coverage/
