@@ -29,7 +29,7 @@ export function Stage({ usul, drum, children }: Props) {
           </header>
         )}
         {children}
-        {usul && !usul.verifiedByMusician && <p className={styles.review}>{t.notReviewed}</p>}
+        {usul && !usul.verifiedByMusician && <p className="small-print">{t.notReviewed}</p>}
       </div>
     </section>
   )

@@ -180,6 +180,17 @@ button.number[aria-pressed='true'] {
   }
 }
 
+/* Only an edited beat can use all eight strokes. Its rows are lower, so that both lines fit into 900 px. */
+@media (min-width: 960px) and (max-height: 950px) {
+  .grid:has(.label:nth-child(8)) {
+    --row: 22px;
+  }
+
+  .grid:has(.label:nth-child(8)) :is(.row, .label)[data-trap] {
+    --row: 18px;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .mark {
     transition: transform 0.25s ease-out;

@@ -234,7 +234,7 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
             </a>
           </span>
         </div>
-        {job.parentId && <p>{t.downloadNote}</p>}
+        {job.parentId && <p className="small-print">{t.downloadNote}</p>}
       </Stage>
       <div className={styles.transport}>
         <PlayButton state={state} ready={sound.data !== undefined} onClick={toggle} />

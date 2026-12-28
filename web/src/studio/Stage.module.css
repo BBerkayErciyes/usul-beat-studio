@@ -45,7 +45,7 @@
   max-width: 44ch;
 }
 
-.side > .review {
+.side > :global(.small-print) {
   max-width: 62ch;
   font-size: 14px;
 }

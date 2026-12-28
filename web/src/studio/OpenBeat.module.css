@@ -27,14 +27,16 @@
   font-size: 14px;
 }
 
+/* The names are as wide as the longest one, in every language. */
 .facts {
   display: grid;
-  gap: 4px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 14px;
 }
 
 .facts div {
-  display: grid;
-  grid-template-columns: 82px 1fr;
+  display: contents;
 }
 
 .facts dt {
@@ -44,6 +46,7 @@
 .facts dd {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 0 14px;
   font-variant-numeric: tabular-nums;
 }
@@ -58,4 +61,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 22px;
+}
+
+/* Room for the rows of the grid, see Stage.module.css. */
+@media (min-width: 960px) and (max-height: 950px) {
+  .facts {
+    row-gap: 1px;
+  }
 }

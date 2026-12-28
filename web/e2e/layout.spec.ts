@@ -1,8 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectReady, makeAndOpen } from './page.ts'
+import { button, cell, openEditor, save } from './editor.ts'
+import { expectReady, makeAndOpen, overlappingTexts } from './page.ts'
+import { recordPreviews } from './preview.ts'
 
-/** This seed uses every drum that a generated 4/4 beat can have at once. */
-const MANY_ROWS = 393
+/** This seed uses every drum that a generated 4/4 beat can have at once. It is also a long number. */
+const MANY_ROWS = 4_000_000_000
+const LANGUAGES = ['Türkçe', 'English']
+
+test.beforeEach(({ page }) => recordPreviews(page))
 
 /** Lowest and highest edge of all rows, and the smallest space between a label and the grid. */
 async function measureGrid(page: Page) {
@@ -25,26 +30,65 @@ async function measureGrid(page: Page) {
 test.describe('all rows of all eight bars', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  for (const [rhythm, seed, rows] of [
-    [/9\/8/, 7, 3],
-    [/4\/4/, MANY_ROWS, 7],
-  ] as const) {
-    test(`fit into 1440 x 900 with ${rows} rows`, async ({ page }) => {
-      await page.goto('/')
-      await makeAndOpen(page, { rhythm, seed })
+  async function expectAllRows(page: Page, rows: number) {
+    for (const language of LANGUAGES) {
+      await button(page, language).click()
+      const grid = await measureGrid(page)
+      // Two lines of four bars.
+      expect(grid.rows).toBe(8 * rows)
+      expect(grid.top).toBeGreaterThanOrEqual(0)
+      expect(grid.bottom).toBeLessThanOrEqual(900)
+      expect(grid.space).toBeGreaterThanOrEqual(8)
+      expect(await overlappingTexts(page)).toEqual([])
+    }
+  }
+
+  for (const { name, rhythm, seed, rows, added, rowsAfter } of [
+    { name: '9/8', rhythm: /9\/8/, seed: MANY_ROWS, rows: 3, added: 'ka', rowsAfter: 3 },
+    // No generated beat has a snare next to all the others, so only an edited one has eight rows.
+    { name: '4/4', rhythm: /4\/4/, seed: MANY_ROWS, rows: 7, added: 'snare', rowsAfter: 8 },
+  ]) {
+    test(`fit into 1440 x 900: ${name}, as made, edited, and with other sound settings`, async ({ page }) => {
+      const made = await openEditor(page, rhythm, seed)
+      await button(page, 'Close').click()
       await expectReady(page)
-      for (const language of ['Türkçe', 'English']) {
-        await page.getByRole('button', { name: language }).click()
-        const grid = await measureGrid(page)
-        // Two lines of four bars.
-        expect(grid.rows).toBe(8 * rows)
-        expect(grid.top).toBeGreaterThanOrEqual(0)
-        expect(grid.bottom).toBeLessThanOrEqual(900)
-        expect(grid.space).toBeGreaterThanOrEqual(8)
-      }
+      await expectAllRows(page, rows)
+
+      await button(page, 'Edit').click()
+      await cell(page, added, 120).click()
+      const edited = await save(page, made)
+      await expect(button(page, 'Open the original')).toBeVisible()
+      await expectAllRows(page, rowsAfter)
+
+      await button(page, 'Edit').click()
+      await page.getByLabel('Darbuka tuning').fill('-2')
+      await page.locator('[data-sound="tek"]').getByLabel('Volume').fill('-6.5')
+      await save(page, edited)
+      await expect(page.getByText(/^The MIDI file has the notes only/)).toBeVisible()
+      await expectAllRows(page, rowsAfter)
     })
   }
 })
+
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [390, 844],
+]) {
+  test(`no text lies on another one at ${width} x ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    const made = await openEditor(page, /4\/4/, MANY_ROWS)
+    await page.getByLabel('Darbuka tuning').fill('-5.5')
+    for (const view of ['edit view', 'edited beat']) {
+      for (const language of LANGUAGES) {
+        await button(page, language).click()
+        expect(await overlappingTexts(page), `${view}, ${language}`).toEqual([])
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      }
+      if (view === 'edit view') await save(page, made)
+    }
+  })
+}
 
 for (const [width, height] of [
   [1366, 650],
