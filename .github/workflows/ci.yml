@@ -121,10 +121,21 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # Chromium runs all tests of the demo, Firefox and WebKit a core set. WebKit on Linux is not Safari on an iPhone.
   demo:
-    name: static demo
+    name: static demo (${{ matrix.browser }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            projects: --project demo --project shared --project phone
+          - browser: firefox
+            projects: --project firefox
+          - browser: webkit
+            projects: --project webkit --project webkit-phone
     defaults:
       run:
         working-directory: web
@@ -141,7 +152,7 @@ jobs:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci && npx playwright install --with-deps chromium
+      - run: npm ci && npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run build:demo
       - name: Compare the bytes and use the static files, without a backend
-        run: npm run test:demo
+        run: npm run test:demo -- ${{ matrix.projects }}
