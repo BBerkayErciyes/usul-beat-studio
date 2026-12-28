@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { BeatRequest } from '../api/beatApi.ts'
 import { ApiError } from '../api/errors.ts'
 import { useCreateBeat, useJob, useKits, useRetry, useUsuls } from '../api/queries.ts'
@@ -45,7 +45,7 @@ function showStage() {
   window.scrollTo({ top: 0 })
 }
 
-export function Studio() {
+export function Studio({ introduction }: { introduction?: ReactNode }) {
   const { t, language, setLanguage } = useLanguage()
   const retry = useRetry()
   const usuls = useUsuls()
@@ -177,6 +177,7 @@ export function Studio() {
       </main>
 
       <aside className={styles.side} aria-label={t.settings}>
+        {introduction}
         {usuls.data && settings && (
           <>
             <SettingsPanel

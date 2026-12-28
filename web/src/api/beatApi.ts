@@ -19,7 +19,7 @@ export type JobListener = {
   onError: (error: unknown) => void
 }
 
-/** Everything the page needs from the outside. A static demo can implement it with prerendered files. */
+/** Everything the page needs from the outside. The backend is one source, see httpApi.ts, and the static demo is another, see demo/demoApi.ts. */
 export interface BeatApi {
   listUsuls(signal?: AbortSignal): Promise<readonly Usul[]>
   /** Newest first. */
@@ -47,4 +47,13 @@ export function isFinal(job: Job): boolean {
 /** Address of a file for a download link. Only a completed job has files. */
 export function fileUrl(job: Job, type: FileType): string | undefined {
   return job.artifacts.find((artifact) => artifact.type === type)?.url
+}
+
+const EXTENSIONS: Record<FileType, string> = { midi: 'mid', wav: 'wav', metadata: 'json' }
+
+/** The name of a downloaded file, the same that the backend and the command line give it. */
+export function fileName({ id, usulId, tempo, seed, parentId }: Job, type: FileType): string {
+  // The seed names a generated beat, but many edits can start from it.
+  const edit = parentId ? `-edit-${id.slice(0, 8)}` : ''
+  return `${usulId}-${tempo.bpm}-${tempo.unit}-seed${seed}${edit}.${EXTENSIONS[type]}`
 }
