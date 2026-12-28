@@ -94,8 +94,10 @@ test('step mode: arrows move the cursor, keys add and remove', async ({ page }) 
   for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowUp')
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
   for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp')
-  const box = await page.locator('[data-cell]:focus').boundingBox()
-  expect(box!.y).toBeGreaterThan(70)
+  // The page scrolls smoothly, so the cell needs a moment to arrive.
+  await expect
+    .poll(async () => (await page.locator('[data-cell]:focus').boundingBox())!.y)
+    .toBeGreaterThan(70)
   await expectAccessible(page)
 })
 
