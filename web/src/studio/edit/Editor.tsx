@@ -385,10 +385,6 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
             </button>
           </Notice>
         )}
-        <div role="status">
-          {missing.length > 0 && <p className={styles.note}>{t.edit.patternChanged(missing.length)}</p>}
-          {isSilent(edit) && <p className={styles.note}>{t.edit.silent}</p>}
-        </div>
       </div>
 
       <div className={styles.columns}>
@@ -432,6 +428,10 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
             }}
             onCell={act}
           />
+          <div role="status" className={styles.notes}>
+            {missing.length > 0 && <p className={styles.note}>{t.edit.patternChanged(missing.length)}</p>}
+            {isSilent(edit) && <p className={styles.note}>{t.edit.silent}</p>}
+          </div>
         </div>
         <aside className={styles.side} aria-label={t.edit.panel}>
           <Slider label={t.sound.listening} value={volume} min={0} max={1} hideValue onChange={onVolume} />

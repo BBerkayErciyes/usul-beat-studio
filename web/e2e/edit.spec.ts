@@ -47,8 +47,11 @@ test('edits with the mouse, undoes, saves a new beat and opens it from the list'
   await page.getByText('Add and remove', { exact: true }).click()
 
   await expect(page.getByText(/main stroke of the usul is missing/)).toHaveCount(0)
+  const place = await cell(page, 'dum', 0).boundingBox()
   await cell(page, 'dum', 0).click()
   await expect(page.getByText(/main stroke of the usul is missing/)).toBeVisible()
+  // The note must not move the grid, or a second click hits another row.
+  expect(await cell(page, 'dum', 0).boundingBox()).toEqual(place)
   await expectAccessible(page)
 
   await settledPreview(page)

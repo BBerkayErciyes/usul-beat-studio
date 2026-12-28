@@ -119,8 +119,14 @@
   margin: 16px 24px 0;
 }
 
+/* At the bottom, because a note above the grid would move the cells under the pointer. */
+.notes {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+}
+
 .note {
-  margin: 12px 24px 0;
   padding: 10px 12px;
   background: var(--brass-pale);
 }
@@ -233,6 +239,12 @@
     display: contents;
   }
 
+  /* The symbol is enough here. The name stays for screen readers. */
+  .bar > :first-child {
+    gap: 0;
+    font-size: 0;
+  }
+
   .toolbar {
     padding: 12px 12px 0;
   }
@@ -244,10 +256,6 @@
   .tools p {
     width: 100%;
     margin: 6px 0 0;
-  }
-
-  .note {
-    margin-inline: 12px;
   }
 
   .side {

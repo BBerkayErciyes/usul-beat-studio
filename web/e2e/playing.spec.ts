@@ -34,11 +34,13 @@ function pressAt(page: Page, code: string, bar: number, tick: number, ticksPerBa
   return page.evaluate(
     ([code, bar, share, shiftKey]) =>
       new Promise<void>((resolve) => {
-        const look = () => {
+        // After all callbacks of a frame, so the playhead is up to date. A frame that took long is not used, because
+        // the sound has gone on since then. A passed place waits for the next round.
+        const look = () => requestAnimationFrame((begin) => setTimeout(() => press(begin)))
+        const press = (begin: number) => {
           const line = document.querySelector<HTMLElement>(`[data-playhead="${bar}"][data-on]`)
           const at = line ? parseFloat(line.style.left) / 100 : -1
-          // Not later than the next frames, so that a passed place waits for the next round.
-          if (at < share || at > share + 0.05) return void requestAnimationFrame(look)
+          if (at < share || at > share + 0.02 || performance.now() - begin > 10) return look()
           document.body.dispatchEvent(new KeyboardEvent('keydown', { code, shiftKey, bubbles: true, cancelable: true }))
           resolve()
         }

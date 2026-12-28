@@ -143,7 +143,7 @@
   background: none;
   touch-action: manipulation;
   /* Moving with the arrows must not hide the cell under the bar or the names. */
-  scroll-margin: 130px 24px 40px 130px;
+  scroll-margin: 130px 24px 70px 130px;
 }
 
 .cell[data-line] {
