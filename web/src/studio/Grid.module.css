@@ -11,8 +11,9 @@
   grid-template-columns: max-content repeat(var(--bars), minmax(0, 1fr));
 }
 
+/* Half of a stroke on the first step stands on the side of the names. */
 .labels {
-  padding: 34px 12px 0 0;
+  padding: 34px 16px 0 0;
   font-size: 14px;
   white-space: nowrap;
 }
@@ -167,7 +168,7 @@ button.number[aria-pressed='true'] {
   }
 
   .labels {
-    padding-right: 8px;
+    padding-right: 14px;
   }
 
   .label {

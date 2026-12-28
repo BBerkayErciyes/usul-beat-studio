@@ -9,15 +9,23 @@ const LANGUAGES = ['Türkçe', 'English']
 
 test.beforeEach(({ page }) => recordPreviews(page))
 
-/** Lowest and highest edge of all rows, and the smallest space between a label and the grid. */
+/** Lowest and highest edge of all rows, and the smallest space between a label and a stroke on the first step. */
 async function measureGrid(page: Page) {
   return page.evaluate(() => {
     const boxes = [...document.querySelectorAll('[data-row]')].map((row) => row.getBoundingClientRect())
-    const spaces = [...document.querySelectorAll('[data-label]')].map((label) => {
+    const ends = [...document.querySelectorAll('[data-label]')].map((label) => {
       const text = document.createRange()
       text.selectNodeContents(label)
-      return boxes[0].left - text.getBoundingClientRect().right
+      return text.getBoundingClientRect()
     })
+    const strokes = [...document.querySelectorAll('[data-row] [data-tick] svg > *')].map((shape) =>
+      shape.getBoundingClientRect(),
+    )
+    const spaces = ends.flatMap((label) =>
+      [...boxes, ...strokes]
+        .filter((box) => box.top < label.bottom && box.bottom > label.top)
+        .map((box) => box.left - label.right),
+    )
     return {
       rows: boxes.length,
       top: Math.min(...boxes.map((box) => box.top)),
@@ -38,7 +46,7 @@ test.describe('all rows of all eight bars', () => {
       expect(grid.rows).toBe(8 * rows)
       expect(grid.top).toBeGreaterThanOrEqual(0)
       expect(grid.bottom).toBeLessThanOrEqual(900)
-      expect(grid.space).toBeGreaterThanOrEqual(8)
+      expect(grid.space).toBeGreaterThanOrEqual(4)
       expect(await overlappingTexts(page)).toEqual([])
     }
   }
@@ -105,9 +113,20 @@ for (const [width, height] of [
     // Nothing lies on top of it.
     await play.click()
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeInViewport({ ratio: 1 })
-    expect((await measureGrid(page)).space).toBeGreaterThanOrEqual(8)
+    expect((await measureGrid(page)).space).toBeGreaterThanOrEqual(4)
   })
 }
+
+test('a stroke on the first step does not touch its name on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await makeAndOpen(page, { rhythm: /9\/8/, seed: 7 })
+  await expectReady(page)
+  for (const language of LANGUAGES) {
+    await button(page, language).click()
+    expect((await measureGrid(page)).space).toBeGreaterThanOrEqual(4)
+  }
+})
 
 test('says that another rhythm in the settings is for the next beat', async ({ page }) => {
   await page.goto('/')
