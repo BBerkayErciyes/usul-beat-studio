@@ -16,6 +16,17 @@ Two kits are cut from recordings. The other kits and all trap drums are synthesi
 Commits, checksums and what was read: [data/manifest.yaml](data/manifest.yaml). CC0 asks for no credit, it is given
 anyway.
 
+## Drum model
+
+`models/gmd-gru-v1.json`, the learned drum layer for 4/4, is part of the full system and of the static demo. This
+project trained it on the [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) 1.0.0 by Google LLC,
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data was changed for training: 4/4
+beats only, quantized to 16 steps, reduced to kick, snare and two hi-hat voices. The file holds weights and no
+recordings or MIDI files of the dataset.
+
+Jon Gillick, Adam Roberts, Jesse Engel, Douglas Eck and David Bamman, "Learning to Groove with Inverse Sequence
+Transformations", ICML 2019.
+
 ## Static demo
 
 These files are part of the build in `web/dist-demo`.

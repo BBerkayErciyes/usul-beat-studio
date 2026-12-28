@@ -2,13 +2,14 @@
 
 from collections import Counter
 from random import Random
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from usul_worker.beat.learned import ONE, STEPS, VOICES, Sampling, drum_model, features
+from usul_worker.beat.learned import ONE, SILENCE, STEPS, VOICES, Sampling, drum_model, features
 from usul_worker.beat.model import Stroke
 
-from usul_ml.evaluate import likelihood, per_step
+from usul_ml.evaluate import TrainingBars, likelihood, per_step
 from usul_ml.frequency import Counts
 from usul_ml.groove_data import Performance, quantize
 from usul_ml.sequences import WINDOW, windows_of
@@ -86,3 +87,12 @@ def test_integers_compute_what_the_network_computes():
         for voice, (velocities, offsets) in enumerate(prediction.details(combination)):
             expected = details[0, at, voice].numpy()
             assert np.abs(np.array(velocities + offsets) / ONE - expected).max() < 0.05
+
+
+def test_a_bar_with_hardly_any_hits_is_no_copy():
+    def bar(*steps):
+        return [((100, 0), None, None, None) if step in steps else SILENCE for step in range(STEPS)]
+
+    performance = SimpleNamespace(bars=[bar(0), bar(0, 4, 8, 12)])
+    result = TrainingBars([performance]).compare([bar(0) + bar(0, 4, 8, 12)])
+    assert (result["bars"], result["copies"], result["copies_of_sparser_bars"]) == (1, 1, 1)

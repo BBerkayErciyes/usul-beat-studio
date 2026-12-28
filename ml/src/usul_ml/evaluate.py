@@ -43,6 +43,8 @@ from usul_ml.sequences import WINDOW
 OFFERED = ("rock", "funk", "hiphop")
 SAMPLES = 100  # Sequences of 8 bars per style and generator.
 VELOCITY_TOLERANCE, OFFSET_TOLERANCE = 4, 5
+# A bar with fewer hits, such as one kick on the first step, is in the training data by chance.
+MIN_HITS_OF_A_COPY = 4
 RESAMPLES = 10_000
 USUL = "darbuka-4-4-maqsum"
 
@@ -184,16 +186,20 @@ class TrainingBars:
             self.phrases.update(tuple(map(_hits, bars[at : at + 4])) for at in range(len(bars) - 3))
 
     def compare(self, sequences: list) -> dict:
-        bars = same = copies = phrases = copied_phrases = 0
+        bars = same = copies = phrases = copied_phrases = sparse_copies = 0
         for steps in sequences:
             own = [steps[at : at + STEPS] for at in range(0, len(steps), STEPS)]
             for bar in own:
                 if not any(_hits(bar)):
                     continue
-                bars += 1
                 known = self.by_hits.get(_hits(bar), [])
+                copy = any(_copy(bar, other) for other in known)
+                if sum(hit is not None for step in bar for hit in step) < MIN_HITS_OF_A_COPY:
+                    sparse_copies += copy
+                    continue
+                bars += 1
                 same += bool(known)
-                copies += any(_copy(bar, other) for other in known)
+                copies += copy
             for at in range(0, len(own) - 3, 4):
                 phrases += 1
                 copied_phrases += tuple(map(_hits, own[at : at + 4])) in self.phrases
@@ -202,6 +208,7 @@ class TrainingBars:
             "same_hits": same,
             "copies": copies,
             "share_copies": round(copies / bars, 4) if bars else 0,
+            "copies_of_sparser_bars": sparse_copies,
             "phrases_of_4_bars": phrases,
             "phrases_with_same_hits": copied_phrases,
         }

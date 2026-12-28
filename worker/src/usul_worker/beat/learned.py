@@ -258,14 +258,17 @@ class Sampling:
         return self.history[-STEPS:]
 
     def main_bar(self) -> list[Step]:
-        """The first bar. One with hardly anything in it is drawn again."""
+        """The first bar. One with hardly anything in it is drawn again.
+
+        The kick must be on a quarter note: elsewhere the darbuka can leave it no room.
+        """
         state = self._state
         bar: list[Step] = []
         for _ in range(MAIN_ATTEMPTS):
             self._state, self.history = state, []
             bar = self.bar()
             hits = sum(hit is not None for step in bar for hit in step)
-            if hits >= MIN_MAIN_HITS and any(step[0] for step in bar):
+            if hits >= MIN_MAIN_HITS and any(step[0] for step in bar[::4]):
                 break
         return bar
 

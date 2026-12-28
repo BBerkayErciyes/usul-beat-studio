@@ -21,7 +21,7 @@ from usul_worker.beat.learned import (
 
 from usul_ml.groove_data import Performance
 
-ALPHAS = (0.3, 1.0, 3.0, 10.0, 30.0, 100.0)
+ALPHAS = (0.3, 1.0, 3.0, 10.0, 30.0, 100.0, 300.0, 1000.0)
 
 
 def tables() -> dict[str, str]:
