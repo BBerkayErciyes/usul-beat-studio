@@ -20,7 +20,7 @@ async function change(page: Page, name: string): Promise<void> {
 test.beforeEach(({ page }) => recordPreviews(page))
 
 test('the deep darbuka is chosen until another one is', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
   await expect(kit(page, 'Deep darbuka')).toBeChecked()
   await expect(page.getByRole('radio', { name: 'Earlier sound' })).toHaveCount(0)
   await button(page, 'Türkçe').click()
@@ -30,7 +30,7 @@ test('the deep darbuka is chosen until another one is', async ({ page }) => {
 for (const name of KITS) {
   test(`make, hear, edit and download: ${name}`, async ({ page }) => {
     for (const [rhythm, seed] of [[/9\/8/, 11], [/4\/4/, 393]] as const) {
-      await page.goto('/')
+      await page.goto('./')
       await choose(page, name)
       await makeAndOpen(page, { rhythm, seed })
       await expectReady(page)

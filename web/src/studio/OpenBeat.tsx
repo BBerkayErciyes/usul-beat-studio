@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { fileUrl, isFinal, type BeatRequest, type Job, type Usul } from '../api/beatApi.ts'
+import { fileName, fileUrl, isFinal, type BeatRequest, type Job, type Usul } from '../api/beatApi.ts'
 import { useBeatFile, usePattern, useRetry, useSaveAgain, useSound, type useJob } from '../api/queries.ts'
 import type { LoopPlayer } from '../audio/loopPlayer.ts'
 import { BARS } from '../beat/pattern.ts'
@@ -232,10 +232,10 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
             {t.anotherTake}
           </button>
           <span className={styles.downloads}>
-            <a className="link" href={midi} download>
+            <a className="link" href={midi} download={fileName(job, 'midi')}>
               {t.downloadMidi}
             </a>
-            <a className="link" href={wav} download>
+            <a className="link" href={wav} download={fileName(job, 'wav')}>
               {t.downloadWav}
             </a>
           </span>

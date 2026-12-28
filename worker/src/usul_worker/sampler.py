@@ -2,26 +2,23 @@
 
 import math
 from collections.abc import Iterator
-from fractions import Fraction
 from typing import Protocol
 
 import numpy as np
 
 from usul_worker.beat.model import (
     DARBUKA,
-    PPQ,
     Beat,
     Mix,
     MixPreset,
     NoteEvent,
-    Pattern,
     Stroke,
     StrokePreset,
 )
+from usul_worker.beat.timing import sample_position
 from usul_worker.filters import high_shelf, shorter_tail
 from usul_worker.kit import Kit, KitError
 from usul_worker.pitch import tuned
-from usul_worker.wav import SAMPLE_RATE
 
 PEAK = 10 ** (-1 / 20)  # -1 dBFS
 
@@ -32,12 +29,6 @@ class BeatRenderer(Protocol):
     def render(self, beat: Beat) -> np.ndarray:
         """Return frames x 2 samples between -1 and 1, exactly as long as the beat."""
         ...
-
-
-def sample_position(pattern: Pattern, tick: int) -> int:
-    """The frame of a tick. Uses the tempo that is stored in the MIDI file."""
-    microseconds = Fraction(tick * pattern.tempo.microseconds_per_quarter, PPQ)
-    return round(microseconds * SAMPLE_RATE / 1_000_000)
 
 
 class Sampler:

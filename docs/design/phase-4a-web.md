@@ -118,7 +118,7 @@ flowchart LR
 - **Server state** is in TanStack Query. The rest is component state: form, volume, selected bar. The open beat is
   in the URL, so a reload and the back button work. There is no global store, because only `Studio` needs to know
   all of it.
-- **`BeatApi`** is an interface. `httpApi` implements it. A static demo can implement it with prerendered files.
+- **`BeatApi`** is an interface. `httpApi` implements it. The [static demo](showcase-demo.md) is a second implementation.
 - **Types** are generated from [the OpenAPI document](../../contracts/openapi/backend.v1.json). A backend test
   compares that file with the running application, and a web check compares the types with the file. To make the
   types useful, the document now says which response fields are always there, and describes errors as problem

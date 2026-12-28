@@ -1,0 +1,45 @@
+.introduction {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.introduction h2 {
+  font-size: 17px;
+}
+
+.introduction h3 {
+  margin-top: 4px;
+  font-size: 15px;
+}
+
+.introduction a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.introduction li button {
+  text-align: left;
+}
+
+.introduction li button[aria-current] {
+  font-weight: 700;
+}
+
+.loading {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  font-weight: 600;
+}
+
+.loading p:empty {
+  display: none;
+}
+
+.loading progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--petrol);
+}

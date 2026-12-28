@@ -10,7 +10,7 @@ export const marks = (page: Page) => page.locator('[data-cell][aria-pressed="tru
 export const beatOf = (page: Page) => new URL(page.url()).searchParams.get('beat')!
 
 export async function openEditor(page: Page, rhythm: RegExp, seed: number): Promise<string> {
-  await page.goto('/')
+  await page.goto('./')
   await makeAndOpen(page, { rhythm, seed })
   await expectReady(page)
   await button(page, 'Edit').click()

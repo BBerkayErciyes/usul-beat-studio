@@ -1,14 +1,17 @@
 import type { Page } from '@playwright/test'
 
-type Recorder = Window & { previews: AudioBuffer[] }
+type Recorder = Window & { previews: AudioBuffer[]; startedPreviews: number }
 
 /** Keeps every loop that the page renders. Call it before the page is opened. */
 export async function recordPreviews(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const previews: AudioBuffer[] = []
-    ;(window as unknown as Recorder).previews = previews
+    const recorder = window as unknown as Recorder
+    recorder.previews = previews
+    recorder.startedPreviews = 0
     const render = OfflineAudioContext.prototype.startRendering
     OfflineAudioContext.prototype.startRendering = async function () {
+      recorder.startedPreviews++
       const buffer = await render.call(this)
       previews.push(buffer)
       return buffer
@@ -20,13 +23,16 @@ export function numberOfPreviews(page: Page): Promise<number> {
   return page.evaluate(() => (window as unknown as Recorder).previews.length)
 }
 
-/** Waits until no new loop has been rendered for a moment. */
+/** Waits until no loop has been started for a moment and none is still being rendered, which can take long on CI. */
 export async function settledPreview(page: Page): Promise<void> {
   let last = -1
   for (;;) {
-    const now = await numberOfPreviews(page)
-    if (now > 0 && now === last) return
-    last = now
+    const { started, finished } = await page.evaluate(() => {
+      const { previews, startedPreviews } = window as unknown as Recorder
+      return { started: startedPreviews, finished: previews.length }
+    })
+    if (finished > 0 && finished === started && started === last) return
+    last = started
     await page.waitForTimeout(700)
   }
 }

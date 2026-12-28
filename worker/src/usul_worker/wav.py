@@ -5,7 +5,8 @@ from io import BytesIO
 
 import numpy as np
 
-SAMPLE_RATE = 44100
+from usul_worker.beat.timing import SAMPLE_RATE
+
 FULL_SCALE = 2**23 - 1
 
 

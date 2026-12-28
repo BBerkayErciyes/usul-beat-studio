@@ -17,6 +17,7 @@ authentic or verified.
 | 2 Groove model | Darbuka recordings for both rhythms, data preparation, training, evaluation against phase 1. Data per rhythm: [ADR 0007](adr/0007-groove-data-per-rhythm.md) | The groove model beats the baseline in a blind listening test, scored separately for 9/8 and 4/4. **Otherwise stop and fix the data for that rhythm** |
 | 4a Web studio | One page: start a job, follow it, play the loop, see the rhythm, export. [Design](design/phase-4a-web.md) | The Playwright tests pass against the real stack: a 9/8 beat is made, played and exported, and every failure has a message and a next step |
 | 4b Pattern editing | Edit strokes in the grid, render the edited pattern. Playing from the keyboard, volume and tuning. [Design](design/phase-4b-editing.md) | 5 of 5 test users create, edit and export a beat without help |
+| 4c Showcase | A static demo that generates beats in the browser, a README for visitors, checks before going public. [Design](design/showcase-demo.md) | The demo gives the same MIDI bytes as the worker in CI, and every point of the [release checklist](validation/release-checklist.md) has an answer |
 | 5 ACE-Step experiment | ACE-Step behind the audio interface, off by default | A written keep or drop decision, based on a blind comparison with the sampler and measured render time |
 | 6 Commercial decision | Interviews and hands-on tests with beat makers | Of 10 beat makers, at least 5 would use it and at least 3 would pay. A musician has approved every template in use |
 
@@ -27,7 +28,8 @@ The user test belongs to 4b, because it includes editing.
 Phase 3 met its criterion on 2026-12-27, see
 [the results](design/phase-3-jobs.md#results-of-the-failure-cases). Phase 4a met its criterion on 2026-12-28 with
 `e2e/run.py studio`. Phase 4b is built and merged, but its criterion is the test with 5 users, which has not
-happened yet.
+happened yet. The demo of phase 4c is built. All tests that need a person are in the release checklist, and nothing is public
+before they are done.
 
 ## Known risks
 

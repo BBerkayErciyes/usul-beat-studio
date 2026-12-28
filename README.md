@@ -1,28 +1,27 @@
 # usul-beat-studio
 
-A web app that generates editable percussion beats based on Turkish and Anatolian rhythms.
+A web app that generates editable percussion beats in Turkish and Anatolian rhythms: 9/8 roman (2+2+2+3) and 4/4 darbuka
+with trap drums. It makes eight bars, shows every stroke, lets you change them, and exports MIDI and WAV.
 
-![The studio with a 9/8 beat: the drum shows one bar in groups of 2+2+2+3, the grid below shows all eight
-bars](docs/screenshots/ready-9-8-1440.png)
+![A 9/8 beat is made, played and edited. The drum shows one bar, the grid below all eight bars](docs/screenshots/studio.gif)
 
-The drum is a darbuka seen from above. A dum is drawn near the middle and a tek at the rim, where they are played,
-and the hoop is cut into the beat groups. The grid below is the same hoop, unrolled eight times.
+> **Live demo: TODO.** Not published yet. It will run the Python generator in the browser, without a server. Until then:
+> [run it on your own computer](#static-demo).
 
-**Status: early development.** Beats are generated with fixed rules and synthesized sounds. They can be played, edited
-and downloaded. See the [roadmap](docs/roadmap.md).
+The drum is a darbuka seen from above. A dum is drawn near the middle and a tek at the rim, where they are played, and the
+hoop is cut into the beat groups. The grid is the same hoop, unrolled eight times. A finished beat can be changed with the
+mouse, by touch, or by playing over the running loop on the computer keyboard.
 
-![The edit view with a 4/4 beat: play and record at the top, the strokes as a grid of cells, volume and tuning on the
+![The edit view with a 4/4 beat: play and record at the top, the strokes as cells, volume and tuning on the
 right](docs/screenshots/edit-1440.png)
 
-A finished beat can be changed stroke by stroke, with the mouse, by touch, or played from the computer keyboard over
-the running loop. Volume and tuning can be set for each instrument. The browser mixes the loop with the same sounds
-as the server, so a change is heard at once. An edit is saved as a new beat, and the original stays.
+Run the full system, needs only Docker:
 
-The patterns come from published sources, listed in [the design note](docs/design/phase-1-generator.md#pattern-sources).
-No musician has reviewed them yet. The studio says so, and the API has the flag `verifiedByMusician: false`.
+```
+docker compose --profile app up -d --build --wait
+```
 
-MVP scope: two rhythms (9/8 roman grouped 2+2+2+3, and 4/4 darbuka with trap drums), 8 bars, percussion
-only, MIDI and WAV export. Vocals, melody, accounts and payments are out of scope.
+The studio is then at http://127.0.0.1:15173.
 
 ## Architecture
 
@@ -37,34 +36,64 @@ flowchart LR
   mq --> backend
   worker -->|"MIDI, WAV, kit"| s3[(SeaweedFS, S3 API)]
   backend -->|read| s3
-  ml["ml<br/>training, offline"] -.->|"model weights"| worker
 ```
 
-The training part is not built yet. Details: [docs/architecture.md](docs/architecture.md), decisions:
-[docs/adr](docs/adr).
+A job and its message are written in one transaction. The worker turns a rhythm template into a pattern, moves the strokes
+in time and strength, writes a MIDI file and mixes the audio from recorded and synthesized sounds. The page follows the job
+with Server-Sent Events. Details: [architecture](docs/architecture.md), [decisions](docs/adr),
+[roadmap](docs/roadmap.md).
+
+## Engineering highlights
+
+Each point has a test or a measurement in this repository. CI runs all of the tests.
+
+- **No lost and no double jobs.** The job and its [outbox](backend/src/main/java/io/github/bberkayerciyes/usulbeat/messaging/OutboxPublisher.java) row share a transaction. Events
+  of the worker pass an [inbox](backend/src/main/java/io/github/bberkayerciyes/usulbeat/messaging/WorkerEventListener.java), and the worker finds
+  [finished files](worker/src/usul_worker/job.py) before it renders again. Tests:
+  [MessagingTest](backend/src/test/java/io/github/bberkayerciyes/usulbeat/messaging/MessagingTest.java), [test_job.py](worker/tests/test_job.py).
+- **100 jobs while the worker is killed.** All 100 completed, with one `completed` event for each and correct checksums,
+  while the worker was killed 5 times. [Case `hundred-jobs`](e2e/run.py#L381),
+  [results](docs/design/phase-3-jobs.md#results-of-the-failure-cases).
+- **Five failure scenarios with the real containers:** [broker down](e2e/run.py#L204),
+  [worker killed while rendering](e2e/run.py#L228), [the same message twice](e2e/run.py#L241),
+  [storage down](e2e/run.py#L349), and [a message that always crashes the worker](e2e/run.py#L365).
+- **The same beat everywhere.** The same settings and seed give the same MIDI bytes from the command line, from the API
+  ([case `happy`](e2e/run.py#L169)) and from the browser, where the unchanged Python core runs with Pyodide
+  ([demo.spec.ts](web/e2e/demo.spec.ts)). 72 of 72 compared beats were identical, in two versions of Python, and CI compares 24.
+  The samples of the WAV file differ by less than 1e-5. [Measurements](docs/design/showcase-demo.md).
+- **An editor that sounds like the server.** The browser mixes the preview itself, and
+  [a test](web/e2e/edit.spec.ts) compares it with the worker's WAV file, sample by sample.
+- **Versioned contracts.** Messages are [JSON Schemas](contracts/README.md) that are never changed after a release. Java and
+  Python test the same [examples](contracts/examples), valid and invalid ones. The web client is generated from the OpenAPI
+  document, and a [backend test](backend/src/test/java/io/github/bberkayerciyes/usulbeat/OpenApiDocumentTest.java) fails when the document is out of date.
+
+## Limits
+
+- **No trained model.** Beats come from written rules with controlled randomness. A groove model that learns from recordings
+  is [planned](docs/roadmap.md), and no part of it is trained yet.
+- **No musician has reviewed the patterns.** They come from
+  [published sources](docs/design/phase-1-generator.md#pattern-sources). The page says so, and the API has the flag
+  `verifiedByMusician: false`. The recordings have no ka, so a darker tek stands in for it.
+- **No authentication.** All ports are published on 127.0.0.1 only. Do not make them reachable from other machines.
+- **Tested only in Chromium.** Firefox, Safari and real phones are open.
+- One worker and one backend. Several instances at once are not tested with the real containers.
+
+## Repository
 
 | Directory | Content |
 | --- | --- |
 | `backend/` | Java 21, Spring Boot modular monolith |
 | `worker/` | Python 3.12, generation and rendering |
-| `ml/` | Python 3.12, dataset preparation, training, evaluation |
-| `web/` | React, TypeScript, Vite |
-| `contracts/` | JSON Schemas for the messages between backend and worker, and the OpenAPI document |
-| `usul/` | Usul template format and templates |
+| `web/` | React, TypeScript, Vite. Also the static demo |
+| `ml/` | Python 3.12, checks of the data sources. Training is not built yet |
+| `contracts/` | JSON Schemas for the messages, and the OpenAPI document |
+| `usul/`, `sound/` | Rhythm templates, kits and mix presets |
 | `e2e/` | End to end test and failure cases with the real containers |
 | `data/` | Manifest of external sources and their licenses |
 
-## Run it
+## Run the parts
 
-Needs only Docker. The commands are for PowerShell.
-
-```powershell
-docker compose --profile app up -d --build --wait
-```
-
-Then open the studio at http://127.0.0.1:15173.
-
-The command starts PostgreSQL, RabbitMQ, SeaweedFS, backend, worker and web, and creates tables, queues and the
+The commands are for PowerShell. `docker compose --profile app up -d --build --wait` starts PostgreSQL, RabbitMQ, SeaweedFS, backend, worker and web, and creates tables, queues and the
 bucket. If a port is taken, copy `.env.example` to `.env`, change the port and check with
 `node scripts/check-ports.mjs`.
 
@@ -82,8 +111,7 @@ curl.exe -OJ "$api/jobs/$($job.id)/artifacts/wav"
 The stream ends when the job has ended. The API is described at http://127.0.0.1:18080/swagger-ui.html, the
 RabbitMQ management page is at http://127.0.0.1:25673.
 
-**There is no authentication.** All ports are published on 127.0.0.1 only. Do not make them reachable from other
-machines. The credentials in `.env.example` are for local use.
+The credentials in `.env.example` are for local use.
 
 `docker compose --profile app down` stops everything and keeps the data. With `-v` it also deletes the data.
 
@@ -106,6 +134,16 @@ cd web; npm ci; npm run dev
 
 The dev server is at http://127.0.0.1:15174, so it can run next to the web container.
 
+### Static demo
+
+Needs Node.js 24 and uv, no Docker:
+
+```powershell
+cd web; npm ci; npm run build:demo; npm run serve:demo
+```
+
+The demo is then at http://127.0.0.1:15175. How it works: [design](docs/design/showcase-demo.md).
+
 ## Generate beats from the command line
 
 Needs only uv, no Docker:
@@ -126,13 +164,22 @@ cd backend; .\mvnw.cmd verify     # needs Docker, does not use the Compose servi
 cd worker;  uv run ruff check .; uv run pytest
 cd ml;      uv run ruff check .; uv run pytest; uv run usul-ml-check-manifest
 cd web;     npm run lint; npm test; npm run build
+cd web;     npm run build:demo; npm run test:demo
 python e2e/run.py                 # from the root. The real stack with own ports and data, about 10 minutes
 ```
 
 The end to end tests also open the studio in a browser. Once before the first run:
 `cd web; npm ci; npx playwright install chromium`.
 
-## License
+## Sounds and licenses
 
-All rights reserved. See [LICENSE](LICENSE). External data keeps its own license, see
-[data/manifest.yaml](data/manifest.yaml).
+| Sounds | Source | License |
+| --- | --- | --- |
+| Dry darbuka | [FreePats World Percussion](https://github.com/freepats/world-percussion) by Xavimart, Gonzalo and Roberto | CC0 1.0 |
+| Deep darbuka | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios LLC | CC0 1.0 |
+| Electronic darbuka, all trap drums | Synthesized by this project | |
+
+Checksums and what was read: [data/manifest.yaml](data/manifest.yaml). Libraries and their licenses:
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The project itself: all rights reserved, see [LICENSE](LICENSE).

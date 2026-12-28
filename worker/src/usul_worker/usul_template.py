@@ -8,7 +8,8 @@ from typing import Any
 import yaml
 from jsonschema import Draft202012Validator
 
-from usul_worker.beat.model import PPQ, Anchor, OptionalStroke, Stroke, Tempo, TempoUnit, Usul
+from usul_worker.beat.model import PPQ, Usul
+from usul_worker.beat.template import meter_of, usul_of
 from usul_worker.config import REPO_ROOT
 
 USUL_DIR = REPO_ROOT / "usul"
@@ -32,7 +33,7 @@ def validate_template(template: Any, schema: dict[str, Any]) -> list[str]:
     if problems:
         return problems
 
-    beats, note_value = _meter(template)
+    beats, note_value = meter_of(template)
     steps = template["steps"]
     if sum(template["grouping"]) != beats:
         problems.append(f"grouping {template['grouping']} does not add up to {beats}")
@@ -85,11 +86,6 @@ def _playable_problems(template: dict[str, Any], beats: int, note_value: int) ->
     return problems
 
 
-def _meter(template: dict[str, Any]) -> tuple[int, int]:
-    beats, note_value = template["meter"].split("/")
-    return int(beats), int(note_value)
-
-
 def load_template(path: Path, schema_path: Path | None = None) -> dict[str, Any]:
     """Read and validate a template file. Without a schema path the format decides."""
     try:
@@ -112,35 +108,9 @@ def load_usul(usul_id: str, directory: Path = USUL_DIR / "templates") -> Usul:
     template = load_template(path)
     if "format_version" not in template:
         raise UsulTemplateError(f"{path.name}: format 1 templates have no anchors and cannot be played")
-    return _to_usul(usul_id, template)
+    return usul_of(usul_id, template)
 
 
 def playable_usuls(directory: Path = USUL_DIR / "templates") -> list[str]:
     paths = sorted(directory.glob("*.yaml"))
     return [path.stem for path in paths if "format_version" in load_template(path)]
-
-
-def _to_usul(usul_id: str, template: dict[str, Any]) -> Usul:
-    unit = TempoUnit(template["tempo"]["unit"])
-    fills = template["fills"]
-    return Usul(
-        id=usul_id,
-        name=template["name"],
-        version=template["version"],
-        verified_by_musician=template["verified_by_musician"],
-        meter=_meter(template),
-        grouping=tuple(template["grouping"]),
-        steps=template["steps"],
-        min_tempo=Tempo(template["tempo"]["min"], unit),
-        max_tempo=Tempo(template["tempo"]["max"], unit),
-        anchors=tuple(
-            Anchor(entry["step"], Stroke(entry["stroke"]), entry.get("accent", False))
-            for entry in sorted(template["anchors"], key=lambda entry: entry["step"])
-        ),
-        optional=tuple(
-            OptionalStroke(entry["step"], Stroke(entry["stroke"]), float(entry["density"]))
-            for entry in sorted(template["optional"], key=lambda entry: entry["step"])
-        ),
-        short_fill=range(fills["short"]["from"], fills["short"]["to"]),
-        big_fill=range(fills["big"]["from"], fills["big"]["to"]),
-    )
