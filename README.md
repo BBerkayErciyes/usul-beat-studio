@@ -23,6 +23,22 @@ docker compose --profile app up -d --build --wait
 
 The studio is then at http://127.0.0.1:15173.
 
+## What is learned and what is rule based
+
+| Part | How it is made |
+| --- | --- |
+| Darbuka notes, 9/8 and 4/4 | Rules and a rhythm template |
+| Darbuka timing and strength | Rules |
+| Drum kit of 4/4, "Trap", the default | Rules |
+| Drum kit of 4/4, "Learned (experimental)" | A model trained by this project: which of kick, snare and hi-hats play, how hard and how early or late |
+
+The model is a GRU of 128 units, 247 KiB of integers, trained on drum kit MIDI of the
+[Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) by Google (CC BY 4.0), in the styles rock, funk and
+hip-hop. It never writes or changes the darbuka. Written rules keep the drums out of the way of the darbuka. On
+drummers it was not trained on, its negative log likelihood per step is 4.08, against 5.71 for a frequency table, and it
+copied no bar of the training data. That is not a listening test. Data, numbers and limits:
+[model card](docs/model-cards/gmd-gru-v1.md).
+
 ## Architecture
 
 ```mermaid
@@ -58,7 +74,7 @@ Each point has a test or a measurement in this repository. CI runs all of the te
   [worker killed while rendering](e2e/run.py#L228), [the same message twice](e2e/run.py#L241),
   [storage down](e2e/run.py#L349), and [a message that always crashes the worker](e2e/run.py#L365).
 - **The same beat everywhere.** The same settings and seed give the same MIDI bytes from the command line, from the API
-  ([case `happy`](e2e/run.py#L169)) and from the browser, where the unchanged Python core runs with Pyodide
+  ([case `happy`](e2e/run.py#L169), and [case `learned-drums`](e2e/run.py) for 50 beats with learned drums) and from the browser, where the unchanged Python core runs with Pyodide
   ([demo.spec.ts](web/e2e/demo.spec.ts)). 72 of 72 compared beats were identical, in two versions of Python, and CI compares 24.
   The samples of the WAV file differ by less than 1e-5. [Measurements](docs/design/showcase-demo.md).
 - **An editor that sounds like the server.** The browser mixes the preview itself, and
@@ -69,8 +85,8 @@ Each point has a test or a measurement in this repository. CI runs all of the te
 
 ## Limits
 
-- **No trained model.** Beats come from written rules with controlled randomness. A groove model that learns from recordings
-  is [planned](docs/roadmap.md), and no part of it is trained yet.
+- **One small learned part, not yet judged by ear.** See [what is learned](#what-is-learned-and-what-is-rule-based). A
+  groove model for the darbuka is [planned](docs/roadmap.md) and needs recordings first.
 - **No musician has reviewed the patterns.** They come from
   [published sources](docs/design/phase-1-generator.md#pattern-sources). The page says so, and the API has the flag
   `verifiedByMusician: false`. The recordings have no ka, so a darker tek stands in for it.
@@ -85,7 +101,8 @@ Each point has a test or a measurement in this repository. CI runs all of the te
 | `backend/` | Java 21, Spring Boot modular monolith |
 | `worker/` | Python 3.12, generation and rendering |
 | `web/` | React, TypeScript, Vite. Also the static demo |
-| `ml/` | Python 3.12, checks of the data sources. Training is not built yet |
+| `ml/` | Python 3.12, data checks, training and evaluation of the drum model |
+| `models/` | The trained model |
 | `contracts/` | JSON Schemas for the messages, and the OpenAPI document |
 | `usul/`, `sound/` | Rhythm templates, kits and mix presets |
 | `e2e/` | End to end test and failure cases with the real containers |
@@ -177,7 +194,9 @@ The end to end tests also open the studio in a browser. Once before the first ru
 | --- | --- | --- |
 | Dry darbuka | [FreePats World Percussion](https://github.com/freepats/world-percussion) by Xavimart, Gonzalo and Roberto | CC0 1.0 |
 | Deep darbuka | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios LLC | CC0 1.0 |
-| Electronic darbuka, all trap drums | Synthesized by this project | |
+| Electronic darbuka, all drum kit sounds | Synthesized by this project | |
+
+The learned drum model is trained on the Groove MIDI Dataset by Google LLC, CC BY 4.0.
 
 Checksums and what was read: [data/manifest.yaml](data/manifest.yaml). Libraries and their licenses:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

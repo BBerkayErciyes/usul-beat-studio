@@ -31,6 +31,11 @@ Phase 3 met its criterion on 2026-12-27, see
 happened yet. The demo of phase 4c is built. All tests that need a person are in the release checklist, and nothing is public
 before they are done.
 
+Phase 2 is open. One part of it was built on 2026-12-28: a learned drum kit for 4/4, trained on the Groove MIDI Dataset,
+offered as an experimental choice ([model card](model-cards/gmd-gru-v1.md)). It passed an offline criterion against a
+frequency baseline. It does not meet the exit criterion of phase 2, which is a blind listening test of a groove model
+for the darbuka.
+
 ## Known risks
 
 - **Phase 2, data.** The Groove MIDI Dataset covers only the trap drums. Darbuka groove needs our own
