@@ -26,6 +26,9 @@ dev = [
     "ruff==0.17.8",
     "testcontainers==4.16.0",
 ]
+kits = [
+    "soundfile==0.13.1",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14"]
