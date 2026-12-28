@@ -1,4 +1,4 @@
-import type { Tempo } from '../api/beatApi.ts'
+import type { DrumSource, Tempo } from '../api/beatApi.ts'
 
 /**
  * The first values of the form. This is the only place to tune them. Limits come from the backend, and so do the
@@ -9,6 +9,9 @@ export const DEFAULTS = {
   density: 0.5,
   variation: 0.4,
   groove: 0.5,
+  /** Who writes the drum kit of a 4/4 beat, and the style that "learned" starts with. */
+  drums: 'trap' as DrumSource,
+  drumStyle: 'rock',
   /** A rhythm that is not listed starts in the middle of its range. */
   tempo: {
     'roman-9-8-2223': { bpm: 110, unit: 'quarter' },

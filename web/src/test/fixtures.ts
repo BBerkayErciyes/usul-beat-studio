@@ -15,6 +15,7 @@ export const ROMAN: Usul = {
   grouping: [2, 2, 2, 3],
   tempo: { unit: 'quarter', min: 60, max: 160 },
   verifiedByMusician: false,
+  drumStyles: [],
 }
 
 export const MAQSUM: Usul = {
@@ -25,6 +26,7 @@ export const MAQSUM: Usul = {
   grouping: [2, 2],
   tempo: { unit: 'quarter', min: 60, max: 170 },
   verifiedByMusician: false,
+  drumStyles: ['rock', 'funk', 'hiphop'],
 }
 
 export const KITS: Kits = {

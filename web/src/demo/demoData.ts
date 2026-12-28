@@ -7,6 +7,8 @@ export type DemoData = {
   usuls: Usul[]
   /** Rhythms with trap drums. */
   trapUsuls: string[]
+  /** The model of new beats with learned drums. */
+  drumModel: { id: string; styles: string[] }
   kits: KitList
   /** By id, as they are written into beat.json. */
   kitNames: Partial<Record<string, { name: string; version: string; sha256: string }>>

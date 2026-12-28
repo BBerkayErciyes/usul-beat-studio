@@ -8,6 +8,7 @@ export type JobState = Job['state']
 export type BeatRequest = Schemas['CreateJobRequest']
 export type Tempo = Schemas['Tempo']
 export type TempoUnit = Tempo['unit']
+export type DrumSource = Schemas['DrumSource']
 export type SavedEdit = Schemas['BeatEdit']
 export type KitList = Schemas['KitList']
 export type FileType = 'midi' | 'wav' | 'metadata'

@@ -12,8 +12,10 @@ const SETTINGS = { tempo: { bpm: 220, unit: 'eighth' }, density: 0.5, variation:
 
 /** beat.json as Python writes it for a request, with one stroke. */
 function beatFile({ payload }: { payload: Record<string, unknown> }, kit: object): string {
+  const meter = payload.usulId === MAQSUM.id ? '4/4' : '9/8'
+  const drums = payload.drums as object | null | undefined
   const content = {
-    format_version: 3,
+    format_version: 4,
     generator_version: 'rule-v1',
     edit: payload.parentJobId ? { parent_job_id: payload.parentJobId } : null,
     parameters: {
@@ -27,7 +29,8 @@ function beatFile({ payload }: { payload: Record<string, unknown> }, kit: object
     template: { verified_by_musician: false },
     kit,
     preset: payload.mixPreset ? { id: payload.mixPreset, darbuka_semitones: 0, strokes: [] } : null,
-    timing: { microseconds_per_quarter_note: 545_455, ticks: 17_280 },
+    drums: drums ? { source: 'learned', ...drums } : meter === '4/4' ? { source: 'trap' } : null,
+    timing: { meter, microseconds_per_quarter_note: 545_455, ticks: 17_280 },
     events: [{ grid_tick: 0, offset: 0, stroke: 'dum', role: 'anchor', velocity: 110 }],
     mix: { darbuka_semitones: 0, strokes: [] },
     midi: { sha256: 'f'.repeat(64) },
@@ -41,6 +44,7 @@ const data: DemoData = {
   modelVersion: 'rule-v1',
   usuls: [MAQSUM, ROMAN],
   trapUsuls: [MAQSUM.id],
+  drumModel: { id: 'gmd-gru-v1', styles: ['rock', 'funk', 'hiphop'] },
   kits: KITS as DemoData['kits'],
   kitNames,
   examples: [
@@ -166,4 +170,31 @@ test('a failure becomes a failed job, which is listed but not stored', async () 
   expect(await api.listJobs(8)).toMatchObject([{ id, state: 'FAILED' }])
   expect(await store.newest(8)).toEqual([])
   await expect(api.getJob('5f0c1c4e-0000-4000-8000-000000000009')).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' })
+})
+
+test('learned drums reach the generator with their model, and stay with edits and reloads', async () => {
+  const api = visit()
+  const make_ = async (drums?: { source: 'learned'; style: string }) => {
+    const request = { ...SETTINGS, usulId: MAQSUM.id, tempo: { bpm: 95, unit: 'quarter' } as const, drums }
+    const { id } = await api.createJob(request, drums?.style ?? 'trap')
+    return (await finished(api, id)).job
+  }
+  const sent = () => JSON.parse(make.mock.calls.at(-1)![0]).payload.drums
+  const drums = { source: 'learned', style: 'funk', model: 'gmd-gru-v1' }
+
+  const created = await make_({ source: 'learned', style: 'funk' })
+  expect(sent()).toEqual({ style: 'funk', model: 'gmd-gru-v1' })
+  expect(created.drums).toEqual(drums)
+
+  const edit = {
+    events: [{ gridTick: 0, offset: 0, stroke: 'kick' as const, role: 'user' as const, velocity: 90 }],
+    mix: { darbukaSemitones: 0, strokes: [] },
+  }
+  const { id } = await api.saveEdit(created.id, edit, 'edit')
+  expect((await finished(api, id)).job.drums).toEqual(drums)
+  expect(sent()).toEqual({ style: 'funk', model: 'gmd-gru-v1' })
+  expect((await visit().getJob(created.id)).drums).toEqual(drums)
+
+  expect((await make_()).drums).toEqual({ source: 'trap' })
+  expect(sent()).toBeNull()
 })

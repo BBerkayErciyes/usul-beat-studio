@@ -32,6 +32,9 @@ type Content = {
   template: { verified_by_musician: boolean }
   kit: { name: string }
   preset: { id: string } | null
+  /** Format 3 has none. */
+  drums?: Job['drums'] | null
+  timing: { meter: string }
 }
 type Parameters = Pick<Job, 'usulId' | 'tempo' | 'seed' | 'density' | 'variation' | 'groove'>
 type Options = {
@@ -83,7 +86,7 @@ export function demoApi({ data, generator, store, render }: Options): BeatApi {
   async function create(
     key: string,
     parameters: Parameters,
-    sound: { kit: string; mixPreset?: string },
+    sound: { kit: string; mixPreset?: string; drums?: Job['drums'] },
     edit?: { parentId: string; saved: SavedEdit },
   ): Promise<Job> {
     const { modelVersion, usuls, kitNames } = await data()
@@ -101,6 +104,7 @@ export function demoApi({ data, generator, store, render }: Options): BeatApi {
         modelVersion,
         kit: sound.kit,
         mixPreset: sound.mixPreset ?? null,
+        drums: sound.drums?.source === 'learned' ? { style: sound.drums.style, model: sound.drums.model } : null,
         ...(edit && { parentJobId: edit.parentId, events: edit.saved.events, mix: edit.saved.mix }),
       },
     }
@@ -175,21 +179,27 @@ export function demoApi({ data, generator, store, render }: Options): BeatApi {
     },
     getJob: async (id) => (await find(id)).job,
     createJob: async (request, key) => {
-      const { kits, trapUsuls } = await data()
+      const { kits, trapUsuls, drumModel } = await data()
       const kit = request.kit ?? kits.defaultKit
       const { usulId, tempo, density, variation, groove, seed = newSeed() } = request
       const usesPreset = trapUsuls.includes(usulId) && kits.kits.find((each) => each.id === kit)?.presets
       const mixPreset = usesPreset ? kits.defaultPreset.id : undefined
-      return create(key, { usulId, tempo, density, variation, groove, seed }, { kit, mixPreset })
+      const drums: Job['drums'] = !trapUsuls.includes(usulId)
+        ? undefined
+        : request.drums?.source === 'learned'
+          ? { source: 'learned', style: request.drums.style, model: drumModel.id }
+          : { source: 'trap' }
+      return create(key, { usulId, tempo, density, variation, groove, seed }, { kit, mixPreset, drums })
     },
     saveEdit: async (parentId, saved, key) => {
       const { kits, trapUsuls } = await data()
       const file = parseBeatFile((await filesOf(parentId)).metadata)!
-      const { usulId, tempo, density, variation, groove, seed } = (await find(parentId)).job
+      const { usulId, tempo, density, variation, groove, seed, drums } = (await find(parentId)).job
       const kit = saved.kit ?? file.edit.kit
       const before = { kit: file.edit.kit, preset: file.preset }
       const mixPreset = presetAfterChange(before, kit, kits, trapUsuls.includes(usulId))?.id
-      return create(key, { usulId, tempo, density, variation, groove, seed }, { kit, mixPreset }, { parentId, saved })
+      const parameters = { usulId, tempo, density, variation, groove, seed }
+      return create(key, parameters, { kit, mixPreset, drums }, { parentId, saved })
     },
     getEdit: async (id) => {
       const entry = await find(id)
@@ -255,6 +265,8 @@ function jobOf({ id, createdAt, tempo, file }: StoredBeat, modelVersion: string)
     modelVersion: content.generator_version,
     kit: content.kit.name,
     mixPreset: content.preset?.id,
+    // Before format 4 a 4/4 beat always had the trap rules.
+    drums: content.drums ?? (content.timing.meter === '4/4' ? { source: 'trap' } : undefined),
     parentId: content.edit?.parent_job_id,
     editable: content.generator_version === modelVersion,
     createdAt,

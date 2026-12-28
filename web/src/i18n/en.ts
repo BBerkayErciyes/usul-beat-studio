@@ -7,7 +7,7 @@ export const en = {
 
   rhythms: {
     'roman-9-8-2223': { title: 'Roman 9/8', detail: 'Two-dum form' },
-    'darbuka-4-4-maqsum': { title: 'Darbuka 4/4', detail: 'Maqsum (düyek) with trap drums' },
+    'darbuka-4-4-maqsum': { title: 'Darbuka 4/4', detail: 'Maqsum (düyek) with drums' },
   } as Record<string, { title: string; detail: string }>,
   strokes: {
     dum: 'Dum',
@@ -20,6 +20,11 @@ export const en = {
     open_hat: 'Open hat',
   },
   kit: 'Darbuka',
+  drums: 'Drums',
+  drumSources: { trap: 'Trap', learned: 'Learned (experimental)' },
+  drumStyle: 'Style of the learned drums',
+  drumStyles: { rock: 'Rock', funk: 'Funk', hiphop: 'Hip-hop' } as Readonly<Record<string, string>>,
+  drumAttribution: 'Model trained on the Groove MIDI Dataset by Google, CC BY 4.0',
   /** By the ids of sound/catalog.yaml. */
   kits: {
     'darbuka-dry': 'Dry darbuka',

@@ -201,6 +201,16 @@ function ReadyBeat({ job, usul, emptyTimeline, player, volume, onVolume, notice,
               <span>
                 <strong>{t.kit}</strong> <span>{t.kits[job.kit] ?? job.kit}</span>
               </span>
+              {job.drums && (
+                <span>
+                  <strong>{t.drums}</strong>{' '}
+                  <span>
+                    {job.drums.style
+                      ? `${t.drumSources.learned}, ${t.drumStyles[job.drums.style] ?? job.drums.style}`
+                      : t.drumSources.trap}
+                  </span>
+                </span>
+              )}
             </dd>
           </div>
           <div>
