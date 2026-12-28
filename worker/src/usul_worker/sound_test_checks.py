@@ -5,7 +5,7 @@ import numpy as np
 from usul_worker.engine import dsp, mix, synth
 from usul_worker.engine.dsp import SR
 from usul_worker.engine.layers import BASS_DUCK, Studio
-from usul_worker.sound_test import TAKES, Rendered, studio
+from usul_worker.sound_test import Rendered, Take, studio
 
 LOW_HZ = 120
 # Stems that are made of noise by design: a noise bed in any other stem is a fault.
@@ -117,9 +117,9 @@ def noise_beds(stem: np.ndarray) -> float:
     return round(worst, 3)
 
 
-def check_take(rendered: Rendered, take_id: str) -> dict:
-    room = studio(TAKES[take_id])
-    main = rendered.files[TAKES[take_id].name]
+def check_take(rendered: Rendered, take: Take) -> dict:
+    room = studio(take)
+    main = rendered.files[take.name]
     difference = {
         name: round(decibels(((audio - main) ** 2).mean(), (main**2).mean()), 1)
         for name, audio in rendered.files.items()

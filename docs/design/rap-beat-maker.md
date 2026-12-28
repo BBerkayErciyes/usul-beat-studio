@@ -497,6 +497,24 @@ Built on 2026-12-29. **Nobody has listened to it.**
   B: machine (broken kick, clipped 808, struck metal, low strings, tape stops). C: void (one kick, long 808, low piano
   with reverse reverb, a dark choir-like pad). The choir is filtered saws, not a voice.
 
+### Phase 2, what was built (dark only)
+
+Built on 2026-12-29. **Nobody has listened to it.** Hard waits until its sound is approved.
+
+- `styles/dark-atmos-draft.yaml` with `styles/schema/style.v1.schema.json`. Format 1 holds what phase 2 uses: tempo,
+  harmonic minor, the chord roots, kick cells, turns, snare pickups, hi-hat pulses and rolls, 808 rules, sound pools
+  and 808 patches. Layers, sections, arrangements and mix of section 2 are not in the file yet.
+- `beat/rap.py`, standard library only: a random stream per decision. `style_render.py`: the sound of round 2 with the
+  drums, 808 and sounds of the seed. `usul-beat rhythm` writes seeds 1 to 8 with and without the harmony layers.
+- Sound pools: 4 kicks, 4 snares, 4 hats, 4 808 patches. The first of each was chosen by ear, the other 12 are new.
+  Pad, piano and support layers are the chosen ones and do not vary.
+- Progression and melodies are those of the hand-written loop, moved to the key. They arrive in phase 3.
+
+Variety over 200 seeds (19 900 pairs), tested: key differs 92 %, tempo by 3 BPM or more 73 %, rhythm (Jaccard
+distance above 0.4) 99 %, at least 2 of the 4 sounds 95 %. **At least three of these four: 96.0 %**, no two seeds with
+the same rhythm. This replaces "4 of 6" of section 6 until chords and motifs vary. The numbers do not say that two
+beats sound different to a person, least of all while they share one melody.
+
 ## 8. Risks and answers
 
 ### What will probably sound bad

@@ -26,7 +26,7 @@ def rendered():
 
 @pytest.fixture(scope="module", params=list(TAKES))
 def checked(request, rendered):
-    return request.param, rendered[request.param], check_take(rendered[request.param], request.param)
+    return request.param, rendered[request.param], check_take(rendered[request.param], TAKES[request.param])
 
 
 def test_no_file_clips_and_all_have_the_same_loudness(rendered):

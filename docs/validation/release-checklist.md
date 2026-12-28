@@ -169,3 +169,4 @@ açılır (depoda değil). Cevapları oradaki düğmeyle kopyala.
 
 - 1. tur (2026-12-28): dark olur, hard olmaz. Ayrıntı: docs/design/rap-beat-maker.md.
 - 2. tur sonucu: ______
+- Faz 2, dark ritim üreticisi: `uv run usul-beat rhythm` 8 beat yazar, sayfa onları da gösterir. Sonuç: ______

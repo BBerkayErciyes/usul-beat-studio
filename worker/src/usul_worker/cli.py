@@ -24,8 +24,10 @@ from usul_worker.kit_comparison import write_kit_comparison
 from usul_worker.listening_set import SCORE_SHEET, ListeningSetError, write_listening_set
 from usul_worker.player_files import PlayerFilesError, write_player_files
 from usul_worker.sampler import Sampler
-from usul_worker.sound_test import render_all, write_sound_test
+from usul_worker.sound_test import TAKES, render_all, write_sound_test
 from usul_worker.sound_test_checks import check_take, report
+from usul_worker.style_file import load_style
+from usul_worker.style_render import write_seeds
 from usul_worker.synth_kit import DEFAULT_KIT
 from usul_worker.usul_template import UsulTemplateError, load_usul, playable_usuls
 
@@ -71,6 +73,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     sounds.add_argument("--out", type=Path, default=OUTPUT_DIR / "sound-test-2")
 
+    rhythm = commands.add_parser("rhythm", help="rap beats of one style from seeds, as audio and MIDI")
+    rhythm.add_argument("--style", default="dark-atmos-draft")
+    rhythm.add_argument("--seeds", type=_positive, default=8, help="seeds 1 to this number")
+    rhythm.add_argument("--out", type=Path, default=OUTPUT_DIR / "rhythm-dark")
+
     kit_help = f"kit folder, or one of {', '.join(catalog().kits)}. Default: "
     one.add_argument("--kit", default=catalog().default_kit, help=kit_help + catalog().default_kit)
     one.add_argument(
@@ -92,6 +99,8 @@ def main(argv: list[str] | None = None) -> int:
             _player_files(arguments)
         elif arguments.command == "sound-test":
             _sound_test(arguments)
+        elif arguments.command == "rhythm":
+            _rhythm(arguments)
         else:
             level = write_kit_comparison(arguments.out)
             print(f"{arguments.out.resolve()}, all files at {level:.1f} LUFS")
@@ -160,10 +169,23 @@ def _player_files(arguments: argparse.Namespace) -> None:
 def _sound_test(arguments: argparse.Namespace) -> None:
     rendered = render_all()
     write_sound_test(arguments.out, rendered)
-    text = report({take: check_take(each, take) for take, each in rendered.items()})
+    text = report({take: check_take(each, TAKES[take]) for take, each in rendered.items()})
     (arguments.out / "measurements.txt").write_text(text, encoding="utf-8", newline="\n")
     print(text)
     print(f"Files: {arguments.out.resolve()}")
+
+
+def _rhythm(arguments: argparse.Namespace) -> None:
+    style = load_style(arguments.style)
+    print(write_seeds(arguments.out, style, range(1, arguments.seeds + 1)))
+    print(f"Files: {arguments.out.resolve()}")
+
+
+def _positive(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("at least 1")
+    return value
 
 
 def _kit(name: str) -> Kit:

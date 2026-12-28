@@ -8,6 +8,7 @@ The page opens from the disk, without a server. It is for the project owner and 
 
 import argparse
 import html
+import json
 import wave
 from pathlib import Path
 
@@ -88,7 +89,7 @@ small, .hint { color: #9aa0aa; }
 <h1>Dinleme: ses testi, ikinci tur</h1>
 <p class="warning">Bu sayfadaki sesleri <strong>henüz kimse dinlemedi</strong>. Yalnızca ölçüldüler
 (kırpılma, düşük frekanslar, döngü noktası, gürültü). Ölçüm, kulağa iyi geldiklerini göstermez.</p>
-<p>Kulaklık tak, sesi bir kez ayarla. Bütün dosyalar aynı yükseklikte. Sıra önem sırasıdır; yarıda
+<p>Kulaklık tak, sesi bir kez ayarla. Dosyalar aynı yükseklikte (aradaki fark en çok yarım desibel). Sıra önem sırasıdır; yarıda
 bırakırsan da baştakiler cevaplanmış olur. Her dosya döngüyü iki kez çalar, ortadaki ek yeri gerçek döngü
 noktasıdır. "Döngü" açıkken tarayıcı başa dönerken çok kısa bir boşluk bırakabilir; bu dosyanın hatası
 değildir. Toplam çalma süresi __MINUTES__ dakika; karşılaştırmalar ve yazmayla 25 dakikanın altında kalır.</p>
@@ -211,6 +212,32 @@ def section(number: int, data: dict) -> str:
     return "\n".join(parts)
 
 
+def seed_section(listing: Path) -> dict:
+    """The 8 beats of the rhythm generator, next to the folder of the page."""
+    files = []
+    for seed in json.loads(listing.read_text(encoding="utf-8")):
+        name = f"seed-{seed['seed']}"
+        sounds = ", ".join(seed["sounds"].values())
+        files.append(
+            (f"../{listing.parent.name}/{name}.wav", name, f"{seed['bpm']} BPM, {seed['key']}. {sounds}")
+        )
+        files.append(
+            (f"../{listing.parent.name}/{name}-rhythm.wav", f"{name} (yalnız ritim)", "Davul ve 808.")
+        )
+    return {
+        "title": "Dark: ritim üreticisinden 8 beat",
+        "intro": "Faz 2. Tempo, ton, davul kalıbı, hat roll'ları, 808 ve davul/808 sesleri her beat'te seed'den "
+        "geliyor. Akorlar ve melodiler hepsinde AYNI (yalnız tona taşındı); onlar faz 3. Beat'leri ayırt etmek "
+        'için "yalnız ritim" dosyalarına bak. Yeni davul ve 808 sesleri de var, onları daha önce duymadın.',
+        "files": files,
+        "questions": [
+            "Hangileri birbirine fazla benziyor? (numaralar)",
+            "Hangileri üstüne rap söylenecek kadar iyi? (numaralar)",
+            "Bozuk ya da yanlış gelen bir beat ya da ses var mı? Hangisi?",
+        ],
+    }
+
+
 def build(directory: Path, sections: list[dict]) -> str:
     total = 0.0
     for data in sections:
@@ -225,7 +252,11 @@ def main() -> None:
     parser.add_argument("directory", type=Path, help="the output folder of usul-beat sound-test")
     arguments = parser.parse_args()
     page = arguments.directory / "index.html"
-    page.write_text(build(arguments.directory, SECTIONS), encoding="utf-8", newline="\n")
+    sections = list(SECTIONS)
+    listing = arguments.directory.resolve().parent / "rhythm-dark" / "seeds.json"
+    if listing.is_file():  # After the two questions about the sound itself, before the single layers.
+        sections.insert(2, seed_section(listing))
+    page.write_text(build(arguments.directory, sections), encoding="utf-8", newline="\n")
     print(f"{page.resolve()}")
 
 

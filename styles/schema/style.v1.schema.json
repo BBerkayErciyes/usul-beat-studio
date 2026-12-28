@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Style, format 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "id", "name", "tempo", "harmony", "drums", "bass", "sounds", "patches"],
+  "properties": {
+    "format_version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "name": { "type": "string", "minLength": 1 },
+    "tempo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["min", "max"],
+      "properties": { "min": { "$ref": "#/$defs/tempo" }, "max": { "$ref": "#/$defs/tempo" } }
+    },
+    "harmony": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "chord_roots"],
+      "properties": {
+        "mode": { "enum": ["harmonic_minor"] },
+        "chord_roots": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0, "maximum": 11 },
+          "minItems": 4,
+          "maxItems": 4
+        }
+      }
+    },
+    "drums": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kick_cells", "kick_turns", "snare_pickups", "hat_pulses", "rolls", "roll_starts", "rolls_per_loop",
+        "open_hats", "snaps"
+      ],
+      "properties": {
+        "kick_cells": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/bar" } }
+        },
+        "kick_turns": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/steps" } },
+        "snare_pickups": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/steps" } },
+        "hat_pulses": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/bar" } },
+        "rolls": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/roll" } },
+        "roll_starts": { "$ref": "#/$defs/bar" },
+        "rolls_per_loop": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": { "type": "integer", "minimum": 0, "maximum": 8 },
+            "max": { "type": "integer", "minimum": 0, "maximum": 8 }
+          }
+        },
+        "open_hats": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/places" } },
+        "snaps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/places" } }
+      }
+    },
+    "bass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["range", "follow_chance", "between_chance", "pitches", "slide_chance", "slide_to"],
+      "properties": {
+        "range": {
+          "type": "array",
+          "prefixItems": [{ "type": "integer", "minimum": 24 }, { "type": "integer", "maximum": 48 }],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "follow_chance": { "$ref": "#/$defs/chance" },
+        "between_chance": { "$ref": "#/$defs/chance" },
+        "pitches": { "$ref": "#/$defs/weights" },
+        "slide_chance": { "$ref": "#/$defs/chance" },
+        "slide_to": { "$ref": "#/$defs/weights" }
+      }
+    },
+    "sounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kick", "snare", "hat", "808"],
+      "properties": {
+        "kick": { "$ref": "#/$defs/ids" },
+        "snare": { "$ref": "#/$defs/ids" },
+        "hat": { "$ref": "#/$defs/ids" },
+        "808": { "$ref": "#/$defs/ids" }
+      }
+    },
+    "patches": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["808"],
+      "properties": {
+        "808": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["drive", "top_hz"],
+            "properties": {
+              "drive": { "type": "number", "exclusiveMinimum": 0 },
+              "top_hz": { "type": "number", "minimum": 200 }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "tempo": { "type": "integer", "minimum": 60, "maximum": 220 },
+    "steps": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 0, "maximum": 15 }
+    },
+    "bar": { "$ref": "#/$defs/steps", "minItems": 1 },
+    "places": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          { "type": "integer", "minimum": 0, "maximum": 7 },
+          { "type": "integer", "minimum": 0, "maximum": 15 }
+        ],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "roll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["every", "steps", "velocity", "tune"],
+      "properties": {
+        "every": { "enum": [30, 40, 60, 80] },
+        "steps": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "velocity": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1, "maximum": 127 },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "tune": {
+          "type": "array",
+          "items": { "type": "number", "minimum": -12, "maximum": 12 },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "chance": { "type": "number", "minimum": 0, "maximum": 1 },
+    "weights": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
+    "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "uniqueItems": true }
+  }
+}

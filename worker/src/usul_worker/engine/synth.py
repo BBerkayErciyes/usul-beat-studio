@@ -374,6 +374,30 @@ def impact(seconds: float = 1.6) -> np.ndarray:
 
 # Synthesized drums
 
+# Hz at the end, Hz of the drop above it, seconds of the drop and of the decay, saturation, click level.
+KICKS = {
+    "kick-round": (55, 130, 0.022, 0.13, 1.6, 0.12),
+    "kick-deep": (46, 120, 0.030, 0.17, 1.5, 0.07),
+    "kick-punch": (60, 190, 0.014, 0.10, 2.2, 0.20),
+    "kick-long": (50, 100, 0.022, 0.24, 1.8, 0.10),
+}
+# Hz of the body, Hz of its drop, its decay, level of the rattle, its band, its decay.
+SNARES = {
+    "snare-dry": (185, 60, 0.060, 0.55, 1400, 9000, 0.09),
+    "snare-low": (160, 50, 0.080, 0.50, 900, 7000, 0.11),
+    "snare-tight": (215, 70, 0.040, 0.60, 1800, 9500, 0.055),
+    "snare-crisp": (195, 60, 0.050, 0.80, 2500, 11000, 0.10),
+}
+# Seconds, decay, high pass, low pass or 0, factor on the frequencies of the six oscillators.
+HATS = {
+    "hat-short": (0.09, 0.022, 7000, 0, 1.0),
+    "hat-silk": (0.12, 0.030, 6000, 10000, 1.0),
+    "hat-thin": (0.07, 0.015, 9000, 0, 1.0),
+    "hat-grain": (0.10, 0.025, 7000, 0, 1.35),
+    "hat-dark": (0.09, 0.022, 7000, 9500, 1.0),
+    "hat-open-modular": (0.35, 0.12, 7000, 0, 1.0),
+}
+
 
 def _noise(name: str, total: int) -> np.ndarray:
     return dsp.random(name).standard_normal(total)
@@ -406,18 +430,19 @@ def synth_drum(sound: str) -> np.ndarray:
         mono = np.tanh(2 * dsp.filtered_once(metallic, band, tail=0))
         mono = mono * np.exp(-time / (0.07 if sound == "clank" else 0.007))
     elif kind == "kick":
-        total = dsp.frames(0.45)
+        bottom, drop, drop_time, decay, drive, clicking = KICKS[sound]
+        total = dsp.frames(max(0.45, 3.5 * decay))
         time = times(total)
-        bottom = 55 if sound == "kick-round" else 65
-        body = np.sin(2 * np.pi * cycles(bottom + 130 * np.exp(-time / 0.022))) * np.exp(-time / 0.13)
+        body = np.sin(2 * np.pi * cycles(bottom + drop * np.exp(-time / drop_time))) * np.exp(-time / decay)
         click = dsp.filtered_once(_noise(sound, total) * np.exp(-time / 0.002), dsp.high_pass(1500), tail=0)
-        mono = np.tanh(1.6 * body) + 0.12 * click
+        mono = np.tanh(drive * body) + clicking * click
     elif kind == "snare":
+        tone, drop, body_decay, rattling, low, high, rattle_decay = SNARES[sound]
         total = dsp.frames(0.35)
         time = times(total)
-        body = np.sin(2 * np.pi * cycles(185 + 60 * np.exp(-time / 0.015))) * np.exp(-time / 0.06)
-        rattle = dsp.filtered_once(_noise(sound, total), dsp.high_pass(1400), dsp.low_pass(9000), tail=0)
-        mono = body + 0.55 * rattle * np.exp(-time / 0.09)
+        body = np.sin(2 * np.pi * cycles(tone + drop * np.exp(-time / 0.015))) * np.exp(-time / body_decay)
+        rattle = dsp.filtered_once(_noise(sound, total), dsp.high_pass(low), dsp.low_pass(high), tail=0)
+        mono = body + rattling * rattle * np.exp(-time / rattle_decay)
     elif kind == "clap":
         total = dsp.frames(0.35)
         time = times(total)
@@ -427,23 +452,20 @@ def synth_drum(sound: str) -> np.ndarray:
         mono = dsp.filtered_once(_noise(sound, total) * envelope, dsp.band_pass(1300, 0.9), tail=0)
     elif kind == "hat":
         # Six squares without a common period, as in analog drum machines.
-        total = dsp.frames(0.35 if "open" in sound else 0.09)
-        time = times(total)
-        metallic = sum(wave("square", np.full(total, f)) for f in (205.3, 304.4, 369.6, 522.7, 540.0, 800.0))
-        metallic = dsp.filtered_once(metallic, dsp.high_pass(7000), dsp.high_pass(7000), tail=0)
-        mono = metallic * np.exp(-time / (0.12 if "open" in sound else 0.022))
-        if sound == "hat-dark":
-            mono = dsp.filtered_once(mono, dsp.low_pass(9500), tail=0)
+        seconds, decay, high, low, factor = HATS[sound]
+        total = dsp.frames(seconds)
+        partials = (205.3, 304.4, 369.6, 522.7, 540.0, 800.0)
+        metallic = sum(wave("square", np.full(total, factor * f)) for f in partials)
+        metallic = dsp.filtered_once(metallic, dsp.high_pass(high), dsp.high_pass(high), tail=0)
+        mono = metallic * np.exp(-times(total) / decay)
+        if low:
+            mono = dsp.filtered_once(mono, dsp.low_pass(low), tail=0)
     elif kind == "snap":
         total = dsp.frames(0.15)
         burst = _noise(sound, total) * np.exp(-times(total) / 0.018)
         mono = dsp.filtered_once(burst, dsp.band_pass(2300, 2), tail=0)
     else:
-        total = dsp.frames(0.2)
-        time = times(total)
-        start = {"glitch-1": 900, "glitch-2": 1600, "glitch-3": 500}[sound]
-        phase = 2 * np.pi * cycles(start * np.exp(-time / 0.08) + 60)
-        mono = np.sin(phase + 2 * np.sin(2.7 * phase)) * np.exp(-time / 0.05)
+        raise ValueError(f"no computed drum is called {sound}")
     mono = mono * dsp.ramps(len(mono), 0.0005, 0.01)
     result = dsp.stereo(mono / np.abs(mono).max())
     result.setflags(write=False)
