@@ -1,4 +1,4 @@
-"""Command line: one beat, the listening set, the files for a darbuka player, or the kit comparison."""
+"""Command line: one beat, the listening set, the player files, the kit comparison, or the sound test."""
 
 import argparse
 import sys
@@ -24,6 +24,8 @@ from usul_worker.kit_comparison import write_kit_comparison
 from usul_worker.listening_set import SCORE_SHEET, ListeningSetError, write_listening_set
 from usul_worker.player_files import PlayerFilesError, write_player_files
 from usul_worker.sampler import Sampler
+from usul_worker.sound_test import render_all, write_sound_test
+from usul_worker.sound_test_checks import check_style, report
 from usul_worker.synth_kit import DEFAULT_KIT
 from usul_worker.usul_template import UsulTemplateError, load_usul, playable_usuls
 
@@ -64,6 +66,11 @@ def _parser() -> argparse.ArgumentParser:
     kits = commands.add_parser("kit-comparison", help="the same beats with every kit and mix preset")
     kits.add_argument("--out", type=Path, default=OUTPUT_DIR / "kit-comparison-2")
 
+    sounds = commands.add_parser(
+        "sound-test", help="rap loops and variants to judge the sound, see the design"
+    )
+    sounds.add_argument("--out", type=Path, default=OUTPUT_DIR / "sound-test")
+
     kit_help = f"kit folder, or one of {', '.join(catalog().kits)}. Default: "
     one.add_argument("--kit", default=catalog().default_kit, help=kit_help + catalog().default_kit)
     one.add_argument(
@@ -83,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
             _listening_set(arguments)
         elif arguments.command == "player-files":
             _player_files(arguments)
+        elif arguments.command == "sound-test":
+            _sound_test(arguments)
         else:
             level = write_kit_comparison(arguments.out)
             print(f"{arguments.out.resolve()}, all files at {level:.1f} LUFS")
@@ -146,6 +155,15 @@ def _player_files(arguments: argparse.Namespace) -> None:
     print(f"Send, pattern comparison: {files.comparison.resolve()}")
     print(f"Send, click tracks:       {files.clicks.resolve()}")
     print(f"Do not send or open yet:  {files.answer_key.resolve()}")
+
+
+def _sound_test(arguments: argparse.Namespace) -> None:
+    rendered = render_all()
+    write_sound_test(arguments.out, rendered)
+    text = report({style: check_style(each, style) for style, each in rendered.items()})
+    (arguments.out / "measurements.txt").write_text(text, encoding="utf-8", newline="\n")
+    print(text)
+    print(f"Files: {arguments.out.resolve()}")
 
 
 def _kit(name: str) -> Kit:
