@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
 
@@ -31,6 +32,12 @@ export async function makeAndOpen(page: Page, options: Parameters<typeof make>[1
 export async function expectReady(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled()
   await expect(page.locator('[data-tick]').first()).toBeAttached()
+}
+
+/** Clicks or taps a download link and gives back the file. */
+export async function download(page: Page, link: string, by: 'click' | 'tap' = 'click') {
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: link })[by]()])
+  return { name: file.suggestedFilename(), data: readFileSync(await file.path()) }
 }
 
 export async function expectAccessible(page: Page) {

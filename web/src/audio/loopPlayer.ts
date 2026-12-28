@@ -196,10 +196,13 @@ export class LoopPlayer {
   heardAt(timeStamp: number): number | null {
     const context = this.#context
     if (!context) return null
-    const { contextTime = 0, performanceTime = 0 } = context.getOutputTimestamp?.() ?? {}
-    if (contextTime > 0 && performanceTime > 0) return contextTime + (timeStamp - performanceTime) / 1000
     const latency = context.outputLatency || context.baseLatency || 0
-    return context.currentTime - latency + (timeStamp - performance.now()) / 1000
+    const byClock = context.currentTime - latency + (timeStamp - performance.now()) / 1000
+    const { contextTime = 0, performanceTime = 0 } = context.getOutputTimestamp?.() ?? {}
+    if (!(contextTime > 0 && performanceTime > 0)) return byClock
+    // Firefox takes the latency off both values of the timestamp, so they say that a sound is heard as soon as it is
+    // computed. Nothing is heard later than the clock less the latency, so the earlier of the two is right.
+    return Math.min(byClock, contextTime + (timeStamp - performanceTime) / 1000)
   }
 
   /**

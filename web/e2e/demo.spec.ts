@@ -5,8 +5,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { beatOf, button, cell, marks } from './editor.ts'
-import { chooseLearnedDrums, expectAccessible, expectReady, makeAndOpen, overlappingTexts } from './page.ts'
+import {
+  chooseLearnedDrums,
+  download,
+  expectAccessible,
+  expectReady,
+  makeAndOpen,
+  overlappingTexts,
+} from './page.ts'
 import { recordPreviews, settledPreview } from './preview.ts'
+import { expectPlaying, listenToSpeakers } from './speakers.ts'
 
 const WEB = join(import.meta.dirname, '..')
 const WORKER = join(WEB, '../worker')
@@ -23,6 +31,8 @@ const python = (...command: string[]) =>
 const sha256 = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 const ready = (page: Page) => page.getByText('The generator is ready')
 
+// The tests with the tag @core also run in Firefox and WebKit, see playwright.demo.config.ts.
+
 /** Problems of the page, and every request that leaves the demo. */
 let problems: string[]
 
@@ -36,15 +46,6 @@ test.beforeEach(async ({ page, baseURL }) => {
   })
 })
 
-/** Clicks a download link and gives back the file. */
-async function download(page: Page, link: string): Promise<{ name: string; data: Buffer }> {
-  const [file] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('link', { name: link }).click(),
-  ])
-  return { name: file.suggestedFilename(), data: readFileSync(await file.path()) }
-}
-
 /** The largest difference between two 24 bit files with a header of 44 bytes. */
 function largestDifference(one: Buffer, other: Buffer): number {
   expect(one.length).toBe(other.length)
@@ -56,7 +57,7 @@ function largestDifference(one: Buffer, other: Buffer): number {
   return largest / (2 ** 23 - 1)
 }
 
-test('Python in the browser makes the same bytes as Python in the worker', async ({ page }) => {
+test('Python in the browser makes the same bytes as Python in the worker', { tag: '@core' }, async ({ page }) => {
   // DEMO_SETS=100 compares 50 beats with learned drums.
   test.setTimeout(60_000 + Number(SETS) * 6_000)
   const reference = JSON.parse(python('python', 'tools/demo_reference.py', SETS)) as {
@@ -110,14 +111,19 @@ for (const [name, rhythm, seed, usul, style] of [
   ['4/4', /4\/4/, 394, 'darbuka-4-4-maqsum', 'Funk'],
 ] as const) {
   const drums = style ? ` with learned drums` : ''
-  test(`makes, edits, saves, reloads and downloads a ${name} beat${drums}`, async ({ page }) => {
+  const title = `makes, plays, edits, saves, reloads and downloads a ${name} beat${drums}`
+  test(title, { tag: '@core' }, async ({ page }) => {
     await recordPreviews(page)
+    await listenToSpeakers(page)
     await page.goto('./')
     if (style) await chooseLearnedDrums(page, style)
     await makeAndOpen(page, { rhythm, seed })
     await expectReady(page)
     await expectAccessible(page)
     const parent = beatOf(page)
+    await button(page, 'Play').click()
+    await expectPlaying(page)
+    await button(page, 'Stop').click()
 
     // The same beat from the command line. The browser mixes with 32 bit, so its samples may differ a little.
     const directory = mkdtempSync(join(tmpdir(), 'usul-demo-'))
@@ -143,6 +149,11 @@ for (const [name, rhythm, seed, usul, style] of [
     const free = cell(page, 'ka', 120)
     await expect(free).toHaveAttribute('aria-pressed', 'false')
     await free.click()
+    // The editor plays the mix that the browser makes itself.
+    await settledPreview(page)
+    await button(page, 'Play').click()
+    await expectPlaying(page)
+    await button(page, 'Stop').click()
     await page.getByLabel('Darbuka tuning').fill('1.5')
     await page.getByRole('radio', { name: 'Dry darbuka' }).check({ force: true })
     await expectAccessible(page)
@@ -172,7 +183,8 @@ for (const [name, rhythm, seed, usul, style] of [
   })
 }
 
-test('plays an example while Python is loading, and says how far it is', async ({ page }) => {
+test('plays an example while Python is loading, and says how far it is', { tag: '@core' }, async ({ page }) => {
+  await listenToSpeakers(page)
   let letGo = () => {}
   const held = new Promise<void>((resolve) => (letGo = resolve))
   await page.route('**/pyodide.asm.wasm', async (route) => {
@@ -185,7 +197,7 @@ test('plays an example while Python is loading, and says how far it is', async (
   await page.getByRole('button', { name: /^Darbuka 4\/4/ }).click()
   await expectReady(page)
   await button(page, 'Play').click()
-  await expect(page.locator('[data-playhead][data-on]').first()).toBeAttached()
+  await expectPlaying(page)
   await button(page, 'Stop').click()
   await expect(ready(page)).toHaveCount(0)
 
@@ -198,7 +210,7 @@ test('plays an example while Python is loading, and says how far it is', async (
   expect(problems).toEqual([])
 })
 
-test('says that Python could not be loaded, and tries again', async ({ page }) => {
+test('says that Python could not be loaded, and tries again', { tag: '@core' }, async ({ page }) => {
   await page.route('**/pyodide.asm.wasm', (route) => route.abort())
   await page.goto('./')
   const introduction = page.getByRole('region', { name: 'Demo without a server' })
@@ -257,7 +269,7 @@ test('stays within the limits for size and time, and keeps no cookies', async ({
 })
 
 for (const width of [1440, 1024, 390]) {
-  test(`fits a window of ${width} px in both languages`, async ({ page }) => {
+  test(`fits a window of ${width} px in both languages`, { tag: '@core' }, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('./')
     await expect(ready(page)).toBeVisible()

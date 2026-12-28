@@ -14,7 +14,7 @@ cd web; npm ci; npm run build:demo; npm run serve:demo   # statik demo
 | --- | --- | --- |
 | A Dosyaları dinle: ön ayar, kit, döngü, öğrenilmiş davul | 25 dk | Evet |
 | B Stüdyoda dinle ve çal | 25 dk | Evet |
-| C Firefox ve telefon | 15 dk | Evet |
+| C Firefox ve telefon | 10 dk | Evet |
 | D Yayın kararları | 10 dk | Evet |
 | E Başkaları gerekir: müzisyen, 5 kullanıcı | günler | Hayır, ama ticari kullanımdan önce şart |
 | F Eski testler: Suno, ilk dinleme seti | 60 dk | Hayır |
@@ -96,24 +96,35 @@ dosyasını kullandığın DAW'da aç.
 
 - Tempo ve ölçü doğru mu, kanal 10'da darbuka sesleri geliyor mu? ______
 
-## C. Firefox ve telefon (15 dk)
+## C. Firefox ve telefon (10 dk)
 
-Otomatik testler yalnızca Chromium'da çalışıyor. Buradaki her hata yeni bilgidir.
+Otomatik testler demoyu Chromium, Firefox ve Linux'taki WebKit'te deniyor, ikisi telefon boyunda dokunmayla: hazır olma,
+beat üretme, çalma (çizgi ilerliyor, ses motoru sinyal üretiyor), düzenleme, kaydetme, yenileme, iki dosyayı indirme. Bunları
+elle tekrarlama. Kalanlar testin yapamadıkları: duymak, gerçek cihaz, parmak. **Linux WebKit'i iPhone'daki Safari değildir.**
 
-**C1. Firefox, 5 dk.** http://127.0.0.1:15175 adresinde: "The generator is ready" yazısını bekle, 9/8 beat üret, çal, düzenle,
-kaydet, sayfayı yenile, iki dosyayı indir.
+**C1. Firefox, 3 dk.** http://127.0.0.1:15175 adresinde bir 9/8 beat üret, çal, `Edit` içinde `Measure` ile ölçmeden 2 tur
+klavyeyle kaydet.
 
-- Hangi adımda sorun çıktı? ______ Kaç saniyede hazır oldu? ______ Çizgi ile ses aynı mı? ______
+- Ses geliyor mu, takılıyor mu? ______ Çizgi ile ses aynı mı? ______
+- Kaydedilen vuruşlar bastığın yere mi düşüyor? (Geç düşme hatası düzeltildi, kulakla bakılmadı.) ______
 
-**C2. Android telefon, 10 dk.** Demo yalnızca `localhost` veya HTTPS adresinde çalışır, bu yüzden telefonun Wi-Fi adresi olmaz:
+**C2. Android telefon, 7 dk.** Demo yalnızca `localhost` veya HTTPS adresinde çalışır, bu yüzden telefonun Wi-Fi adresi olmaz:
 
 1. Telefonda USB hata ayıklamayı aç, kabloyla bağla.
 2. Bilgisayarda Chrome'da `chrome://inspect/#devices` aç, `Port forwarding` içinde `15175` için `localhost:15175` ekle ve etkinleştir.
-3. Telefonda Chrome ile `http://localhost:15175` aç. C1'deki adımları yap, ekran kapanıp açıldıktan sonra tekrar çal.
+3. Telefonda Chrome ile `http://localhost:15175` aç. Bir beat üret, çal, bir vuruş ekle, kaydet, WAV indir. Ekranı kapatıp
+   aç, tekrar çal.
 
-- Model ve Chrome sürümü: ______ Kaç saniyede hazır oldu? ______ Ses takılıyor mu? ______ Parmakla hücreye basmak kolay mı? ______
+- Model ve Chrome sürümü: ______ Kaç saniyede hazır oldu? ______
+- Ses duyuluyor mu, takılıyor mu? Ekran kapanıp açılınca çalıyor mu? ______
+- Parmakla istediğin hücreye basabiliyor musun (hücreler yaklaşık 24 px)? Izgarayı yana kaydırmak kolay mı? ______
+- İndirilen WAV telefonda açılıyor mu? ______
 
-iPhone'da yerel test mümkün değil. Yayından sonra, bağlantıyı paylaşmadan önce aynı adımları Safari'de yap: ______
+**C3. iPhone, yayından sonra, bağlantıyı paylaşmadan önce.** Yerel test mümkün değil. Safari'de:
+
+- Sessiz mod kapalıyken ilk dokunuşta ses geliyor mu? Sessiz moddayken ne oluyor? ______
+- Üret, çal, düzenle, kaydet, sayfayı yenile, WAV indir ve Dosyalar'da aç. Hangi adımda sorun çıktı? ______
+- Üç dört beat açtıktan sonra sayfa kendiliğinden yeniden yükleniyor mu (bellek)? ______
 
 ## D. Yayın kararları (10 dk)
 

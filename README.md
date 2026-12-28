@@ -75,8 +75,8 @@ Each point has a test or a measurement in this repository. CI runs all of the te
   [storage down](e2e/run.py#L349), and [a message that always crashes the worker](e2e/run.py#L365).
 - **The same beat everywhere.** The same settings and seed give the same MIDI bytes from the command line, from the API
   ([case `happy`](e2e/run.py#L169), and [case `learned-drums`](e2e/run.py) for 50 beats with learned drums) and from the browser, where the unchanged Python core runs with Pyodide
-  ([demo.spec.ts](web/e2e/demo.spec.ts)). 72 of 72 compared beats were identical, in two versions of Python, and CI compares 24.
-  The samples of the WAV file differ by less than 1e-5. [Measurements](docs/design/showcase-demo.md).
+  ([demo.spec.ts](web/e2e/demo.spec.ts)). 72 of 72 compared beats were identical, in two versions of Python, and CI compares 24
+  in Chromium, Firefox and WebKit. The samples of the WAV file differ by less than 1e-5. [Measurements](docs/design/showcase-demo.md).
 - **An editor that sounds like the server.** The browser mixes the preview itself, and
   [a test](web/e2e/edit.spec.ts) compares it with the worker's WAV file, sample by sample.
 - **Versioned contracts.** Messages are [JSON Schemas](contracts/README.md) that are never changed after a release. Java and
@@ -91,7 +91,9 @@ Each point has a test or a measurement in this repository. CI runs all of the te
   [published sources](docs/design/phase-1-generator.md#pattern-sources). The page says so, and the API has the flag
   `verifiedByMusician: false`. The recordings have no ka, so a darker tek stands in for it.
 - **No authentication.** All ports are published on 127.0.0.1 only. Do not make them reachable from other machines.
-- **Tested only in Chromium.** Firefox, Safari and real phones are open.
+- **Browsers.** CI runs all tests of the static demo in Chromium and a core set in Firefox and WebKit, also on two
+  emulated phone screens. The WebKit there is the Linux build, **not Safari on an iPhone or a Mac**. No test can hear: real
+  audio output, real phones and Safari are open. The full system is tested in Chromium only.
 - One worker and one backend. Several instances at once are not tested with the real containers.
 
 ## Repository
@@ -186,7 +188,8 @@ python e2e/run.py                 # from the root. The real stack with own ports
 ```
 
 The end to end tests also open the studio in a browser. Once before the first run:
-`cd web; npm ci; npx playwright install chromium`.
+`cd web; npm ci; npx playwright install chromium firefox webkit`. `npm run test:demo` leaves WebKit out on Windows,
+where the WebKit of Playwright has no Web Audio.
 
 ## Sounds and licenses
 
