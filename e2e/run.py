@@ -336,13 +336,14 @@ def hundred_jobs(stack: Stack) -> str:
     jobs = [stack.create(seed)["id"] for seed in range(2000, 2100)]
     ids = ", ".join(f"'{job}'" for job in jobs)
     finished = f"SELECT count(*) FROM job WHERE state IN ('COMPLETED', 'FAILED') AND id IN ({ids})"
-    kills, killed_at = 0, time.monotonic()
-    deadline = killed_at + 240
+    kills, done_at_kill = 0, 0
+    deadline = time.monotonic() + 240
     while (done := int(stack.sql(finished))) < len(jobs):
         expect(time.monotonic() < deadline, f"all jobs end, {done} did")
-        if kills < 5 and time.monotonic() - killed_at > 4:
+        # Only after some more jobs are done. A worker that is still starting has no job to lose.
+        if kills < 5 and done >= done_at_kill + 10:
             stack.compose("exec", "-T", "worker", "python", "-c", KILL_WORKER, check=False)
-            kills, killed_at = kills + 1, time.monotonic()
+            kills, done_at_kill = kills + 1, done
         time.sleep(0.3)
     retried = int(stack.sql(f"SELECT count(*) FROM job WHERE attempt > 1 AND id IN ({ids})"))
     completed = int(stack.sql(f"SELECT count(*) FROM job WHERE state = 'COMPLETED' AND id IN ({ids})"))
