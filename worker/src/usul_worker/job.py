@@ -2,24 +2,19 @@
 
 import logging
 from collections.abc import Callable, Mapping
-from dataclasses import replace
 from typing import Protocol
 
 from usul_worker import metrics
-from usul_worker.beat.edit import edited_beat
-from usul_worker.beat.generate import generate_beat
-from usul_worker.beat.groove import GROOVE_MODELS
 from usul_worker.beat.model import GENERATOR_VERSION, Beat, MixPreset, ParameterError, Usul
+from usul_worker.beat.request import JobRequest, beat_of
 from usul_worker.catalog import CatalogError, catalog
 from usul_worker.export import EncodedBeat, encode_beat
 from usul_worker.kit import Kit
-from usul_worker.messages import Event, JobRequest, StoredBeat, completed, progressed
+from usul_worker.messages import Event, StoredBeat, completed, progressed
 from usul_worker.sampler import Sampler
 from usul_worker.usul_template import UsulTemplateError, load_usul, playable_usuls
 
 LOG = logging.getLogger(__name__)
-
-GROOVE_MODEL = "rule-based"  # Part of rule-v1.
 
 
 class JobError(Exception):
@@ -82,13 +77,8 @@ class JobProcessor:
         if request.usul_id not in playable_usuls():
             raise JobError("UNKNOWN_USUL", "no playable template with this id")
         try:
-            usul, parameters = load_usul(request.usul_id), request.parameters()
-            preset = _preset(usul, request)
-            if edit := request.edit:
-                return edited_beat(
-                    usul, parameters, GROOVE_MODEL, list(edit.events), edit.mix, edit.parent_job_id, preset
-                )
-            return replace(generate_beat(usul, parameters, GROOVE_MODELS[GROOVE_MODEL]), preset=preset)
+            usul = load_usul(request.usul_id)
+            return beat_of(request, usul, _preset(usul, request))
         except (ParameterError, CatalogError) as error:
             raise JobError("INVALID_REQUEST", str(error)) from error
         except UsulTemplateError as error:

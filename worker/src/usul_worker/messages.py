@@ -9,18 +9,8 @@ from uuid import UUID, uuid5
 
 from jsonschema import Draft202012Validator
 
-from usul_worker.beat.edit import track_of
-from usul_worker.beat.model import (
-    BeatParameters,
-    Mix,
-    NoteEvent,
-    ParameterError,
-    Role,
-    Stroke,
-    StrokeMix,
-    Tempo,
-    TempoUnit,
-)
+from usul_worker.beat.model import ParameterError
+from usul_worker.beat.request import JobRequest, request_of
 from usul_worker.config import REPO_ROOT
 
 SCHEMA_DIR = REPO_ROOT / "contracts" / "schemas"
@@ -30,7 +20,6 @@ RENDER_REQUESTED = "beat.render.requested.v2"
 # Without a kit. They can still be in the queue when a new version starts.
 REQUESTED_BEFORE = "beat.job.requested.v2"
 RENDER_REQUESTED_BEFORE = "beat.render.requested.v1"
-KIT_BEFORE = "synth-basic"
 PROGRESSED = "beat.job.progressed.v1"
 COMPLETED = "beat.job.completed.v1"
 FAILED = "beat.job.failed.v1"
@@ -38,33 +27,6 @@ FAILED = "beat.job.failed.v1"
 
 class InvalidMessageError(ValueError):
     """The request breaks its contract. No retry can fix it."""
-
-
-@dataclass(frozen=True, slots=True)
-class Edit:
-    """An edited beat: render these events, generate nothing."""
-
-    parent_job_id: str
-    events: tuple[NoteEvent, ...]
-    mix: Mix
-
-
-@dataclass(frozen=True, slots=True)
-class JobRequest:
-    job_id: str
-    usul_id: str
-    tempo: Tempo
-    seed: int
-    density: float
-    variation: float
-    groove: float
-    model_version: str
-    kit: str
-    mix_preset: str | None
-    edit: Edit | None = None
-
-    def parameters(self) -> BeatParameters:
-        return BeatParameters(self.usul_id, self.tempo, self.seed, self.density, self.variation, self.groove)
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,54 +65,10 @@ def read_request(body: bytes) -> JobRequest:
     if problems:
         raise InvalidMessageError("; ".join(problems)[:1000])
 
-    payload = message["payload"]
     try:
-        edit = _edit(payload) if type_ in (RENDER_REQUESTED, RENDER_REQUESTED_BEFORE) else None
+        return request_of(message, is_edit=type_ in (RENDER_REQUESTED, RENDER_REQUESTED_BEFORE))
     except ParameterError as error:
         raise InvalidMessageError(str(error)) from error
-    request = JobRequest(
-        job_id=str(UUID(message["jobId"])),
-        usul_id=payload["usulId"],
-        tempo=_tempo(payload["bpm"]),
-        seed=int(payload["seed"]),
-        density=payload["density"],
-        variation=payload["variation"],
-        groove=payload["groove"],
-        model_version=payload["modelVersion"],
-        kit=payload.get("kit", KIT_BEFORE),
-        mix_preset=payload.get("mixPreset"),
-        edit=edit,
-    )
-    try:
-        request.parameters()
-    except ParameterError as error:
-        raise InvalidMessageError(str(error)) from error
-    return request
-
-
-def _edit(payload: dict[str, Any]) -> Edit:
-    events = tuple(
-        NoteEvent(
-            grid_tick=int(event["gridTick"]),
-            track=track_of(Stroke(event["stroke"])),
-            stroke=Stroke(event["stroke"]),
-            role=Role(event["role"]),
-            velocity=int(event["velocity"]),
-            offset=int(event["offset"]),
-        )
-        for event in payload["events"]
-    )
-    mix = Mix(
-        float(payload["mix"]["darbukaSemitones"]),
-        tuple(
-            (
-                Stroke(control["stroke"]),
-                StrokeMix(float(control["gainDb"]), float(control["semitones"]), control["muted"]),
-            )
-            for control in payload["mix"]["strokes"]
-        ),
-    )
-    return Edit(str(UUID(payload["parentJobId"])), events, mix)
 
 
 def progressed(job_id: str, state: str, attempt: int) -> Event:
@@ -190,13 +108,6 @@ def _artifact(file: StoredFile) -> dict[str, Any]:
         "sizeBytes": file.size,
         "sha256": file.sha256,
     }
-
-
-def _tempo(quarter_bpm: float) -> Tempo:
-    """The message counts quarter notes. A half value is a whole number of eighth notes."""
-    if quarter_bpm == int(quarter_bpm):
-        return Tempo(int(quarter_bpm), TempoUnit.QUARTER)
-    return Tempo(int(quarter_bpm * 2), TempoUnit.EIGHTH)
 
 
 def _no_constant(name: str) -> None:
