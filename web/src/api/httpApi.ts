@@ -60,14 +60,15 @@ export function httpApi(): BeatApi {
       if (!url) throw new Error(`Job ${job.id} has no ${type} file`)
       return connect((await load(url, signal)).arrayBuffer())
     },
-    saveEdit: (id, { events, mix }, idempotencyKey) =>
+    saveEdit: (id, { events, mix, kit }, idempotencyKey) =>
       read(
         client.POST('/api/v1/jobs/{id}/edits', {
           params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey } },
-          body: { events, mix },
+          body: { events, mix, kit },
         }),
       ),
     getEdit: (id, signal) => read(client.GET('/api/v1/jobs/{id}/edit', { params: { path: { id } }, signal })),
+    listKits: (signal) => read(client.GET('/api/v1/kits', { signal })),
     loadKit: async (sha256, signal) => {
       const address = `/api/v1/kits/${encodeURIComponent(sha256)}/kit`
       const [description, wav] = await Promise.all([

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Job, Usul } from '../api/beatApi.ts'
+import type { Kits } from '../beat/preset.ts'
 
 /** Real files of the generator: usul-beat generate, density 0.7, seeds 1 and 201. */
 export function midiFile(name: 'roman' | 'maqsum'): ArrayBuffer {
@@ -26,6 +27,24 @@ export const MAQSUM: Usul = {
   verifiedByMusician: false,
 }
 
+export const KITS: Kits = {
+  defaultKit: 'darbuka-deep',
+  defaultPreset: {
+    id: 'trap-1',
+    darbukaSemitones: -2,
+    strokes: [
+      { stroke: 'tek', gainDb: -2, shelf: { hz: 1100, gainDb: -6 } },
+      { stroke: 'kick', gainDb: -1, tail: { holdMs: 60, decayMs: 120 } },
+    ],
+  },
+  kits: [
+    { id: 'darbuka-dry', offered: true, presets: true, sha256: 'aa' },
+    { id: 'darbuka-deep', offered: true, presets: true, sha256: 'bb' },
+    { id: 'synth-metal', offered: true, presets: false, sha256: 'cc' },
+    { id: 'synth-basic', offered: false, presets: false, sha256: 'dd' },
+  ],
+}
+
 export function job(changes: Partial<Job> = {}): Job {
   return {
     id: '5f0c1c4e-0000-4000-8000-000000000001',
@@ -41,6 +60,7 @@ export function job(changes: Partial<Job> = {}): Job {
     groove: 0.5,
     seed: 7,
     modelVersion: 'rule-v1',
+    kit: 'darbuka-deep',
     editable: true,
     createdAt: '2026-01-15T10:00:00Z',
     updatedAt: '2026-01-15T10:00:00Z',

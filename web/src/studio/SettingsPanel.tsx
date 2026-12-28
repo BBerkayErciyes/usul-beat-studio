@@ -3,6 +3,7 @@ import type { TempoUnit, Usul } from '../api/beatApi.ts'
 import { LIMITS } from '../api/limits.ts'
 import { createTimeline, parseMeter } from '../beat/timeline.ts'
 import { BARS } from '../beat/pattern.ts'
+import type { Kits } from '../beat/preset.ts'
 import { useTexts } from '../i18n/language.ts'
 import {
   invalidFields,
@@ -13,6 +14,7 @@ import {
   type Settings,
 } from '../settings/settings.ts'
 import { Grouping } from './Grouping.tsx'
+import { KitChoice } from './KitChoice.tsx'
 import { RhythmGlyph } from './RhythmGlyph.tsx'
 import styles from './SettingsPanel.module.css'
 import { Slider } from './Slider.tsx'
@@ -20,6 +22,8 @@ import { Slider } from './Slider.tsx'
 type Props = {
   usuls: readonly Usul[]
   settings: Settings
+  /** Undefined while they are loading. */
+  kits: Kits | undefined
   onChange: (settings: Settings) => void
   /** Fields that the server refused. */
   refused: readonly InvalidField[]
@@ -32,7 +36,7 @@ type Props = {
 const UNITS: readonly TempoUnit[] = ['quarter', 'eighth']
 const AMOUNTS = ['density', 'variation', 'groove'] as const
 
-export function SettingsPanel({ usuls, settings, onChange, refused, busy, openUsul, onSubmit }: Props) {
+export function SettingsPanel({ usuls, settings, kits, onChange, refused, busy, openUsul, onSubmit }: Props) {
   const t = useTexts()
   // A field is judged after it was left, not while a number is being typed.
   const [visited, setVisited] = useState<ReadonlySet<InvalidField>>(new Set())
@@ -74,6 +78,14 @@ export function SettingsPanel({ usuls, settings, onChange, refused, busy, openUs
       <p className={styles.note} role="status">
         {openUsul && openUsul.id !== usul.id && t.otherRhythmOpen(t.rhythms[openUsul.id]?.title ?? openUsul.name)}
       </p>
+
+      {kits && (
+        <KitChoice
+          kits={kits}
+          value={settings.kit ?? kits.defaultKit}
+          onChange={(kit) => onChange({ ...settings, kit })}
+        />
+      )}
 
       <div className={styles.tempo}>
         <label htmlFor="bpm">{t.tempo}</label>

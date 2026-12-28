@@ -1,0 +1,54 @@
+.kits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kits legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 700;
+}
+
+.kits label {
+  flex: 1 1 auto;
+}
+
+.kits span {
+  display: block;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 2px solid var(--muted);
+  border-radius: 4px;
+  background: var(--skin);
+  font-size: 14px;
+  line-height: 28px;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kits label:hover span {
+  border-color: var(--petrol);
+}
+
+.kits :checked + span {
+  border-color: var(--petrol);
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.kits :focus-visible + span {
+  outline: 3px solid var(--petrol);
+  outline-offset: 3px;
+}
+
+.kits :disabled + span {
+  opacity: 0.5;
+  cursor: default;
+}

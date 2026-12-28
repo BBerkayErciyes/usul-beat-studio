@@ -32,7 +32,7 @@ export interface paths {
         put?: never;
         /**
          * Save an edited version of a beat as a new beat
-         * @description The original does not change. The new job renders the given events, nothing is generated. Repeats and limits work as for a new beat.
+         * @description The original does not change. The new job renders the given events, nothing is generated. Without a kit it keeps the one of the original. Repeats and limits work as for a new beat.
          */
         post: operations["edit"];
         delete?: never;
@@ -53,6 +53,23 @@ export interface paths {
          * @description The patterns come from published sources. verifiedByMusician says whether a musician has checked the template.
          */
         get: operations["list_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the kits, with the default kit and the default mix preset */
+        get: operations["list_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -201,6 +218,11 @@ export interface components {
              * @example 1
              */
             seed?: number;
+            /**
+             * @description One of the offered kits. The default is in the list of kits.
+             * @example darbuka-deep
+             */
+            kit?: string;
         };
         TempoInput: {
             /**
@@ -247,6 +269,10 @@ export interface components {
             /** Format: int64 */
             seed: number;
             modelVersion: string;
+            /** @description Id of the kit. Older beats can have one that is no longer offered. */
+            kit: string;
+            /** @description Mix of the darbuka with trap drums. Missing if the beat has none. */
+            mixPreset?: string;
             /**
              * Format: uuid
              * @description The beat that was edited. Missing for a generated beat.
@@ -272,6 +298,8 @@ export interface components {
         BeatEdit: {
             events: components["schemas"]["BeatEvent"][];
             mix: components["schemas"]["BeatMix"];
+            /** @description One of the offered kits. Without it the beat keeps its kit. */
+            kit?: string | null;
         };
         /** @description One stroke. It sounds at gridTick + offset. */
         BeatEvent: {
@@ -346,6 +374,48 @@ export interface components {
             grouping: number[];
             tempo: components["schemas"]["TempoRange"];
             verifiedByMusician: boolean;
+        };
+        KitList: {
+            defaultKit: string;
+            defaultPreset: components["schemas"]["MixPreset"];
+            kits: components["schemas"]["KitView"][];
+        };
+        KitView: {
+            id: string;
+            /** @description False: only for older beats. */
+            offered: boolean;
+            /** @description Beats with trap drums get a mix preset. */
+            presets: boolean;
+            /** @description Address of its files. Missing until a worker has stored the kit. */
+            sha256?: string;
+        };
+        /** @description Mix of a darbuka with trap drums. Strokes that are not listed are neutral. The sound controls of a beat are added to it. */
+        MixPreset: {
+            id: string;
+            /** Format: double */
+            darbukaSemitones: number;
+            strokes: components["schemas"]["PresetStroke"][];
+        };
+        PresetStroke: {
+            stroke: string;
+            /** Format: double */
+            gainDb: number;
+            shelf?: components["schemas"]["Shelf"];
+            tail?: components["schemas"]["Tail"];
+        };
+        /** @description High frequencies change by gainDb, by half of it at hz. */
+        Shelf: {
+            /** Format: double */
+            hz: number;
+            /** Format: double */
+            gainDb: number;
+        };
+        /** @description After holdMs the sound fades out faster, by a factor of e in every decayMs. */
+        Tail: {
+            /** Format: double */
+            holdMs: number;
+            /** Format: double */
+            decayMs: number;
         };
         JobPage: {
             items: components["schemas"]["JobView"][];
@@ -433,7 +503,7 @@ export interface operations {
                     "*/*": components["schemas"]["JobView"];
                 };
             };
-            /** @description Invalid request, unknown usul or tempo */
+            /** @description Invalid request, unknown usul, tempo or kit */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -488,7 +558,7 @@ export interface operations {
                     "*/*": components["schemas"]["JobView"];
                 };
             };
-            /** @description Events or sound controls are not valid */
+            /** @description Events, sound controls or kit are not valid */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -551,6 +621,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Usul"][];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["KitList"];
                 };
             };
         };

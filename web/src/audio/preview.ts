@@ -1,9 +1,12 @@
 import { controlOf, positionOf, semitonesOf, sortEvents, type Edit, type Mix } from '../beat/edit.ts'
 import { TICKS_PER_QUARTER } from '../beat/timeline.ts'
-import type { Stroke } from '../beat/pattern.ts'
+import { DARBUKA, type Stroke } from '../beat/pattern.ts'
+import { presetInUse, type MixPreset, type Shelf, type Tail } from '../beat/preset.ts'
+import { highShelf, shorterTail } from './filters.ts'
 import type { Kit } from './kit.ts'
 import { SAMPLE_RATE } from './loopPlayer.ts'
 import { tuned } from './pitch.ts'
+import { inTurn, withoutRepeats } from './takes.ts'
 
 /** -1 dBFS, the peak of every WAV file of the worker. */
 const PEAK = 10 ** (-1 / 20)
@@ -14,7 +17,7 @@ const MAX_BUFFERS = 200
 export type Timing = { ticks: number; frames: number; microsecondsPerQuarter: number }
 
 /** One sound in the loop. */
-export type Hit = { stroke: Stroke; layer: number; take: number; frame: number; gain: number }
+export type Hit = { stroke: Stroke; layer: number; take: number; frame: number; gain: number; voice: Voice }
 
 /** The frame of a tick, rounded like Python: a half goes to the even number. */
 export function frameOf(tick: number, microsecondsPerQuarter: number): number {
@@ -26,9 +29,23 @@ export function frameOf(tick: number, microsecondsPerQuarter: number): number {
   return twice > divisor || (twice === divisor && whole % 2 === 1) ? whole + 1 : whole
 }
 
-export function gainOf(kit: Kit, mix: Mix, stroke: Stroke, velocity: number): number {
-  const level = (kit.sounds.get(stroke)?.gainDb ?? 0) + controlOf(mix, stroke).gainDb
-  return (velocity / 127) ** 2 * 10 ** (level / 20)
+/** Everything that changes a take, from the preset and the controls together. */
+export type Voice = { gainDb: number; semitones: number; shelf?: Shelf | null; tail?: Tail | null }
+
+/** `preset` is the one of the beat. It counts only while `presetInUse` returns it. */
+export function voiceOf(kit: Kit, mix: Mix, preset: MixPreset | null, stroke: Stroke): Voice {
+  const own = preset?.strokes.find((each) => each.stroke === stroke)
+  const common = (DARBUKA as readonly Stroke[]).includes(stroke) ? (preset?.darbukaSemitones ?? 0) : 0
+  return {
+    gainDb: (kit.sounds.get(stroke)?.gainDb ?? 0) + (own?.gainDb ?? 0) + controlOf(mix, stroke).gainDb,
+    semitones: semitonesOf(mix, stroke) + common,
+    shelf: own?.shelf,
+    tail: own?.tail,
+  }
+}
+
+export function gainOf({ gainDb }: Voice, velocity: number): number {
+  return (velocity / 127) ** 2 * 10 ** (gainDb / 20)
 }
 
 export function layerFor(kit: Kit, stroke: Stroke, velocity: number): number {
@@ -36,27 +53,42 @@ export function layerFor(kit: Kit, stroke: Stroke, velocity: number): number {
 }
 
 /** Every sound of the loop, by the rules of worker/src/usul_worker/sampler.py. */
-export function planHits(edit: Edit, kit: Kit, { ticks, microsecondsPerQuarter }: Timing): Hit[] {
-  const turns = new Map<string, number>()
-  return sortEvents(edit.events)
+export function planHits(
+  edit: Pick<Edit, 'events' | 'mix'>,
+  kit: Kit,
+  { ticks, frames, microsecondsPerQuarter }: Timing,
+  preset: MixPreset | null = null,
+): Hit[] {
+  const used = presetInUse(preset, edit)
+  const heard = sortEvents(edit.events)
     .filter(({ stroke }) => !controlOf(edit.mix, stroke).muted && kit.sounds.has(stroke))
     .map((event) => ({ ...event, tick: positionOf(event, ticks) }))
     .sort((a, b) => a.tick - b.tick)
-    .map(({ stroke, velocity, tick }) => {
-      const layer = layerFor(kit, stroke, velocity)
-      const turn = turns.get(`${stroke} ${layer}`) ?? 0
-      turns.set(`${stroke} ${layer}`, turn + 1)
-      return {
-        stroke,
-        layer,
-        take: turn % kit.sounds.get(stroke)!.layers[layer].takes.length,
-        frame: frameOf(tick, microsecondsPerQuarter),
-        gain: gainOf(kit, edit.mix, stroke, velocity),
-      }
-    })
+  const strokes = new Map(
+    [...new Set(heard.map(({ stroke }) => stroke))].map((stroke) => {
+      const { layers, onsetFrames } = kit.sounds.get(stroke)!
+      const wanted = heard
+        .filter((event) => event.stroke === stroke)
+        .map(({ velocity }) => layerFor(kit, stroke, velocity))
+      const choices =
+        kit.format === 1
+          ? inTurn(wanted, layers.map(({ takes }) => takes.length))
+          : withoutRepeats(wanted, layers.map(({ recordings }) => recordings))
+      const voice = voiceOf(kit, edit.mix, used, stroke)
+      const onset = Math.floor(onsetFrames / 2 ** (voice.semitones / 12) + 0.5)
+      return [stroke, { voice, onset, choices: choices.values() }] as const
+    }),
+  )
+  return heard.map(({ stroke, velocity, tick }) => {
+    const { voice, onset, choices } = strokes.get(stroke)!
+    const [layer, take] = choices.next().value!
+    // A sound that starts before the loop starts at its end.
+    const frame = (frameOf(tick, microsecondsPerQuarter) - onset + frames) % frames
+    return { stroke, layer, take, frame, gain: gainOf(voice, velocity), voice }
+  })
 }
 
-/** Tuned and panned takes as audio buffers. Changing the volume or a stroke does not make them again. */
+/** Tuned, filtered and panned takes as audio buffers. Changing the volume or a stroke does not make them again. */
 export class TakeBuffers {
   readonly #kit: Kit
   readonly #buffers = new Map<string, AudioBuffer>()
@@ -65,17 +97,21 @@ export class TakeBuffers {
     this.#kit = kit
   }
 
-  get({ stroke, layer, take }: Pick<Hit, 'stroke' | 'layer' | 'take'>, semitones: number): AudioBuffer {
-    const key = `${stroke} ${layer} ${take} ${semitones}`
+  get({ stroke, layer, take, voice }: Pick<Hit, 'stroke' | 'layer' | 'take' | 'voice'>): AudioBuffer {
+    const { semitones, shelf, tail } = voice
+    const key = JSON.stringify([stroke, layer, take, semitones, shelf, tail])
     const known = this.#buffers.get(key)
     if (known) return known
     const sound = this.#kit.sounds.get(stroke)!
     // Constant power panning. The centre is 1 on both sides.
     const angle = ((sound.pan + 1) * Math.PI) / 4
     const sides = [Math.cos(angle) * Math.SQRT2, Math.sin(angle) * Math.SQRT2]
-    const channels = sound.layers[layer].takes[take].map((channel, side) =>
-      tuned(channel, semitones).map((sample) => sample * sides[side]),
-    )
+    const channels = sound.layers[layer].takes[take].map((channel, side) => {
+      let samples = tuned(channel, semitones)
+      if (shelf) samples = highShelf(samples, shelf)
+      if (tail) samples = shorterTail(samples, tail)
+      return samples.map((sample) => sample * sides[side])
+    })
     const buffer = new AudioBuffer({ length: channels[0].length, numberOfChannels: 2, sampleRate: SAMPLE_RATE })
     channels.forEach((channel, side) => buffer.copyToChannel(channel, side))
     // A moved tuning slider makes new ones at every step.
@@ -101,13 +137,14 @@ export async function renderPreview(
   kit: Kit,
   takes: TakeBuffers,
   timing: Timing,
+  preset: MixPreset | null,
   solo: ReadonlySet<Stroke> = new Set(),
 ): Promise<Preview> {
-  const hits = planHits(edit, kit, timing)
+  const hits = planHits(edit, kit, timing, preset)
   const render = async (chosen: readonly Hit[]): Promise<AudioBuffer> => {
     const context = new OfflineAudioContext(2, timing.frames, SAMPLE_RATE)
     for (const hit of chosen) {
-      const buffer = takes.get(hit, semitonesOf(edit.mix, hit.stroke))
+      const buffer = takes.get(hit)
       const gain = context.createGain()
       gain.gain.value = hit.gain
       gain.connect(context.destination)

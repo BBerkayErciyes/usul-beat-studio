@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { BeatRequest } from '../api/beatApi.ts'
 import { ApiError } from '../api/errors.ts'
-import { useCreateBeat, useJob, useRetry, useUsuls } from '../api/queries.ts'
+import { useCreateBeat, useJob, useKits, useRetry, useUsuls } from '../api/queries.ts'
 import { LoopPlayer } from '../audio/loopPlayer.ts'
 import { BARS } from '../beat/pattern.ts'
 import { createTimeline, parseMeter } from '../beat/timeline.ts'
@@ -49,6 +49,7 @@ export function Studio() {
   const { t, language, setLanguage } = useLanguage()
   const retry = useRetry()
   const usuls = useUsuls()
+  const kits = useKits().data
   const { beatId, editing } = usePlace()
   const job = useJob(beatId)
   const [edited, setEdited] = useState<Settings | null>(null)
@@ -116,6 +117,7 @@ export function Studio() {
           key={job.data.id}
           job={job.data}
           usul={beatUsul}
+          kits={kits}
           player={player}
           volume={volume}
           onVolume={changeVolume}
@@ -135,6 +137,7 @@ export function Studio() {
             id={beatId}
             job={job}
             usuls={usuls.data}
+            kits={kits}
             player={player}
             volume={volume}
             onVolume={changeVolume}
@@ -179,6 +182,7 @@ export function Studio() {
             <SettingsPanel
               usuls={usuls.data}
               settings={settings}
+              kits={kits}
               onChange={change}
               refused={refusedFields(create.error)}
               busy={create.isPending}
@@ -192,7 +196,7 @@ export function Studio() {
                 openBeat(id)
                 showStage()
               }}
-              onReuse={(job) => change(withJob(settings, job))}
+              onReuse={(job) => change(withJob(settings, job, kits))}
             />
           </>
         )}

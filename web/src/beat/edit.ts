@@ -20,7 +20,12 @@ export type Control = { stroke: Stroke; gainDb: number; semitones: number; muted
 export type Mix = { darbukaSemitones: number; strokes: readonly Control[] }
 
 /** What a person can change, and what is saved. The worker and the backend check the same limits. */
-export type Edit = { events: readonly BeatEvent[]; mix: Mix }
+export type Edit = {
+  events: readonly BeatEvent[]
+  mix: Mix
+  /** Id of the kit. */
+  kit: string
+}
 
 export const NEUTRAL_MIX: Mix = { darbukaSemitones: 0, strokes: [] }
 export const MAX_EVENTS = 1024
@@ -151,8 +156,9 @@ export function semitonesOf(mix: Mix, stroke: Stroke): number {
 }
 
 export function isSameEdit(a: Edit, b: Edit): boolean {
-  const text = ({ events, mix }: Edit) =>
+  const text = ({ events, mix, kit }: Edit) =>
     JSON.stringify([
+      kit,
       sortEvents(events).map((e) => [e.gridTick, e.offset, e.stroke, e.velocity]),
       mix.darbukaSemitones,
       mix.strokes.map((c) => [c.stroke, c.gainDb, c.semitones, c.muted]),
@@ -161,6 +167,6 @@ export function isSameEdit(a: Edit, b: Edit): boolean {
 }
 
 /** The server refuses a beat without any sound. */
-export function isSilent({ events, mix }: Edit): boolean {
+export function isSilent({ events, mix }: Pick<Edit, 'events' | 'mix'>): boolean {
   return events.every((event) => controlOf(mix, event.stroke).muted)
 }

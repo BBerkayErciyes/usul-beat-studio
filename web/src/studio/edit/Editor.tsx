@@ -27,10 +27,12 @@ import {
 } from '../../beat/edit.ts'
 import { changeHistory, isChanged, startHistory } from '../../beat/history.ts'
 import { BARS, type Stroke } from '../../beat/pattern.ts'
+import { presetAfterChange, type Kits } from '../../beat/preset.ts'
 import { createTimeline, parseMeter } from '../../beat/timeline.ts'
 import { useTexts } from '../../i18n/language.ts'
 import { messageOf } from '../../i18n/messages.ts'
 import { COMMAND_KEYS, keyLabel, loadPlaying, storePlaying, type PlayingSettings } from '../../settings/playing.ts'
+import { KitChoice } from '../KitChoice.tsx'
 import { Notice } from '../Notice.tsx'
 import { openBeat, openSavedBeat, useLeaveGuard } from '../place.ts'
 import type { Clock } from '../playhead.ts'
@@ -52,14 +54,22 @@ import { useKeyboardLayout } from './useKeyboardLayout.ts'
 import { usePreview } from './usePreview.ts'
 import { useStrikes } from './useStrikes.ts'
 
-type Props = { job: Job; usul: Usul; player: LoopPlayer; volume: number; onVolume: (volume: number) => void }
+type Props = {
+  job: Job
+  usul: Usul
+  kits: Kits | undefined
+  player: LoopPlayer
+  volume: number
+  onVolume: (volume: number) => void
+}
 
 /** Changes a finished beat. Nothing is sent before it is saved as a new one. */
-export function Editor({ job, usul, player, volume, onVolume }: Props) {
+export function Editor(props: Props) {
+  const { job, usul } = props
   const t = useTexts()
   const file = useBeatFile(job)
   if (file.data && job.editable) {
-    return <EditView job={job} usul={usul} file={file.data} player={player} volume={volume} onVolume={onVolume} />
+    return <EditView {...props} file={file.data} />
   }
   return (
     <main className={styles.editor}>
@@ -98,7 +108,7 @@ const SLIDER_REST = 1000
 /** Milliseconds between a recorded hit and the next version of the loop. Longer than half a step at 60 bpm. */
 const RECORDING_PAUSE = 200
 
-function EditView({ job, usul, file, player, volume, onVolume }: Props & { file: BeatFile }) {
+function EditView({ job, usul, kits, file, player, volume, onVolume }: Props & { file: BeatFile }) {
   const t = useTexts()
   const root = useRef<HTMLElement>(null)
   const timeline = useMemo(() => createTimeline(parseMeter(usul.meter), usul.grouping, BARS), [usul])
@@ -119,7 +129,14 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
   const changed = isChanged(history)
   const missing = missingAnchors(history.original.events, events)
 
-  const kit = useKit(file.kit)
+  const checksumOf = (id: string) =>
+    id === file.edit.kit ? file.kitChecksum : (kits?.kits.find((each) => each.id === id)?.sha256 ?? undefined)
+  const offered = kits?.kits.filter((each) => each.offered).flatMap(({ id }) => checksumOf(id) ?? []) ?? []
+  const kit = useKit(checksumOf(edit.kit), offered)
+  const preset = useMemo(
+    () => presetAfterChange({ kit: file.edit.kit, preset: file.preset }, edit.kit, kits, rows.includes('kick')),
+    [file, edit.kit, kits, rows],
+  )
   const original = useSound(job)
   const state = useSyncExternalStore(player.subscribe, () => player.state)
   /** Number of the running recording. Its changes are one step of undo. */
@@ -132,7 +149,7 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
     preview,
     takes,
     error: previewError,
-  } = usePreview(edit, kit.data, timing, solo, isRecording ? RECORDING_PAUSE : 0)
+  } = usePreview(edit, kit.data, timing, preset, solo, isRecording ? RECORDING_PAUSE : 0)
   const quiet = useMemo(
     () =>
       new Set(
@@ -140,7 +157,7 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
       ),
     [rows, edit.mix, solo],
   )
-  const strike = useStrikes(player, kit.data, takes, edit.mix, preview, rows)
+  const strike = useStrikes(player, kit.data, takes, edit, preset, preview, rows)
 
   const [startBar, setStartBar] = useState(0)
   const [cursor, setCursor] = useState<Cell>({ stroke: 'dum', gridTick: 0 })
@@ -209,6 +226,14 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
   function changeEvents(next: readonly BeatEvent[]) {
     if (next === events) return
     dispatch({ type: 'change', edit: { ...edit, events: next }, tag: isRecording ? `pass ${pass}` : undefined })
+  }
+
+  function changeKit(chosen: string) {
+    dispatch({
+      type: 'change',
+      edit: (present) => (present.kit === chosen ? present : { ...present, kit: chosen }),
+      tag: isRecording ? `pass ${pass}` : undefined,
+    })
   }
 
   function changeMix(change: (mix: Mix) => Mix, slider?: string) {
@@ -435,7 +460,17 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
         </div>
         <aside className={styles.side} aria-label={t.edit.panel}>
           <Slider label={t.sound.listening} value={volume} min={0} max={1} hideValue onChange={onVolume} />
-          <SoundPanel mix={edit.mix} rows={rows} solo={solo} onMix={changeMix} onSolo={setSolo} />
+          <SoundPanel mix={edit.mix} rows={rows} solo={solo} onMix={changeMix} onSolo={setSolo}>
+            {kits && (
+              <KitChoice
+                kits={kits}
+                value={edit.kit}
+                original={file.edit.kit}
+                isReady={(id) => checksumOf(id) !== undefined}
+                onChange={changeKit}
+              />
+            )}
+          </SoundPanel>
           <KeyPanel playing={playing} onPlaying={changePlaying} />
           <RecordPanel
             playing={playing}

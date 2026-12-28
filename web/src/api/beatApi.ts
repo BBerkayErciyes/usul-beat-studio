@@ -9,6 +9,7 @@ export type BeatRequest = Schemas['CreateJobRequest']
 export type Tempo = Schemas['Tempo']
 export type TempoUnit = Tempo['unit']
 export type SavedEdit = Schemas['BeatEdit']
+export type KitList = Schemas['KitList']
 export type FileType = 'midi' | 'wav' | 'metadata'
 
 export type JobListener = {
@@ -33,6 +34,8 @@ export interface BeatApi {
   /** Reports every newer version of the job until it is final. Returns the function that stops it. */
   followJob(id: string, listener: JobListener): () => void
   loadFile(job: Job, type: FileType, signal?: AbortSignal): Promise<ArrayBuffer>
+  /** The kits that can be chosen, and the mix preset for beats with trap drums. */
+  listKits(signal?: AbortSignal): Promise<KitList>
   /** The sounds of the worker with this checksum. */
   loadKit(sha256: string, signal?: AbortSignal): Promise<{ description: KitDescription; wav: ArrayBuffer }>
 }

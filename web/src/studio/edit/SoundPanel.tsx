@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { controlOf, withControl, type Mix } from '../../beat/edit.ts'
 import { DARBUKA, type Stroke } from '../../beat/pattern.ts'
 import { useTexts } from '../../i18n/language.ts'
@@ -8,6 +8,8 @@ import styles from './SoundPanel.module.css'
 
 type Props = {
   mix: Mix
+  /** The choice of the kit. */
+  children: ReactNode
   rows: readonly Stroke[]
   solo: ReadonlySet<Stroke>
   /** `slider` names what is moved, so that one drag is one step of undo. */
@@ -20,7 +22,7 @@ const TUNING = { min: -6, max: 6 }
 const isDarbuka = (stroke: Stroke) => (DARBUKA as readonly Stroke[]).includes(stroke)
 
 /** Volume, tuning, mute and solo. Solo is for listening and never part of the beat. */
-export function SoundPanel({ mix, rows, solo, onMix, onSolo }: Props) {
+export function SoundPanel({ mix, children, rows, solo, onMix, onSolo }: Props) {
   const t = useTexts()
   const text = t.sound
   const trap = rows.filter((stroke) => !isDarbuka(stroke))
@@ -77,6 +79,7 @@ export function SoundPanel({ mix, rows, solo, onMix, onSolo }: Props) {
   return (
     <section className={panel.panel} aria-labelledby="sound">
       <h2 id="sound">{text.title}</h2>
+      {children}
       <p className={panel.hint}>{text.hint}</p>
       <div className={styles.darbuka}>
         <Knob

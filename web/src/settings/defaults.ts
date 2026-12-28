@@ -1,6 +1,9 @@
 import type { Tempo } from '../api/beatApi.ts'
 
-/** The first values of the form. This is the only place to tune them. Limits come from the backend. */
+/**
+ * The first values of the form. This is the only place to tune them. Limits come from the backend, and so do the
+ * default kit and mix preset (sound/catalog.yaml).
+ */
 export const DEFAULTS = {
   usulId: 'roman-9-8-2223',
   density: 0.5,
