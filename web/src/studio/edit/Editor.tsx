@@ -394,25 +394,25 @@ function EditView({ job, usul, file, player, volume, onVolume }: Props & { file:
       <div className={styles.columns}>
         <div className={styles.work}>
           <div className={styles.toolbar}>
-          <fieldset className={styles.tools}>
-            <legend className="visually-hidden">{t.edit.tool}</legend>
-            {(['strokes', 'strength'] as const).map((each) => (
-              <label key={each}>
-                <input type="radio" name="tool" checked={tool === each} onChange={() => setTool(each)} />
-                <span>{t.edit.tools[each]}</span>
+            <fieldset className={styles.tools}>
+              <legend className="visually-hidden">{t.edit.tool}</legend>
+              {(['strokes', 'strength'] as const).map((each) => (
+                <label key={each}>
+                  <input type="radio" name="tool" checked={tool === each} onChange={() => setTool(each)} />
+                  <span>{t.edit.tools[each]}</span>
+                </label>
+              ))}
+              <p>{t.edit.toolHints[tool]}</p>
+            </fieldset>
+            <div className={styles.switches}>
+              <label>
+                <input type="checkbox" aria-keyshortcuts="T" checked={stepMode} onChange={switchStepMode} />
+                {t.playing.stepMode(keyLabel(COMMAND_KEYS.step, layout))}
               </label>
-            ))}
-            <p>{t.edit.toolHints[tool]}</p>
-          </fieldset>
-          <div className={styles.switches}>
-            <label>
-              <input type="checkbox" aria-keyshortcuts="T" checked={stepMode} onChange={switchStepMode} />
-              {t.playing.stepMode(keyLabel(COMMAND_KEYS.step, layout))}
-            </label>
-            <button type="button" className="link" onClick={() => setDialog('help')}>
-              {t.playing.shortcuts}
-            </button>
-          </div>
+              <button type="button" className="link" onClick={() => setDialog('help')}>
+                {t.playing.shortcuts}
+              </button>
+            </div>
           </div>
           <EditGrid
             timeline={timeline}
