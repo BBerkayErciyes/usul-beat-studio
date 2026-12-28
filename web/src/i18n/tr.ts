@@ -8,7 +8,7 @@ export const tr: Texts = {
 
   rhythms: {
     'roman-9-8-2223': { title: 'Roman 9/8', detail: 'İki dümlü biçim' },
-    'darbuka-4-4-maqsum': { title: 'Darbuka 4/4', detail: 'Maksum (düyek), davullarla' },
+    'darbuka-4-4-maqsum': { title: 'Darbuka 4/4', detail: 'Maksum (düyek)' },
   },
   strokes: {
     dum: 'Düm',

@@ -7,7 +7,7 @@ export const en = {
 
   rhythms: {
     'roman-9-8-2223': { title: 'Roman 9/8', detail: 'Two-dum form' },
-    'darbuka-4-4-maqsum': { title: 'Darbuka 4/4', detail: 'Maqsum (düyek) with drums' },
+    'darbuka-4-4-maqsum': { title: 'Darbuka 4/4', detail: 'Maqsum (düyek)' },
   } as Record<string, { title: string; detail: string }>,
   strokes: {
     dum: 'Dum',
