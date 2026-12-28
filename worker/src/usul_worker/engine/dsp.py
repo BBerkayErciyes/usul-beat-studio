@@ -5,7 +5,8 @@ end is heard at the start. So the loop point needs no special handling. Buffers 
 """
 
 import hashlib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from functools import lru_cache
 
 import numpy as np
 
@@ -40,8 +41,10 @@ def add(loop: np.ndarray, start: int, sound: np.ndarray) -> None:
     length = len(loop)
     for offset in range(0, len(sound), length):
         part = sound[offset : offset + length]
-        index = (start + offset + np.arange(len(part))) % length
-        loop[index] += part
+        first = (start + offset) % length
+        room = length - first  # Two slices are much faster than an index for every frame.
+        loop[first : first + len(part)] += part[:room]
+        loop[: max(len(part) - room, 0)] += part[room:]
 
 
 def ramps(length: int, attack: float, release: float) -> np.ndarray:
@@ -59,6 +62,7 @@ def ramps(length: int, attack: float, release: float) -> np.ndarray:
 # is extended with its own continuation to a length that is fast, and the extension is cut off again.
 
 
+@lru_cache(maxsize=1024)
 def fast_length(length: int) -> int:
     """The next length whose prime factors are 2, 3 and 5."""
     best = 2 * length
@@ -76,9 +80,19 @@ def fast_length(length: int) -> int:
 
 
 def extended(loop: np.ndarray, before: int, after: int) -> tuple[np.ndarray, slice]:
-    """The loop with its own end before it and its own start after it, and where the loop itself lies."""
-    size = fast_length(before + len(loop) + after)
-    return loop[(np.arange(size) - before) % len(loop)], slice(before, before + len(loop))
+    """The loop with its own end before it and its own start after it, and where the loop itself lies.
+
+    The result has a length that is fast to transform, so there is at least as much after the loop as asked.
+    """
+    length = len(loop)
+    size = fast_length(before + length + after)
+    first = -before % length
+    pieces = [loop[first:]] if first else []
+    have = length - first if first else 0
+    while have < size:
+        pieces.append(loop[: size - have])
+        have += len(pieces[-1])
+    return np.concatenate(pieces)[:size], slice(before, before + length)
 
 
 # Filters. The coefficients are those of the Audio EQ Cookbook by Robert Bristow-Johnson.
@@ -110,21 +124,38 @@ def peak(hz: float, gain_db: float, q: float = 1.0) -> Biquad:
     return (1 + alpha * a, -2 * c, 1 - alpha * a), (1 + alpha / a, -2 * c, 1 - alpha / a)
 
 
-def _response(biquads: Sequence[Biquad], length: int) -> np.ndarray:
-    z = np.exp(-2j * np.pi * np.arange(length // 2 + 1) / length)
+# The caches are small: an entry of a whole loop takes several megabytes, and a browser has little memory.
+
+
+@lru_cache(maxsize=3)
+def _unit_circle(length: int) -> np.ndarray:
+    """z^-1 at the frequencies of a real transform of this length."""
+    return np.exp(-2j * np.pi * np.arange(length // 2 + 1) / length)
+
+
+@lru_cache(maxsize=6)
+def _response(biquads: tuple[Biquad, ...], length: int) -> np.ndarray:
+    z = _unit_circle(length)
     result = np.ones_like(z)
     for (b0, b1, b2), (a0, a1, a2) in biquads:
         result *= (b0 + z * (b1 + z * b2)) / (a0 + z * (a1 + z * a2))
+    result.setflags(write=False)
     return result
+
+
+# Half a second is far more than any of these filters remembers.
+MEMORY = frames(0.5)
+
+
+def _spread(response: np.ndarray, signal: np.ndarray) -> np.ndarray:
+    return response if signal.ndim == 1 else response[:, None]
 
 
 def filtered(loop: np.ndarray, *biquads: Biquad) -> np.ndarray:
     """What these filters give after the loop has been running for a while, phase included."""
-    # Two seconds are more than any of these filters remembers.
-    long, inside = extended(loop, frames(2), frames(2))
-    response = _response(biquads, len(long))
+    long, inside = extended(loop, MEMORY, 0)
     spectrum = np.fft.rfft(long, axis=0)
-    spectrum *= response if loop.ndim == 1 else response[:, None]
+    spectrum *= _spread(_response(biquads, len(long)), loop)
     return np.fft.irfft(spectrum, len(long), axis=0)[inside]
 
 
@@ -143,7 +174,7 @@ def swept(loop: np.ndarray, hz: np.ndarray, biquad: Callable[[float], Biquad]) -
     signal = loop if loop.ndim == 2 else loop[:, None]
     result = np.zeros(signal.shape)
     weight = np.zeros(length)
-    z = np.exp(-2j * np.pi * np.arange(size // 2 + 1) / size)
+    z = _unit_circle(size)
     for first in range(0, len(starts), chunk):
         part = starts[first : first + chunk]
         inside = (part[:, None] + np.arange(block)) % length
@@ -155,9 +186,10 @@ def swept(loop: np.ndarray, hz: np.ndarray, biquad: Callable[[float], Biquad]) -
             (b[:, 0:1] + z * (b[:, 1:2] + z * b[:, 2:3])) / (a[:, 0:1] + z * (a[:, 1:2] + z * a[:, 2:3]))
         )
         sounds = np.fft.irfft(np.fft.rfft(padded, axis=1) * gains[:, :, None], size, axis=1)
-        outside = (part[:, None] - block // 2 + np.arange(size)) % length
-        np.add.at(result, outside, sounds)
-        np.add.at(weight, inside, np.broadcast_to(window, inside.shape))
+        outside = ((part[:, None] - block // 2 + np.arange(size)) % length).ravel()
+        for channel in range(signal.shape[1]):
+            result[:, channel] += np.bincount(outside, sounds[:, :, channel].ravel(), length)
+        weight += np.bincount(inside.ravel(), np.broadcast_to(window, inside.shape).ravel(), length)
     result /= np.maximum(weight, 1e-9)[:, None]
     return result if loop.ndim == 2 else result[:, 0]
 
@@ -168,26 +200,40 @@ def swept(loop: np.ndarray, hz: np.ndarray, biquad: Callable[[float], Biquad]) -
 REACH = 32  # Frames on each side.
 
 
-def _between(loop: np.ndarray, offset: float) -> np.ndarray:
-    """The loop at `offset` frames after each of its frames, the offset between -1 and 1."""
+@lru_cache(maxsize=6)
+def _kernel(offset: float, size: int) -> np.ndarray:
+    """The spectrum of the filter that reads a signal `offset` frames later."""
     steps = np.arange(-REACH, REACH + 1)
     distance = steps - offset
     window = np.i0(8 * np.sqrt(np.clip(1 - (distance / (REACH + 1)) ** 2, 0, None))) / np.i0(8)
-    long, inside = extended(loop, REACH, REACH)
-    kernel = np.zeros(len(long))
-    kernel[-steps % len(long)] = np.sinc(distance) * window
+    kernel = np.zeros(size)
+    kernel[-steps % size] = np.sinc(distance) * window
     spectrum = np.fft.rfft(kernel)
-    if loop.ndim == 2:
-        spectrum = spectrum[:, None]
-    return np.fft.irfft(np.fft.rfft(long, axis=0) * spectrum, len(long), axis=0)[inside]
+    spectrum.setflags(write=False)
+    return spectrum
+
+
+def _between(loop: np.ndarray, offsets: Sequence[float]) -> Iterator[np.ndarray]:
+    """The loop at each offset, between -1 and 1, after each of its frames. One forward transform."""
+    long, inside = extended(loop, REACH, REACH)
+    spectrum = np.fft.rfft(long, axis=0)
+    for offset in offsets:
+        shifted = spectrum * _spread(_kernel(offset, len(long)), loop)
+        yield np.fft.irfft(shifted, len(long), axis=0)[inside]
+
+
+QUARTERS = (0.25, 0.5, 0.75)
 
 
 def saturated(loop: np.ndarray, curve: Callable[[np.ndarray], np.ndarray]) -> np.ndarray:
     """The curve at four times the rate, so that its harmonics above the band do not fold back into it."""
     result = curve(loop)
-    for quarter in (1, 2, 3):
-        result = result + _between(curve(_between(loop, quarter / 4)), -quarter / 4)
-    return result / 4
+    # The three shifts back are summed as spectra, so that they share one inverse transform.
+    back = 0
+    for quarter, between in zip(QUARTERS, _between(loop, QUARTERS), strict=True):
+        long, inside = extended(curve(between), REACH, REACH)
+        back = back + np.fft.rfft(long, axis=0) * _spread(_kernel(-quarter, len(long)), loop)
+    return (result + np.fft.irfft(back, len(long), axis=0)[inside]) / 4
 
 
 def impulse(seconds: float, *, predelay: float, name: str) -> np.ndarray:
@@ -204,28 +250,52 @@ def impulse(seconds: float, *, predelay: float, name: str) -> np.ndarray:
     return room / np.sqrt((room**2).sum(axis=0))
 
 
-def convolved(loop: np.ndarray, kernel: np.ndarray) -> np.ndarray:
-    """The loop, running for ever, through the kernel. A mono loop, a kernel of frames or frames x 2."""
-    long, inside = extended(loop, len(kernel), len(kernel))
+@lru_cache(maxsize=2)
+def _spectrum(kernel: bytes, channels: int, size: int) -> np.ndarray:
+    """The rooms are used by many layers, so their spectra are kept."""
+    samples = np.frombuffer(kernel)
+    return np.fft.rfft(samples.reshape(-1, channels) if channels else samples, size, axis=0)
+
+
+def convolved(loop: np.ndarray, kernel: np.ndarray, *biquads: Biquad) -> np.ndarray:
+    """The loop, running for ever, through the kernel and then the filters.
+
+    A mono loop, a kernel of frames or frames x 2.
+    """
+    long, inside = extended(loop, len(kernel) + (MEMORY if biquads else 0), 0)
+    channels = kernel.shape[1] if kernel.ndim == 2 else 0
     spectrum = np.fft.rfft(long)
-    if kernel.ndim == 2:
+    if channels:
         spectrum = spectrum[:, None]
-    return np.fft.irfft(spectrum * np.fft.rfft(kernel, len(long), axis=0), len(long), axis=0)[inside]
+    spectrum = spectrum * _spectrum(np.ascontiguousarray(kernel, float).tobytes(), channels, len(long))
+    if biquads:  # In the same transform as the convolution.
+        spectrum *= _spread(_response(biquads, len(long)), spectrum)
+    return np.fft.irfft(spectrum, len(long), axis=0)[inside]
 
 
-def reverb(loop: np.ndarray, room: np.ndarray) -> np.ndarray:
+def reverb(loop: np.ndarray, room: np.ndarray, *biquads: Biquad) -> np.ndarray:
     """Frames x 2. Only the reverberation, without the sound itself."""
-    return convolved(loop.mean(axis=1), room)
+    return convolved(loop.mean(axis=1), room, *biquads)
 
 
 def echo(loop: np.ndarray, seconds: float, *, feedback: float, hz: float, taps: int = 6) -> np.ndarray:
-    """Repeats that swap sides and get duller. Only the repeats."""
-    result = np.zeros_like(loop)
-    repeat = loop
+    """Repeats that swap sides and get duller. Only the repeats. Frames x 2."""
+    delay = frames(seconds)
+    long, inside = extended(loop, taps * delay + MEMORY, 0)
+    spectrum = np.fft.rfft(long, axis=0)
+    step = _response((low_pass(hz),), len(long))
+    later = np.exp(-2j * np.pi * np.arange(len(step)) * (delay / len(long)))
+    # The sum of the odd repeats, which come from the other side, and of the even ones.
+    odd, even = 0, 0
+    repeat = np.ones_like(step)
     for number in range(1, taps + 1):
-        repeat = filtered(repeat, low_pass(hz))[:, ::-1]
-        result += np.roll(repeat, number * frames(seconds), axis=0) * feedback ** (number - 1)
-    return result
+        repeat = repeat * step * later
+        if number % 2:
+            odd = odd + repeat * feedback ** (number - 1)
+        else:
+            even = even + repeat * feedback ** (number - 1)
+    result = spectrum[:, ::-1] * odd[:, None] + spectrum * even[:, None]
+    return np.fft.irfft(result, len(long), axis=0)[inside]
 
 
 # Dynamics. Reductions are positive numbers of dB.
@@ -272,5 +342,5 @@ def limited(
 
 def true_peak(loop: np.ndarray) -> float:
     """The largest value at four times the rate."""
-    between = (np.abs(_between(loop, quarter / 4)).max() for quarter in (1, 2, 3))
+    between = (np.abs(shifted).max() for shifted in _between(loop, QUARTERS))
     return float(max(np.abs(loop).max(), *between))

@@ -81,3 +81,11 @@ def test_a_duck_is_down_when_the_hit_starts_also_at_the_loop_point():
     np.testing.assert_allclose(gain[[0, dsp.SR // 2]], dsp.db(-9), atol=1e-9)
     assert gain[dsp.SR // 4] == 1
     assert 0.3 < gain[-60] < 1  # Already on its way down before the hit on frame 0.
+
+
+def test_filters_in_the_convolution_give_the_same_as_filters_after_it():
+    loop, room = noise(), dsp.impulse(0.3, predelay=0.01, name="test")
+    filters = dsp.high_pass(280), dsp.low_pass(7500)
+    np.testing.assert_allclose(
+        dsp.reverb(loop, room, *filters), dsp.filtered(dsp.reverb(loop, room), *filters), atol=1e-6
+    )

@@ -60,10 +60,14 @@ def cycles(frequency: np.ndarray, start: float = 0.0) -> np.ndarray:
 def wave(shape: str, frequency: np.ndarray, start: float = 0.0) -> np.ndarray:
     """A wave with only the harmonics that fit below half the sample rate."""
     harmonics = int(np.clip(0.45 * SR / frequency.max(), 1, 1024))
-    position = (cycles(frequency, start) % 1) * TABLE
-    index = position.astype(np.int64)
+    position = cycles(frequency, start)
+    position *= TABLE
+    index = position.astype(np.int64)  # Never negative: the phase starts at 0 or above and only grows.
+    position -= index
+    index &= TABLE - 1  # The whole periods fall away, much faster than a modulo of floats.
     table = _table(shape, harmonics)
-    return table[index] + (table[index + 1] - table[index]) * (position - index)
+    low = table[index]
+    return low + (table[index + 1] - low) * position
 
 
 def circular_sine(frequency: np.ndarray) -> np.ndarray:
@@ -186,10 +190,13 @@ def bell(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
 def sampled(notes: Sequence[Note], length: int, per_tick: float, zones: dict[int, np.ndarray]) -> np.ndarray:
     """Recorded notes, each read a little faster or slower from the closest recording."""
     result = np.zeros((length, 2))
+    read: dict[int, np.ndarray] = {}
     for note in notes:
         start, held = span(note, per_tick)
         root = min(zones, key=lambda pitch: (abs(pitch - note.pitch), pitch))
-        sound = tuned(zones[root], note.pitch - root)[: held + dsp.frames(0.6)]
+        if note.pitch not in read:
+            read[note.pitch] = tuned(zones[root], note.pitch - root)
+        sound = read[note.pitch][: held + dsp.frames(0.6)]
         dsp.add(result, start, sound * (dsp.ramps(len(sound), 0, 0.5) * level(note))[:, None])
     return dsp.filtered(result, dsp.low_pass(4200))
 
@@ -372,6 +379,7 @@ def _noise(name: str, total: int) -> np.ndarray:
     return dsp.random(name).standard_normal(total)
 
 
+@cache
 def synth_drum(sound: str) -> np.ndarray:
     """A computed drum sound, frames x 2 with a peak of 1. Some names are also names in worker/sounds/."""
     kind = sound.split("-")[0]
@@ -437,4 +445,6 @@ def synth_drum(sound: str) -> np.ndarray:
         phase = 2 * np.pi * cycles(start * np.exp(-time / 0.08) + 60)
         mono = np.sin(phase + 2 * np.sin(2.7 * phase)) * np.exp(-time / 0.05)
     mono = mono * dsp.ramps(len(mono), 0.0005, 0.01)
-    return dsp.stereo(mono / np.abs(mono).max())
+    result = dsp.stereo(mono / np.abs(mono).max())
+    result.setflags(write=False)
+    return result

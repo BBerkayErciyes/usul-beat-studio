@@ -446,6 +446,32 @@ Python was ready in 1.7 s, the memory of the Python runtime reached 406 MB. A fu
 so the section cache of section 5 is needed, and the loudness search must not repeat the whole master five times.
 Phones were not measured.
 
+### Render speed
+
+Measured on 2026-12-29 on the development PC, the round 2 takes, one thread. Before and after on the same day, with
+the same code paths timed. Browser: headless Chromium 161, Pyodide 314.0.8, numpy 2.4.6.
+
+| 8 bars, all layers | Browser before | Browser after | CPython before | CPython after |
+| --- | --- | --- | --- | --- |
+| Dark, 12 stems (13.3 s of audio) | 26.4 s | 8.7 s | 24 to 25 s | 8.5 s |
+| Hard A, 8 stems (11.3 s of audio) | 14.5 s | 4.0 s | 14 s | 4.1 s |
+| Dark: loudness search and master | 6.8 s | 1.9 s | 6.7 s | 2.1 s |
+| Dark: melody stem again, after an edit | 2.1 s | 0.6 s | 1.9 s | 0.6 s |
+| Memory of the Python runtime | 406 MB | 487 MB | | |
+
+Where the time went: drum hits synthesized again for every note; filter curves, filter kernels and room spectra
+computed again on every call; the loop extension built with a modulo per frame; a delay of six filter runs; a drive
+search that ran the whole master five times; a floating modulo in the oscillator. The drive is now searched without
+oversampling and true peak and corrected once with the whole master.
+
+The sound is the same within rounding and the drive value: against a render of the old code, every file differs by
+-49 dB or less, most by -77 dB. `test_sound_fingerprint.py` compares band energies over time with a reference
+recorded from the old code.
+
+The 2.4 s of section 5 came from a stand-in with 7 simple tracks, most of whose time was one pad. It was not a
+realistic estimate for these layers. What is left is mainly Fourier transforms; the next large step would be
+rendering stems in several workers at once, which belongs to the editor (phase 6) and is not built.
+
 ### Round 1, what the user said
 
 Heard on 2026-12-28.

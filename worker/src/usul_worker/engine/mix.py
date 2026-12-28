@@ -22,8 +22,11 @@ def at_loudness(stem: np.ndarray, lufs: float) -> np.ndarray:
 
 def _soft_clip(samples: np.ndarray) -> np.ndarray:
     """Unchanged below the knee, rounded above it, never above 1."""
-    above = np.maximum(np.abs(samples) - KNEE, 0)
-    return np.sign(samples) * (np.minimum(np.abs(samples), KNEE) + (1 - KNEE) * np.tanh(above / (1 - KNEE)))
+    result = samples.copy()
+    over = np.abs(samples) > KNEE  # Few samples, and the only ones that need the tanh.
+    loud = samples[over]
+    result[over] = np.sign(loud) * (KNEE + (1 - KNEE) * np.tanh((np.abs(loud) - KNEE) / (1 - KNEE)))
+    return result
 
 
 def mono_bass(loop: np.ndarray, hz: float = 120) -> np.ndarray:
@@ -33,8 +36,12 @@ def mono_bass(loop: np.ndarray, hz: float = 120) -> np.ndarray:
     return np.stack([mid + side, mid - side], axis=1)
 
 
+def _prepared(premix: np.ndarray) -> np.ndarray:
+    return mono_bass(dsp.filtered(premix, dsp.high_pass(25)))
+
+
 def master(premix: np.ndarray, drive_db: float) -> np.ndarray:
-    loop = mono_bass(dsp.filtered(premix, dsp.high_pass(25))) * dsp.db(drive_db)
+    loop = _prepared(premix) * dsp.db(drive_db)
     loop = dsp.saturated(loop, _soft_clip)
     loop = dsp.limited(loop, dsp.db(CEILING_DB - 0.3))
     over = dsp.true_peak(loop) / dsp.db(CEILING_DB)
@@ -42,11 +49,17 @@ def master(premix: np.ndarray, drive_db: float) -> np.ndarray:
 
 
 def drive_for(premix: np.ndarray, lufs: float) -> float:
-    """The gain before the master that gives this loudness. The limiter takes a part of every step back."""
+    """The gain before the master that gives this loudness. The limiter takes a part of every step back.
+
+    The search runs without the oversampling and the true peak, which hardly move the loudness. One step with
+    the whole master corrects what they do move.
+    """
+    base = _prepared(premix)
     drive = lufs - measured(premix)
     for _ in range(4):
-        drive += lufs - measured(master(premix, drive))
-    return drive
+        rough = dsp.limited(_soft_clip(base * dsp.db(drive)), dsp.db(CEILING_DB - 0.3))
+        drive += lufs - measured(rough)
+    return drive + lufs - measured(master(premix, drive))
 
 
 def total(stems: Mapping[str, np.ndarray]) -> np.ndarray:

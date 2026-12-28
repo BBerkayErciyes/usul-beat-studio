@@ -1,5 +1,7 @@
 """Loudness after ITU-R BS.1770: K weighting, mean square and gating. Used to compare kits fairly."""
 
+from functools import lru_cache
+
 import numpy as np
 
 from usul_worker.wav import SAMPLE_RATE
@@ -15,12 +17,19 @@ _BLOCK, _STEP = round(0.4 * SAMPLE_RATE), round(0.1 * SAMPLE_RATE)
 
 def weighted(samples: np.ndarray) -> np.ndarray:
     """Frames x channels, filtered as the ear hears levels. The audio counts as a loop."""
-    frequency = np.fft.rfftfreq(len(samples), 1 / SAMPLE_RATE)
+    spectrum = np.fft.rfft(samples, axis=0) * _response(len(samples))[:, None]
+    return np.fft.irfft(spectrum, len(samples), axis=0)
+
+
+@lru_cache(maxsize=4)
+def _response(length: int) -> np.ndarray:
+    frequency = np.fft.rfftfreq(length, 1 / SAMPLE_RATE)
     z = np.exp(-2j * np.pi * frequency / 48_000)
     response = np.ones_like(z)
     for numerator, denominator in _FILTERS:
         response *= np.polyval(numerator[::-1], z) / np.polyval(denominator[::-1], z)
-    return np.fft.irfft(np.fft.rfft(samples, axis=0) * response[:, None], len(samples), axis=0)
+    response.setflags(write=False)
+    return response
 
 
 def loudness(samples: np.ndarray) -> float:

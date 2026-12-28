@@ -49,7 +49,7 @@ class Studio:
         return mix.at_loudness(part.play(self), part.lufs)
 
     def reverberated(self, dry: np.ndarray, room: np.ndarray, send: float) -> np.ndarray:
-        wet = dsp.filtered(dsp.reverb(dry, room), dsp.high_pass(280), dsp.low_pass(7500))
+        wet = dsp.reverb(dry, room, dsp.high_pass(280), dsp.low_pass(7500))
         return dry + send * wet
 
     def ducked(
@@ -76,8 +76,12 @@ Layer = Callable[[Studio], np.ndarray]
 def hits(studio: Studio, track: str, kit: Mapping[str, str]) -> np.ndarray:
     """The computed drums of a track. `kit` names the sound of each lane."""
     result = np.zeros((studio.length, 2))
+    read: dict[tuple[str, float], np.ndarray] = {}
     for note in studio.notes(track):
-        samples = tuned(synth.synth_drum(kit.get(note.lane, note.lane)), note.tune)
+        sound_of = (kit.get(note.lane, note.lane), note.tune)
+        if sound_of not in read:
+            read[sound_of] = tuned(synth.synth_drum(sound_of[0]), note.tune)
+        samples = read[sound_of]
         gain = synth.level(note) * dsp.db(LANE_DB.get(note.lane, 0))
         dsp.add(result, synth.span(note, studio.per_tick)[0], samples * gain)
     return result
