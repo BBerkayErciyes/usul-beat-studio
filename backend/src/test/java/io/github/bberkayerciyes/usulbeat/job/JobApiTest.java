@@ -114,7 +114,9 @@ class JobApiTest extends BackendTest {
   @Test
   void onlyLayersThatAreNotOnAutoAreKept() {
     String chosen =
-        VALID.replace("}", ", \"layers\": {\"kick\": \"kick-boom\", \"pad\": \"auto\", \"rhythm\": \"dembow\"}}");
+        VALID.replace(
+            "}",
+            ", \"layers\": {\"kick\": \"kick-boom\", \"pad\": \"auto\", \"rhythm\": \"dembow\"}}");
     var layers = job(createJob(chosen)).get("layers");
     assertThat(layers.size()).isEqualTo(2);
     assertThat(layers.get("rhythm").asString()).isEqualTo("dembow");

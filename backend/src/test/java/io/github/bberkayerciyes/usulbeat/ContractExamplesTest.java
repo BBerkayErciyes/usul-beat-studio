@@ -45,7 +45,12 @@ class ContractExamplesTest {
 
   /** Not a message. The worker writes it and checks its files against the schema. */
   private static final List<String> FILES =
-      List.of("beat.file.v2", "beat.file.v3", "beat.file.v4", "beat.file.v5", "beat.file.v6",
+      List.of(
+          "beat.file.v2",
+          "beat.file.v3",
+          "beat.file.v4",
+          "beat.file.v5",
+          "beat.file.v6",
           "beat.file.v7");
 
   // Draft 2020-12 does not check "format" unless this is enabled.

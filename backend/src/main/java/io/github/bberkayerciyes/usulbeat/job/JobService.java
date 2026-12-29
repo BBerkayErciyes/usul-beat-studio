@@ -239,8 +239,7 @@ class JobService {
         throw ApiException.invalid(
             "UNKNOWN_SOUND",
             "The layer %s offers auto, %s%s."
-                .formatted(
-                    layer, canBeOff ? "off, " : "", String.join(", ", offered.get(layer))));
+                .formatted(layer, canBeOff ? "off, " : "", String.join(", ", offered.get(layer))));
       }
     });
     boolean silent =

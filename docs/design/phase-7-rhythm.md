@@ -1,6 +1,6 @@
 # Phase 7: rhythms that differ
 
-Planned on 2026-12-29 before building, after the four styles of [phase 6](phase-6-variety-and-styles.md) had been heard
+Planned on 2026-12-29 before building, built the same day. Nobody has heard the new rhythms yet. Written after the four styles of [phase 6](phase-6-variety-and-styles.md) had been heard
 (4 and 5 of 5) with one complaint: the rhythm sounds mostly the same in everything. What was heard has the tag
 `rap-approved-4`.
 
@@ -37,17 +37,18 @@ The 808 has its own cells in the new grooves: held, in the gaps of the kick, off
 grooves raise the hats and the percussion by some dB.
 
 Feels, as far as they suit the style: double time, half time, slow motion (one backbeat in two bars), swing, triplets, dembow,
-club, off the beat, stop and go. Each style gets 7 or more new grooves.
+club, off the beat, stop and go. Each style has 7 or 8 new grooves, 45 in all.
 
 ## 3. Rhythm as a choice
 
 - `rhythm` is a new entry of the layer choices: Auto, or a groove of the style by name. It cannot be off. In the page it has a
   field of its own under the length.
-- A chosen rhythm changes the notes of drums and 808 only. The drum sounds, the music, the tempo and the key stay those of the
+- A chosen rhythm changes the notes of drums and 808 only. With a swung one the music swings along. The drum sounds, the music, the tempo and the key stay those of the
   seed, so grooves can be compared over one song.
 - **Auto** draws from the list `auto` of the style file. In the three approved styles that list is the old one, so every seed stays
   as it is. The new grooves can be chosen there by hand.
-- In the four written styles Auto uses old and new grooves. The seeds that were heard (drill 1 to 3, boom bap 1 and 2, melodic
+- In the four written styles Auto uses the new grooves and those old ones that are not close to another one: 10 or 11 per style. The
+  others can be chosen. The seeds that were heard (drill 1 to 3, boom bap 1 and 2, melodic
   trap 1 to 4, phonk 1 to 3) keep the old deck: `heard` in the style file, held by `tests/test_approved.py`.
 - Messages: the released schemas list the layers, so there are new versions: `beat.job.requested.v7`, `beat.stems.requested.v2`,
   `beat.file.v7`. The API and the database do not change, layers are a map there.
@@ -64,21 +65,37 @@ Checked against several production guides, which agree on the main points.
 
 | Drill | Before | Now |
 | --- | --- | --- |
-| Snare on beat 3, then on beat 4 of the next bar | 4 of 5 grooves | every groove of Auto |
+| Snare on beat 3, then on beat 4 of the next bar | 4 of 5 grooves | every groove of Auto, answered in other bars |
 | Counter snare, quiet, late in the bar | none | in the new grooves |
 | Hats in 3+3+2 with bursts of triplets and gaps | 1 groove of 5 with triplets in its line | bursts in every new groove |
-| 808 slides, mostly upwards, into notes that matter | there, but all at the same few places | long slides, runs and short ones by groove |
+| 808 slides, mostly upwards, into notes that matter | there, but short notes never reached their slide, so it was not played | long slides, runs and short ones by groove, and the note before is held until its slide |
 
 | Phonk | Before | Now |
 | --- | --- | --- |
-| Tuned cowbell as the lead | 3 of 10 palettes | 8 of 12, in three voices: clean, low, driven |
+| Tuned cowbell as the lead | 3 of 10 palettes | 9 of 16, in three voices: clean, low, driven |
 | Hard, distorted 808 | medium drive | two harder patches, 1 dB louder in the new grooves |
 | Drums | straight | half time with fast hats, triplet flow, double claps, club, stops |
 
 ## 6. Checks
 
 - Every pair of grooves of a style differs in where the snare is, or clearly in the feel and in the low end (kick and 808).
-- Over 60 seeds of a written style: at least 5 snare placements (drill: 3, its first two bars are fixed), at most 40% of the seeds share
-  one, and the two bar figure repeats less.
+- Over 60 seeds of a written style: at least 5 snare placements, and at most 40% of the seeds share one. Drill keeps its two first bars
+  and differs in the answers.
 - Approved and heard seeds are identical, choosing the groove that Auto would take gives the same song.
 - `output/rhythm-test/index.html`: several grooves of each style over the same melody, under 8 minutes.
+
+## 7. Result
+
+Measured in the same way as section 1, Auto, 60 seeds. The approved styles are left out: their Auto did not change.
+
+| Style | Snare placements | Largest share of one | Kick, two bars repeated | 808 on a kick |
+| --- | --- | --- | --- | --- |
+| Drill | 2, now 3 | 0.80, now 0.90 | 0.91, now 0.68 | 0.63, now 0.39 |
+| Boom bap | 2, now 7 | 0.80, now 0.37 | 0.94, now 0.68 | 0.38, now 0.40 |
+| Melodic trap | 1, now 7 | 1.00, now 0.33 | 0.93, now 0.73 | 0.82, now 0.56 |
+| Memphis phonk | 2, now 7 | 0.80, now 0.33 | 0.94, now 0.73 | 0.68, now 0.58 |
+
+Later hooks of a new groove keep the kick and change the 808, the fills and the stops. Rendering takes as long as before: 7 to 8
+seconds for a loop and 44 to 49 for a song of two minutes on the same machine, with four processes.
+
+These numbers say that rhythms differ, not that they are good.
