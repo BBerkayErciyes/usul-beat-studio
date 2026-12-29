@@ -508,7 +508,8 @@ Built on 2026-12-29. Heard the same day, see below.
   harmonic minor, the chord roots, kick cells, turns, snare pickups, hi-hat pulses and rolls, 808 rules, sound pools
   and 808 patches. Layers, sections, arrangements and mix of section 2 are not in the file yet.
 - `beat/rap.py`, standard library only: a random stream per decision. `style_render.py`: the sound of round 2 with the
-  drums, 808 and sounds of the seed. `usul-beat rhythm` writes seeds 1 to 8 with and without the harmony layers.
+  drums, 808 and sounds of the seed. `usul-beat rhythm` wrote seeds 1 to 8 with and without the harmony layers.
+  Both were replaced by the song structure below.
 - Sound pools: 4 kicks, 4 snares, 4 hats, 4 808 patches. The first of each was chosen by ear, the other 12 are new.
   Pad, piano and support layers are the chosen ones and do not vary.
 - Progression and melodies are those of the hand-written loop, moved to the key. They arrive in phase 3.
@@ -546,6 +547,39 @@ Heard on 2026-12-29.
 
 Decided: the bell plays the dark melody, sparse, in short phrases with rests. The piano and the three support layers
 leave. Hard gets a rhythm generator in direction A. Full songs come next.
+
+### Song structure and variety, what was built
+
+Built on 2026-12-29, both styles. **Nobody has listened to it.**
+
+- **Grooves.** A style file holds six grooves: kick cells, backbeat, hats, rolls, percussion, 808 behaviour and two
+  sounds per role. Dark: `classic` (the approved rhythm), `bounce`, `void`, `triplet`, `drill`, `drive`. Hard, all
+  around direction A: `weight` (as heard), `stomp`, `lurch`, `broken`, `gallop`, `void`. Five dark and five hard
+  grooves are new. The grooves are dealt like a deck, so seeds that follow each other never share one.
+- **Harmony** is still written by hand, in the style file. Dark: one progression, warm or choir pad, one of five sparse
+  bell motifs. The piano and the three support layers are gone. Hard: one of three brass motifs and the metal groans.
+- **Form** (`beat/arrange.py`). Dark: intro 8, hook 8, verse 16, hook 8, verse 16, hook 8, outro 8. Hard: intro 8,
+  hook 8, verse 16, hook 8, switch 16, verse 16, hook 8, outro 8. About two minutes. The switch has another groove,
+  other sounds and another motif at the same tempo and key.
+- **Transitions.** Drop-outs, fills and the thinning of intro and outro are in the notes, so the MIDI file has them.
+  Tonal riser, reversed cymbal, impact, crash, filter sweeps and a tape stop are made by the renderer. No noise riser.
+- **Voice room.** A verse has no motif, and pad, drone and groans are dipped around 2.2 kHz. A test asks that the 1 to
+  4 kHz of everything but drums and 808 is at least 4 dB below the hook.
+- **Render** (`song_render.py`): each part once, with a tail, then laid after each other. One gain per instrument,
+  taken from the hook. Stems of a song are not written yet.
+- `usul-beat song-test` writes three songs per style with MIDI, and the drum and 808 loops of seeds 1 to 6.
+- The style format changed (grooves, music, sections, arrangement, mix). It is version 1 still: the ids end in
+  `-draft` and nothing outside this repository reads it.
+
+**The variety measure was wrong.** It counted key, tempo and any change of a hat step, and passed on seeds heard as
+one beat at other speeds. It now ignores key and tempo and asks for at least three of: kick places, 808 movement, hat
+line, snare and percussion places, sounds far apart (`variety.py`). The eight heard seeds are kept as test data:
+none of their pairs passes. Of 200 seeds, pairs of different grooves pass in 99.6 % (dark) and 97 % (hard), **pairs
+of one groove only in 19 % and 23 %**, all pairs in 87 % and 85 %. The 95 % of section 6 is not reached: with six
+grooves one pair in six shares one. More grooves would raise it. The measure is set against one listening session and
+says nothing about harmony or about the full mix.
+
+The old computed hats were part of the cause: three of the four were nearly the same sound.
 
 ## 8. Risks and answers
 

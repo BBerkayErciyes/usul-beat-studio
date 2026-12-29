@@ -1,0 +1,181 @@
+"""A full song from a style and a seed: sections, their notes, and what happens between them.
+
+Standard library only. The notes of a song already hold the drop-outs, the fills and the thinning of intro and
+outro, so the MIDI file has them too. Risers, impacts, sweeps and tape stops are sound and belong to the
+renderer.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+
+from usul_worker.beat.rap import BARS, DRUMS, RHYTHM, Beat, generate, roll_notes, stream
+from usul_worker.beat.song import BAR, STEP, Loop, Note
+from usul_worker.beat.style import Entry, Gap, Roll, Section, Style
+
+# The roll that leads out of a section.
+FILL = Roll(every=40, steps=4, velocity=(60, 116), tune=(-3, 4))
+
+
+@dataclass(frozen=True)
+class Part:
+    """One entry of the arrangement."""
+
+    name: str
+    section: Section
+    entry: Entry
+    start_bar: int
+    beat: Beat  # The sounds and the groove that play here.
+    tracks: Mapping[str, tuple[Note, ...]]  # Ticks from the start of the part.
+
+
+@dataclass(frozen=True)
+class Song:
+    beat: Beat  # The hook.
+    pad: str
+    motif: int
+    parts: tuple[Part, ...]
+
+    @property
+    def bars(self) -> int:
+        return sum(part.section.bars for part in self.parts)
+
+    def flat(self) -> Loop:
+        """All parts after each other, for the MIDI file."""
+        tracks: dict[str, list[Note]] = {}
+        for part in self.parts:
+            for name, notes in part.tracks.items():
+                moved = [replace(note, tick=note.tick + part.start_bar * BAR) for note in notes]
+                tracks.setdefault(name, []).extend(moved)
+        return Loop(
+            f"{self.beat.style_id}-{self.beat.seed}",
+            f"seed {self.beat.seed}",
+            self.beat.bpm,
+            self.bars,
+            {name: tuple(notes) for name, notes in tracks.items()},
+        )
+
+
+def shift_of(style: Style, tonic: int) -> int:
+    """The shorter way from the key of the music, at most 6 half steps, so that the registers stay."""
+    return (tonic - style.reference_tonic + 6) % 12 - 6
+
+
+def motif_of(style: Style, seed: int, switched: bool = False) -> int:
+    count = len(style.music.motifs)
+    first = int(stream(style, seed, "motif").random() * count)
+    return (first + 1) % count if switched else first
+
+
+def music(style: Style, tonic: int, motif: int, bars: int) -> dict[str, tuple[Note, ...]]:
+    """Every harmony track over this many bars: the eight written bars again and again."""
+    shift = shift_of(style, tonic)
+    written: dict[str, list[tuple[int, int, int, int]]] = {}
+    for name, chords in style.music.beds.items():
+        if name == "atmosphere":  # One drone under everything.
+            written[name] = [(0, 0, 16 * BARS, pitch) for chord in chords for pitch in chord]
+        else:
+            written[name] = [
+                (2 * number, 0, 32, pitch) for number, chord in enumerate(chords) for pitch in chord
+            ]
+    written[style.music.motif_track] = list(style.music.motifs[motif])
+    for name, notes in style.music.accents.items():
+        written[name] = list(notes)
+
+    result = {}
+    for name, notes in written.items():
+        result[name] = tuple(
+            Note((repeat * BARS + bar) * BAR + step * STEP, steps * STEP, pitch + shift, 100)
+            for repeat in range((bars + BARS - 1) // BARS)
+            for bar, step, steps, pitch in notes
+            if repeat * BARS + bar < bars
+        )
+    return result
+
+
+def _cut(notes: tuple[Note, ...], start: int, end: int) -> tuple[Note, ...]:
+    """Removes what starts between two ticks and shortens what rings into them."""
+    result = []
+    for note in notes:
+        if start <= note.tick < end:
+            continue
+        if note.tick < start < note.tick + note.length:
+            note = replace(note, length=start - note.tick)
+        result.append(note)
+    # A slide needs the note that it continues.
+    for number, note in enumerate(result):
+        if note.slide and (number == 0 or result[number - 1].tick + result[number - 1].length != note.tick):
+            result[number] = replace(note, slide=False)
+    return tuple(result)
+
+
+def _gaps(section: Section, entry: Entry) -> tuple[Gap, ...]:
+    gaps = section.gaps
+    if "drop" in entry.end:  # The last beat without drums and 808.
+        gaps += (Gap(section.bars - 1, 12, 4, RHYTHM),)
+    if section.drums_until_bar:
+        steps = 16 * (section.bars - section.drums_until_bar)
+        gaps += (Gap(section.drums_until_bar, 0, steps, RHYTHM),)
+    if section.hats_from_bar:
+        gaps += (Gap(0, 0, 16 * section.hats_from_bar, ("hats",)),)
+    return gaps
+
+
+def _part(style: Style, seed: int, entry: Entry, start: int, take: int) -> Part:
+    """`take` counts how often this section has been played: a verse gets other rolls every time."""
+    section = style.sections[entry.section]
+    switched = section.other_groove
+    blocks = [
+        generate(
+            style, seed, switched=switched, block=0 if entry.section == "hook" else 2 * take + number + 1
+        )
+        for number in range((section.bars + BARS - 1) // BARS)
+    ]
+    tracks: dict[str, list[Note]] = {}
+    for number, block in enumerate(blocks):
+        for name, notes in block.tracks.items():
+            moved = [replace(note, tick=note.tick + number * BARS * BAR) for note in notes]
+            tracks.setdefault(name, []).extend(moved)
+    total = section.bars * BAR
+    tracks |= music(style, blocks[0].tonic, motif_of(style, seed, switched), section.bars)
+    kept = {
+        name: tuple(note for note in sorted(tracks[name]) if note.tick < total)
+        for name in section.tracks
+        if name in tracks
+    }
+
+    if "fill" in entry.end and "hats" in kept:
+        last = section.bars - 1
+        kept["hats"] = _cut(kept["hats"], last * BAR + 12 * STEP, total)
+        kept["hats"] += tuple(roll_notes(last, 12, FILL))
+        if "snare" in kept:
+            pickups = roll_notes(last, 14, replace(FILL, every=60, steps=2, tune=(0, 0)), "snare")
+            kept["snare"] = tuple(sorted(_cut(kept["snare"], last * BAR + 14 * STEP, total) + tuple(pickups)))
+    for gap in _gaps(section, entry):
+        start_tick = gap.bar * BAR + gap.step * STEP
+        for name in gap.tracks:
+            if name in kept:
+                kept[name] = _cut(kept[name], start_tick, start_tick + gap.steps * STEP)
+    return Part(
+        entry.section,
+        section,
+        entry,
+        start,
+        blocks[0],
+        {name: notes for name, notes in kept.items() if notes},
+    )
+
+
+def compose(style: Style, seed: int) -> Song:
+    parts, start, takes = [], 0, {}
+    for entry in style.arrangement:
+        take = takes.get(entry.section, 0)
+        takes[entry.section] = take + 1
+        parts.append(_part(style, seed, entry, start, take))
+        start += style.sections[entry.section].bars
+    hook = generate(style, seed)
+    pad = style.pads[int(stream(style, seed, "pad").random() * len(style.pads))] if style.pads else ""
+    return Song(hook, pad, motif_of(style, seed), tuple(parts))
+
+
+def drums_of(beat: Beat) -> dict[str, tuple[Note, ...]]:
+    return {name: beat.tracks[name] for name in DRUMS}

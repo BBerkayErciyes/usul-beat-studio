@@ -63,6 +63,14 @@ SECTIONS = [
     },
 ]
 
+ROUND_2 = """<p class="warning">Bu sayfadaki sesleri <strong>henüz kimse dinlemedi</strong>. Yalnızca ölçüldüler
+(kırpılma, düşük frekanslar, döngü noktası, gürültü). Ölçüm, kulağa iyi geldiklerini göstermez.</p>
+<p>Kulaklık tak, sesi bir kez ayarla. Dosyalar aynı yükseklikte (aradaki fark en çok yarım desibel). Sıra önem sırasıdır; yarıda
+bırakırsan da baştakiler cevaplanmış olur. Her dosya döngüyü iki kez çalar, ortadaki ek yeri gerçek döngü
+noktasıdır. "Döngü" açıkken tarayıcı başa dönerken çok kısa bir boşluk bırakabilir; bu dosyanın hatası
+değildir. Toplam çalma süresi __MINUTES__ dakika; karşılaştırmalar ve yazmayla 25 dakikanın altında kalır.</p>
+"""
+
 PAGE = """<!doctype html>
 <html lang="tr">
 <head>
@@ -86,26 +94,20 @@ small, .hint { color: #9aa0aa; }
 </style>
 </head>
 <body>
-<h1>Dinleme: ses testi, ikinci tur</h1>
-<p class="warning">Bu sayfadaki sesleri <strong>henüz kimse dinlemedi</strong>. Yalnızca ölçüldüler
-(kırpılma, düşük frekanslar, döngü noktası, gürültü). Ölçüm, kulağa iyi geldiklerini göstermez.</p>
-<p>Kulaklık tak, sesi bir kez ayarla. Dosyalar aynı yükseklikte (aradaki fark en çok yarım desibel). Sıra önem sırasıdır; yarıda
-bırakırsan da baştakiler cevaplanmış olur. Her dosya döngüyü iki kez çalar, ortadaki ek yeri gerçek döngü
-noktasıdır. "Döngü" açıkken tarayıcı başa dönerken çok kısa bir boşluk bırakabilir; bu dosyanın hatası
-değildir. Toplam çalma süresi __MINUTES__ dakika; karşılaştırmalar ve yazmayla 25 dakikanın altında kalır.</p>
-__SECTIONS__
+<h1>__TITLE__</h1>
+__INTRO____SECTIONS__
 <h2>Gönder</h2>
 <p><button id="copy">Cevapları kopyala</button> <span id="copied" class="hint"></span></p>
 <textarea id="out" rows="10" readonly></textarea>
 <script>
 const fields = [...document.querySelectorAll('[data-key]')]
-const store = 'usul-listening-round-2'
+const store = '__STORE__'
 let saved = {}
 try { saved = JSON.parse(localStorage.getItem(store) || '{}') } catch { saved = {} }
 const value = (field) => (field.type === 'checkbox' ? (field.checked ? 'evet' : '') : field.value.trim())
 
 function answers() {
-  const lines = ['Dinleme cevapları (ses testi, ikinci tur)']
+  const lines = ['__ANSWERS__']
   let section = ''
   for (const field of fields) {
     if (!value(field)) continue
@@ -238,13 +240,23 @@ def seed_section(listing: Path) -> dict:
     }
 
 
-def build(directory: Path, sections: list[dict]) -> str:
+def build(
+    directory: Path,
+    sections: list[dict],
+    *,
+    title: str = "Dinleme: ses testi, ikinci tur",
+    intro: str = ROUND_2,
+    store: str = "usul-listening-round-2",
+    answers: str = "Dinleme cevapları (ses testi, ikinci tur)",
+) -> str:
     total = 0.0
     for data in sections:
         for source, _, _ in data["files"]:
             total += seconds(directory / source)  # Fails here if a file of the page is missing.
     body = "\n".join(section(number, data) for number, data in enumerate(sections, 1))
-    return PAGE.replace("__SECTIONS__", body).replace("__MINUTES__", str(max(1, round(total / 60))))
+    page = PAGE.replace("__TITLE__", title).replace("__INTRO__", intro).replace("__SECTIONS__", body)
+    page = page.replace("__STORE__", store).replace("__ANSWERS__", answers)
+    return page.replace("__MINUTES__", str(max(1, round(total / 60))))
 
 
 def main() -> None:

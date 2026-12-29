@@ -10,7 +10,7 @@ uv run usul-beat listening-set
 uv run usul-beat generate --usul roman-9-8-2223 --tempo 110 --tempo-unit quarter --seed 1
 uv run usul-beat player-files
 uv run usul-beat sound-test       # rap loops and variants, see docs/design/rap-beat-maker.md
-uv run usul-beat rhythm           # 8 seeds of the dark rap style, from styles/
+uv run usul-beat song-test        # full rap songs and rhythm loops of both styles, from styles/
 uv run pytest                     # needs Docker for test_service.py
 uv run ruff check .
 uv run ruff format --check .
@@ -28,8 +28,9 @@ to `output/player-files/`. Send the two numbered folders. Do not send the answer
 three hard directions, stems, MIDI and measurements. It takes a few minutes and about 150 MB.
 `uv run python tools/build_listening_page.py ../output/sound-test-2` adds the page for listening.
 
-`rhythm` writes beats of a style in [styles/](../styles) to `output/rhythm-dark/`. Run it before the page tool to get
-them on the page. `--seeds 12` writes more, `--style` names another file.
+`song-test` writes three full songs per style (WAV and MIDI), the drum and 808 loops of seeds 1 to 6, and
+`songs.json` to `output/song-test/`. It takes about ten minutes and about 160 MB.
+`uv run python tools/build_song_page.py ../output/song-test` adds the page for listening.
 
 `generate` writes `<name>.mid`, `<name>.wav` and `<name>.json` to `output/beats/`.
 
