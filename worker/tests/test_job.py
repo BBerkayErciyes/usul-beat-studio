@@ -13,7 +13,7 @@ from mido import MidiFile
 from test_contracts import validator
 
 from usul_worker import job
-from usul_worker.beat.choice import LAYERS
+from usul_worker.beat.choice import CHOICES
 from usul_worker.job import JobError, JobProcessor
 from usul_worker.messages import StoredFile, StoredSong, read_request
 from usul_worker.pieces import OneBench
@@ -113,7 +113,7 @@ def test_a_loop_has_midi_wav_and_its_description_and_stems_when_asked(events):
     song = store.songs[request.job_id]
     assert (song.bpm, song.key, song.loop) == (170, "F#", None)
     metadata = json.loads(song.metadata)
-    assert list(validator("beat.file.v6").iter_errors(metadata)) == []
+    assert list(validator("beat.file.v7").iter_errors(metadata)) == []
     assert metadata["wav"]["sha256"] == sha256(song.wav).hexdigest()
     assert set(metadata["layers"].values()) == {"auto"}
 
@@ -175,7 +175,7 @@ def test_a_job_that_is_done_only_reports_again(events):
         ({"styleId": "waltz"}, "INVALID_REQUEST"),
         ({"bpm": 100}, "INVALID_REQUEST"),
         ({"modelVersion": "rule-v1"}, "INVALID_REQUEST"),
-        ({"layers": dict.fromkeys(LAYERS, "auto") | {"kick": "kick-of-another-style"}}, "INVALID_REQUEST"),
+        ({"layers": dict.fromkeys(CHOICES, "auto") | {"kick": "kick-of-another-style"}}, "INVALID_REQUEST"),
     ],
 )
 def test_requests_that_cannot_be_made_fail_for_good(events, changes, code):

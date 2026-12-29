@@ -1,69 +1,74 @@
-import type { components } from './schema.ts'
+import type { components } from "./schema.ts";
 
-type Schemas = components['schemas']
-export type Style = Schemas['Style']
-export type Job = Schemas['JobView']
-export type JobState = Job['state']
-export type SongRequest = Schemas['CreateJobRequest']
-export type Length = NonNullable<SongRequest['length']>
-export type SavedSong = Schemas['SavedSongView']
-export type FileType = Schemas['ArtifactView']['type']
+type Schemas = components["schemas"];
+export type Style = Schemas["Style"];
+export type Job = Schemas["JobView"];
+export type JobState = Job["state"];
+export type SongRequest = Schemas["CreateJobRequest"];
+export type Length = NonNullable<SongRequest["length"]>;
+export type SavedSong = Schemas["SavedSongView"];
+export type FileType = Schemas["ArtifactView"]["type"];
 
 export type JobListener = {
-  onJob: (job: Job) => void
-  onConnection: (connected: boolean) => void
+  onJob: (job: Job) => void;
+  onConnection: (connected: boolean) => void;
   /** The job cannot be followed any longer. Nothing is called after this. */
-  onError: (error: unknown) => void
-}
+  onError: (error: unknown) => void;
+};
 
 /** Everything the page needs from the outside. The backend is one source, see httpApi.ts, and the static demo is another, see demo/demoApi.ts. */
 export interface BeatApi {
-  listStyles(signal?: AbortSignal): Promise<readonly Style[]>
+  listStyles(signal?: AbortSignal): Promise<readonly Style[]>;
   /** Newest first. */
-  listJobs(size: number, signal?: AbortSignal): Promise<readonly Job[]>
-  getJob(id: string, signal?: AbortSignal): Promise<Job>
+  listJobs(size: number, signal?: AbortSignal): Promise<readonly Job[]>;
+  getJob(id: string, signal?: AbortSignal): Promise<Job>;
   /** The same key never creates a second job. */
-  createJob(request: SongRequest, idempotencyKey: string): Promise<Job>
+  createJob(request: SongRequest, idempotencyKey: string): Promise<Job>;
   /** Reports every newer version of the job until it is final. Returns the function that stops it. */
-  followJob(id: string, listener: JobListener): () => void
-  loadFile(job: Job, type: FileType, signal?: AbortSignal): Promise<ArrayBuffer>
+  followJob(id: string, listener: JobListener): () => void;
+  loadFile(
+    job: Job,
+    type: FileType,
+    signal?: AbortSignal,
+  ): Promise<ArrayBuffer>;
   /** Asks for the stems of a completed song. Missing where they cannot be made. */
-  makeStems?(id: string): Promise<Job>
+  makeStems?(id: string): Promise<Job>;
   /** Missing where songs cannot be saved. */
-  library?: SongLibrary
+  library?: SongLibrary;
 }
 
 /** Songs that are kept until somebody deletes them. */
 export interface SongLibrary {
   /** Newest first. */
-  list(signal?: AbortSignal): Promise<readonly SavedSong[]>
-  save(job: Job): Promise<void>
-  delete(id: string): Promise<void>
+  list(signal?: AbortSignal): Promise<readonly SavedSong[]>;
+  save(job: Job): Promise<void>;
+  delete(id: string): Promise<void>;
   /** The sound of the whole song. */
-  loadSong(song: SavedSong): Promise<ArrayBuffer>
+  loadSong(song: SavedSong): Promise<ArrayBuffer>;
 }
 
 export function isFinal(job: Job): boolean {
-  return job.state === 'COMPLETED' || job.state === 'FAILED'
+  return job.state === "COMPLETED" || job.state === "FAILED";
 }
 
 /** Address of a file for a download link. The loop of a song comes first, the rest when it is completed. */
 export function fileUrl(job: Job, type: FileType): string | undefined {
-  return job.artifacts.find((artifact) => artifact.type === type)?.url
+  return job.artifacts.find((artifact) => artifact.type === type)?.url;
 }
 
 const FILES: Record<FileType, string> = {
-  midi: '.mid',
-  wav: '.wav',
-  loop: '-loop.wav',
-  stems: '-stems.zip',
-  metadata: '.json',
-}
+  midi: ".mid",
+  wav: ".wav",
+  loop: "-loop.wav",
+  stems: "-stems.zip",
+  metadata: ".json",
+};
 
 /** The name of a downloaded file, the same that the backend gives it. */
 export function fileName(job: Job, type: FileType): string {
   // A beat of the earlier usul studio.
-  if (job.usulId) return `${job.usulId}-${job.bpm}-quarter-seed${job.seed}${FILES[type]}`
-  const key = job.key?.replace('#', 'sharp')
-  return `${job.styleId}-${job.bpm}bpm-${key}-seed${job.seed}-${job.length}${FILES[type]}`
+  if (job.usulId)
+    return `${job.usulId}-${job.bpm}-quarter-seed${job.seed}${FILES[type]}`;
+  const key = job.key?.replace("#", "sharp");
+  return `${job.styleId}-${job.bpm}bpm-${key}-seed${job.seed}-${job.length}${FILES[type]}`;
 }

@@ -4,8 +4,10 @@ from usul_worker.beat.style import (
     Bass,
     Comp,
     Entry,
+    Fill,
     Gap,
     Groove,
+    Heard,
     Music,
     Palette,
     Progression,
@@ -41,6 +43,10 @@ def _bass(data: dict) -> Bass:
     )
 
 
+def _gaps(data: list) -> tuple[Gap, ...]:
+    return tuple(Gap(gap["bar"], gap["step"], gap["steps"], tuple(gap["tracks"])) for gap in data)
+
+
 def _groove(data: dict) -> Groove:
     low, high = data["rolls_per_loop"]["min"], data["rolls_per_loop"]["max"]
     if low > high:
@@ -67,6 +73,16 @@ def _groove(data: dict) -> Groove:
         kick_min_steps=data.get("kick_min_steps", 1),
         levels=data.get("levels", {}),
         swing=data.get("swing", 0),
+        form=data.get("form", ""),
+        answer=_tuples(data["backbeat"]["answer"]) if "answer" in data["backbeat"] else None,
+        quiet=_tuples(data["backbeat"].get("quiet", [])),
+        fills=tuple(
+            Fill(each["start"], *(tuple(each.get(lane, [])) for lane in ("kick", "snare", "hats", "open")))
+            for each in data.get("fills", [])
+        ),
+        drops=tuple(_gaps(each) for each in data.get("drops", [])),
+        verse=data.get("verse", ""),
+        late=data.get("late", {}),
     )
 
 
@@ -123,6 +139,13 @@ def parse_style(data: dict, style_id: str) -> Style:
     unknown = {patch for groove in grooves.values() for patch in groove.sounds["808"]} - set(patches)
     if unknown:
         raise ValueError(f"808 patches that are not described: {sorted(unknown)}")
+    heard = data.get("heard")
+    named = {*data.get("auto", ()), *(heard["grooves"] if heard else ())}
+    named |= {groove.verse for groove in grooves.values() if groove.verse}
+    if missing := named - set(grooves):
+        raise ValueError(f"grooves that do not exist: {sorted(missing)}")
+    if tuple(data["choices"]["rhythm"]) != tuple(grooves):
+        raise ValueError("the rhythms to choose from are not the grooves of the style")
     forms = data.get("forms", {})
     arrangements = [
         data["arrangement"],
@@ -139,7 +162,8 @@ def parse_style(data: dict, style_id: str) -> Style:
     unformed = {each.form for each in music.values() if each.form} - set(forms)
     if unformed:
         raise ValueError(f"music names forms that do not exist: {sorted(unformed)}")
-    uncoloured = {groove.colour for groove in grooves.values()} - set(music)
+    given = data.get("auto", grooves)  # A chosen groove takes the music of the one that it replaces.
+    uncoloured = {grooves[name].colour for name in given} - set(music)
     if uncoloured and writing is None:
         raise ValueError(f"grooves name music that does not exist: {sorted(uncoloured)}")
     return Style(
@@ -173,10 +197,7 @@ def parse_style(data: dict, style_id: str) -> Style:
                 turn_from_bar=each.get("turn_from_bar", 0),
                 lifted=each.get("lifted", False),
                 crash_bars=tuple(each.get("crash_bars", [])),
-                gaps=tuple(
-                    Gap(gap["bar"], gap["step"], gap["steps"], tuple(gap["tracks"]))
-                    for gap in each.get("gaps", [])
-                ),
+                gaps=_gaps(each.get("gaps", [])),
             )
             for name, each in data["sections"].items()
         },
@@ -185,6 +206,8 @@ def parse_style(data: dict, style_id: str) -> Style:
         hall_seconds=data["mix"]["hall_seconds"],
         lufs=data["mix"]["lufs"],
         writing=writing,
+        auto=tuple(data.get("auto", ())),
+        heard=Heard(tuple(heard["seeds"]), tuple(heard["grooves"]), heard["palettes"]) if heard else None,
         choices={layer: tuple(ids) for layer, ids in data.get("choices", {}).items()},
         forms={
             name: {length: _entries(entries) for length, entries in form.items()}

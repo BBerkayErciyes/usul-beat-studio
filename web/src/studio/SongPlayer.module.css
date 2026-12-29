@@ -60,13 +60,13 @@
 }
 
 /* The hooks stand out, so the form of the song is seen at a glance. */
-.sections button[data-kind='hook'],
-.sections button[data-kind='switch'] {
+.sections button[data-kind="hook"],
+.sections button[data-kind="switch"] {
   background: var(--petrol);
   color: var(--skin);
 }
 
-.sections button[data-kind='verse'] {
+.sections button[data-kind="verse"] {
   background: var(--skin);
 }
 

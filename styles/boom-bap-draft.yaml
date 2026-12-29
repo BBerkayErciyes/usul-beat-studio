@@ -11,6 +11,10 @@ harmony: { mode: varied }
 
 bass_range: [28, 39]
 
+auto: [head_nod, stumble, hard_knock, late_night, break_beat, chopped_break, half_time, double_time, triplets, lazy, one_drop, stop_and_go, offbeat]
+# These seeds were heard and approved. They keep the material of that time.
+heard: { seeds: [1, 2], grooves: [head_nod, stumble, hard_knock, late_night, break_beat], palettes: 10 }
+
 grooves:
   head_nod:
     kick_cells:
@@ -138,6 +142,196 @@ grooves:
     swing: 0.2
     sounds: *dusty
 
+  # Phase 7, not heard yet. See docs/design/phase-7-rhythm.md for the fields.
+
+  chopped_break: &fresh # As cut from an old drum break: quiet snares, a late second backbeat.
+    form: aaba
+    kick_cells:
+      - [[0, 2, 10], [0, 2, 10, 11]]
+      - [[0, 2, 10, 11], [2, 8, 10]]
+    kick_turns: [[]]
+    backbeat:
+      cell: [[4, 12], [4, 12]]
+      answer: [[4, 14], [4, 14]]
+      quiet: [[[7, 9, 15], [7, 9, 15]], [[7, 9], [1, 7, 9, 11]]]
+      lanes: [snare]
+    ghosts: [[]]
+    hat_pulses:
+      - [0, 2, 4, 6, 8, 10, 12, 14]
+      - [0, 2, 4, 6, 8, 10, 12, 13, 14]
+    rolls: *none
+    roll_starts: [2]
+    rolls_per_loop: { min: 0, max: 0 }
+    open_hats: [[], [[1, 14], [5, 14]], [[3, 14], [7, 14]]]
+    percussion: { lane: shaker, cells: [[[], []]] }
+    bass:
+      figures:
+        - [[0, 2, 0], [2, 3, 0], [10, 2, 4], [12, 3, 7], [16, 2, 0], [18, 3, 0], [26, 2, -3], [28, 3, -1]]
+        - [[0, 1.5, 0], [2, 1.5, 7], [6, 3, 0], [11, 4, 4], [16, 1.5, 0], [18, 4, 0], [26, 5, lead]]
+    fills:
+      - { start: 12, snare: [12, 14, 15], hats: [12] }
+      - { start: 8, kick: [8, 10], snare: [11, 12, 15], hats: [8] }
+      - { start: 12, kick: [14], snare: [12, 13, 15] }
+      - { start: 8, kick: [8], snare: [12], open: [8] }
+    levels: { hats: 2, percussion: 4 }
+    sounds: *dusty
+    swing: 0.14
+
+  half_time: # The backbeat only once in a bar, wide and heavy.
+    <<: *fresh
+    form: abac
+    kick_cells:
+      - [[0, 3], [0, 10]]
+      - [[0, 11], [3, 6]]
+      - [[0, 6], [0, 14]]
+    backbeat:
+      cell: [[8], [8]]
+      answer: [[8], [8, 15]]
+      quiet: [[[15], [5]], [[3], [14]]]
+      lanes: [snare, clap]
+    hat_pulses:
+      - [0, 2, 4, 6, 8, 10, 12, 14]
+      - [0, 3, 4, 6, 8, 11, 12, 14]
+    percussion: { lane: conga, cells: [[[6, 14], [3]], [[12], [12, 14]]] }
+    bass:
+      figures:
+        - [[0, 7, 0], [10, 6, 4], [16, 7, 0], [26, 6, lead]]
+        - [[0, 12, 0], [14, 2, -1], [16, 12, 0], [28, 4, lead]]
+    swing: 0.26
+
+  double_time: # Twice the backbeat over the same slow chords, a walking bass.
+    <<: *fresh
+    form: aaba
+    kick_cells:
+      - [[0, 5, 8], [0, 8, 13]]
+      - [[0, 3, 8, 11], [0, 8, 9]]
+    backbeat:
+      cell: [[2, 6, 10, 14], [2, 6, 10, 14]]
+      answer: [[2, 6, 10, 14], [2, 6, 9, 12, 14]]
+      lanes: [snare]
+    hat_pulses:
+      - [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+      - [0, 2, 4, 6, 8, 10, 12, 14]
+    percussion: { lane: shaker, cells: [[[2, 6, 10, 14], [2, 6, 10, 14]]] }
+    bass:
+      figures:
+        - [[0, 1.8, 0], [2, 1.8, 2], [4, 1.8, 4], [6, 1.8, 5], [8, 1.8, 7], [10, 1.8, 5], [12, 1.8, 4], [14, 1.8, 2], [16, 1.8, 0], [18, 1.8, -3], [20, 1.8, 0], [22, 1.8, 2], [24, 1.8, 4], [26, 1.8, 2], [28, 1.8, -1], [30, 2, lead]]
+        - [[0, 1.8, 0], [2, 1.8, 0], [4, 1.8, 4], [6, 1.8, 4], [8, 1.8, 5], [10, 1.8, 5], [12, 1.8, 4], [14, 1.8, 2], [16, 1.8, 0], [18, 1.8, 0], [20, 1.8, 2], [22, 1.8, 2], [24, 1.8, 4], [26, 1.8, 4], [28, 1.8, 2], [30, 2, lead]]
+    swing: 0.1
+
+  triplets: # A slow roll in twelve: hats and bass in triplets.
+    <<: *fresh
+    form: abac
+    kick_cells:
+      - [[0, 6.67], [0, 8]]
+      - [[0, 8, 14.67], [2.67, 8]]
+      - [[0, 5.33, 8], [0, 10.67]]
+    backbeat:
+      cell: [[4, 12], [4, 12]]
+      answer: [[4, 12], [4, 12, 14.67]]
+      quiet: [[[6.67], [6.67, 10.67]]]
+      lanes: [snare]
+    hat_pulses:
+      - [0, 1.33, 2.67, 4, 5.33, 6.67, 8, 9.33, 10.67, 12, 13.33, 14.67]
+      - [0, 2.67, 4, 6.67, 8, 10.67, 12, 14.67]
+    percussion: { lane: shaker, cells: [[[], []]] }
+    bass:
+      figures:
+        - [[0, 2.5, 0], [2.67, 1.2, 0], [6.67, 1.2, 4], [8, 3, 5], [13.33, 2.5, 4], [16, 2.5, 0], [18.67, 1.2, 0], [24, 2.5, 2], [26.67, 5, lead]]
+        - [[0, 5, 0], [5.33, 2.5, 2], [8, 5, 4], [16, 5, 0], [21.33, 2.5, -3], [24, 5, 0], [30.67, 1.3, lead]]
+    swing: 0
+
+  lazy: # One backbeat is missing, the snare lies behind the beat.
+    <<: *fresh
+    form: abac
+    kick_cells:
+      - [[0, 10], [3, 7]]
+      - [[0, 7], [0, 2, 10]]
+      - [[0, 11], [7, 10]]
+    backbeat:
+      cell: [[4, 12], [12]]
+      answer: [[12], [4, 12]]
+      quiet: [[[], [7]], [[7], [2]]]
+      lanes: [snare]
+    hat_pulses:
+      - [0, 4, 6, 8, 12, 14]
+      - [0, 2, 4, 6, 8, 10, 12, 14]
+    percussion: { lane: rim-live, cells: [[[], [4]], [[10], [4]]] }
+    bass:
+      figures:
+        - [[0, 5, 0], [7, 3, 4], [16, 3, 0], [23, 3, 0], [27, 4, lead]]
+        - [[0, 3, 0], [10, 4, -3], [19, 6, 0], [28, 3, lead]]
+    swing: 0.36
+    late: { snare: 14, percussion: 8 }
+
+  one_drop: # Nothing on the first beat. Kick and snare fall together on the third.
+    <<: *fresh
+    form: aaba
+    kick_cells:
+      - [[8], [8]]
+      - [[8, 14], [8]]
+    backbeat:
+      cell: [[8], [8]]
+      answer: [[8], [5, 8, 14]]
+      quiet: [[[3, 14], [6]], [[6, 11], [3, 11]]]
+      lanes: [snare]
+    hat_pulses:
+      - [2, 3, 6, 10, 11, 14]
+      - [2, 6, 10, 14]
+    percussion: { lane: rim-live, cells: [[[4, 12], [4, 12]], [[2, 10], [2, 13]]] }
+    bass:
+      figures:
+        - [[2, 3, 0], [6, 2, 2], [10, 5, 4], [18, 3, 0], [22, 2, -3], [26, 5, 0]]
+        - [[3, 2, 0], [6, 6, 0], [14, 2, 4], [19, 2, 5], [22, 6, 4], [30, 2, lead]]
+    swing: 0.2
+
+  stop_and_go: # The drums break off in the middle of the bar, the bass fills the hole.
+    <<: *fresh
+    form: abac
+    kick_cells:
+      - [[0, 2, 10], [0, 8, 10]]
+      - [[0, 8, 11], [0, 2]]
+      - [[0, 3, 10], [8, 10, 14]]
+    backbeat:
+      cell: [[4, 12], [4, 12]]
+      answer: [[4, 8, 12], [4, 12]]
+      quiet: [[[7], [15]]]
+      lanes: [snare, clap]
+    hat_pulses:
+      - [0, 2, 4, 6, 8, 10, 12, 14]
+      - [0, 2, 3, 4, 6, 8, 10, 12]
+    percussion: { lane: conga, cells: [[[14], [6]], [[], [13, 14]]] }
+    bass:
+      figures:
+        - [[0, 2, 0], [8, 2, 0], [10, 2, 4], [12, 3, 7], [16, 2, 0], [24, 2, 4], [26, 2, 2], [28, 3, lead]]
+        - [[0, 3, 0], [4, 2, 7], [11, 4, 4], [16, 3, 0], [24, 1.5, 0], [26, 1.5, 2], [28, 3, lead]]
+    swing: 0.18
+    drops:
+      - [{ bar: 1, step: 8, steps: 8, tracks: [kick, snare, hats, percussion] }, { bar: 5, step: 8, steps: 8, tracks: [kick, snare, hats, percussion] }]
+      - [{ bar: 3, step: 0, steps: 12, tracks: [kick, hats] }, { bar: 7, step: 4, steps: 8, tracks: [kick, snare, hats, percussion] }]
+      - [{ bar: 2, step: 4, steps: 4, tracks: [kick, snare, hats, percussion] }, { bar: 6, step: 4, steps: 4, tracks: [kick, snare, hats, percussion] }]
+
+  offbeat: # The second snare comes a step and a half early.
+    <<: *fresh
+    form: abab
+    kick_cells:
+      - [[0, 7], [0, 6]]
+      - [[0, 6, 14], [3, 8]]
+    backbeat:
+      cell: [[4, 10], [4, 12]]
+      answer: [[4, 12], [2, 10]]
+      quiet: [[[7, 15], [9]], [[2], [7, 14]]]
+      lanes: [snare, clap]
+    hat_pulses:
+      - [0, 2, 4, 6, 7, 8, 10, 12, 14]
+      - [0, 2, 4, 6, 8, 10, 12, 14]
+    percussion: { lane: shaker, cells: [[[0, 3, 4, 7, 8, 11, 12, 15], [0, 3, 4, 7, 8, 11, 12, 15]], [[], []]] }
+    bass:
+      figures:
+        - [[0, 3, 0], [6, 3, 4], [10, 4, 5], [16, 3, 0], [22, 4, 2], [28, 3, lead]]
+        - [[0, 5, 0], [7, 2, 0], [10, 5, -3], [16, 2, 0], [19, 4, 0], [26, 5, lead]]
+    swing: 0.22
+
 patches:
   808:
     upright: { voice: upright, drive: 1.2, top_hz: 1700 }
@@ -150,7 +344,7 @@ patches:
     sub-clean: { drive: 1.3, top_hz: 500, sustain: 0.6, drop: 0.1 }
 
 writing:
-  beds: [vinyl]
+  beds: [haze]
   progressions:
     - { mode: dorian, chords: [[0, min9], [5, dom9], [0, min9], [5, dom9], [0, min9], [5, dom9], [8, maj7], [7, dom7b9]] }
     - { mode: natural_minor, chords: [[0, min9], [8, maj7], [5, min7], [7, dom7b9]] }
@@ -192,6 +386,7 @@ writing:
 
 # What a user can choose for each layer instead of what the seed gives. A choice changes no other layer.
 choices:
+  rhythm: [head_nod, stumble, hard_knock, late_night, break_beat, chopped_break, half_time, double_time, triplets, lazy, one_drop, stop_and_go, offbeat]
   kick: [kick-round, kick-deep, kick-punch, kick-long, kick-knock, kick-boom, kick-crunch, kick-slam, kick-heavy, kick-thud, kick-tight, kick-sub, kick-dirt, kick-rubber, kick-tape, kick-stomp]
   snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, snare-live, snare-crack, snare-wood, snare-bright, snare-snap, snare-ring, snare-dusty, snare-paper, rim-live, clap-1, clap-wide, clap-hands, clap-tight, clap-room, clap-tape]
   hats: [hat-short, hat-silk, hat-thin, hat-grain, hat-dark, hat-tick, hat-wash, hat-live, hat-stick, hat-pedal, hat-bright, hat-foil, hat-steel, hat-dust, hat-chip]
@@ -200,19 +395,19 @@ choices:
   atmosphere: [drone, growl]
   melody: [bell, piano, brass, strings, chant, toll, kalimba, vibes, harp, marimba, lute, e-piano, felt-piano, music-box, celesta, nylon, clean-guitar, palm-guitar, pizzicato, synth-pluck, cowbell, flute, reed, muted-horn, violin, vox, sine-lead, square-lead, saw-lead, organ]
   counter: [glass, pluck, flute, violin, vox, sine-lead, bowed-glass, music-box, muted-horn]
-  texture: [groan, vinyl]
+  texture: [haze, groan, vinyl]
   transitions: [swells, impacts]
 
 mix:
   hall_seconds: 1.3
-  lufs: { kick: -15.5, snare: -16.5, hats: -28, percussion: -31, "808": -16.5, pad: -26, keys: -22.5, atmosphere: -34, lead: -20.5, second: -27, vinyl: -38, melody: -20.5, piano: -21, brass: -22, strings: -23, chant: -22, toll: -22, counter: -27, pluck: -27, growl: -30, groan: -29 }
+  lufs: { haze: -31, kick: -15.5, snare: -16.5, hats: -28, percussion: -31, "808": -16.5, pad: -26, keys: -22.5, atmosphere: -34, lead: -20.5, second: -27, vinyl: -38, melody: -20.5, piano: -21, brass: -22, strings: -23, chant: -22, toll: -22, counter: -27, pluck: -27, growl: -30, groan: -29 }
 
 sections:
-  intro: { bars: 4, tracks: [pad, keys, atmosphere, lead, vinyl], filter: opens }
-  hook: { bars: 8, tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl] }
+  intro: { bars: 4, tracks: [pad, keys, atmosphere, lead, haze], filter: opens }
+  hook: { bars: 8, tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, haze] }
   verse:
     bars: 16
-    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl]
+    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, haze]
     voice_room: true
     answer_bars: [7, 15]
     gaps:
@@ -220,16 +415,16 @@ sections:
       - { bar: 12, step: 0, steps: 16, tracks: [hats, percussion] }
   hook_lift: # Another motif from the fifth bar on, and the second line.
     bars: 8
-    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl]
+    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, haze]
     like_hook: true
     lifted: true
     turn_from_bar: 4
     gaps:
-      - { bar: 3, step: 12, steps: 4, tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl] }
-  break_short: { bars: 4, tracks: [hats, "808", pad, keys, atmosphere, lead, second, vinyl], motif_turn: 1, lifted: true }
+      - { bar: 3, step: 12, steps: 4, tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, haze] }
+  break_short: { bars: 4, tracks: [hats, "808", pad, keys, atmosphere, lead, second, haze], motif_turn: 1, lifted: true }
   verse_2:
     bars: 16
-    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl]
+    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, haze]
     voice_room: true
     answer_bars: [3, 11]
     beats_from: 2
@@ -238,16 +433,16 @@ sections:
       - { bar: 8, step: 0, steps: 32, tracks: [kick, snare, "808"] }
   hook_last:
     bars: 8
-    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl]
+    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, haze]
     like_hook: true
     lifted: true
     gaps:
       - { bar: 5, step: 8, steps: 8, tracks: [kick, snare, hats, percussion] }
-  outro: { bars: 4, tracks: [kick, snare, hats, "808", pad, keys, atmosphere, lead, vinyl], drums_until_bar: 2, filter: closes }
+  outro: { bars: 4, tracks: [kick, snare, hats, "808", pad, keys, atmosphere, lead, haze], drums_until_bar: 2, filter: closes }
   # Only the longer songs use these.
   verse_b:
     bars: 16
-    tracks: [kick, snare, hats, percussion, "808", keys, pad, lead, vinyl]
+    tracks: [kick, snare, hats, percussion, "808", keys, pad, lead, haze]
     voice_room: true
     answer_bars: [7]
     beats_from: 10
@@ -256,7 +451,7 @@ sections:
       - { bar: 11, step: 0, steps: 16, tracks: [kick, "808"] }
   hook_open:
     bars: 8
-    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl]
+    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, haze]
     beats_from: 30
     motif_turn: 2
     gaps:

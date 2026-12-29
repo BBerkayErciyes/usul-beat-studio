@@ -27,7 +27,7 @@ from uuid import UUID, uuid4, uuid5
 
 ROOT = Path(__file__).resolve().parents[1]
 SLOW_SEED, DEADLY_SEED, QUICK_SEEDS = 1001, 1002, 2000  # See faulty_worker.py.
-REQUESTED = "beat.job.requested.v6"
+REQUESTED = "beat.job.requested.v7"
 MAX_ATTEMPTS = 5
 
 

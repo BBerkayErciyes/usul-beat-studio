@@ -4,13 +4,13 @@ Standard library only. Every decision has its own random stream, derived from th
 of the decision. So a style can get another hi-hat roll without moving the kicks of any seed.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from random import Random
 
 from usul_worker.beat.chance import chance, pick
-from usul_worker.beat.song import BAR, STEP, Note
-from usul_worker.beat.style import Groove, Roll, Style
+from usul_worker.beat.song import BAR, STEP, Note, cut
+from usul_worker.beat.style import Cell, Groove, Roll, Style
 from usul_worker.beat.writing import SCALES, dealt, figured_bass, stream, written_for
 
 BARS = 8
@@ -32,6 +32,7 @@ class Beat:
     # kick, snare, hat, 808. With written music also open (hat), lead, keys and second.
     sounds: Mapping[str, str]
     tracks: Mapping[str, tuple[Note, ...]]  # kick, snare, hats, percussion, 808.
+    colour: str = "main"  # The music that goes with it. A chosen rhythm does not change it.
 
     @property
     def key(self) -> str:
@@ -40,7 +41,9 @@ class Beat:
 
 def groove_of(style: Style, seed: int, switched: bool = False) -> str:
     """Seeds that follow each other never share a groove: the grooves are dealt like a shuffled deck."""
-    deck = list(style.grooves)
+    deck = list(style.auto or style.grooves)
+    if style.heard and seed in style.heard.seeds:
+        deck = list(style.heard.grooves)
     Random(f"{style.streams}:deck").shuffle(deck)
     return deck[(seed + (len(deck) // 2 if switched else 0)) % len(deck)]
 
@@ -53,10 +56,13 @@ def generate(
     switched: bool = False,
     bpm: int | None = None,
     tonic: int | None = None,
+    rhythm: str = "",
+    verse: bool = False,
 ) -> Beat:
     """Eight bars. Another block has the same groove and sounds, with other turns, pickups, rolls and 808.
     A switched beat has another groove and other sounds at the same tempo and key.
-    `bpm` and `tonic` replace what the seed would give. The rhythm stays the same.
+    `bpm` and `tonic` replace what the seed would give. The rhythm stays the same. `rhythm` is a groove that
+    plays instead of the one of the seed, with the sounds of the seed. A `verse` can have a groove of its own.
     """
     style = written_for(style, seed)
     part = " switch" if switched else ""
@@ -72,10 +78,17 @@ def generate(
         bpm = low + int(stream(style, seed, "tempo").random() * (high - low + 1))
     if tonic is None:
         tonic = int(stream(style, seed, "key").random() * 12)
-    name = groove_of(style, seed, switched)
+    name = given = groove_of(style, seed, switched)
+    if rhythm and not switched:
+        name = rhythm
+    elif rhythm == given:  # A beat switch goes to another groove.
+        name = groove_of(style, seed)
+    if verse:
+        name = style.grooves[name].verse or name
     groove = style.grooves[name]
-    sounds = {kind: pick(rng(f"sound {kind}"), ids) for kind, ids in groove.sounds.items()}
-    sounds |= style.music[groove.colour].instruments
+    colour = style.grooves[given].colour
+    sounds = {kind: pick(rng(f"sound {kind}"), ids) for kind, ids in style.grooves[given].sounds.items()}
+    sounds |= style.music[colour].instruments
     kicks = _kicks(groove, rng("kick"), varied("turns"))
     roots = [_into(tonic + above, style.bass_range) for above in style.chord_roots]
     percussion = pick(rng("percussion"), groove.percussion)
@@ -93,7 +106,45 @@ def generate(
     }
     if groove.kick_min_steps > 1:  # After the 808, so that its notes stay where they are.
         tracks["kick"] = _apart(tracks["kick"], groove.kick_min_steps)
-    return Beat(style.id, seed, name, bpm, tonic, style.mode, sounds, tracks)
+    if groove.fills:
+        tracks |= _filled(groove, varied("fill"), tracks)
+    if groove.drops:
+        for gap in pick(varied("drop"), groove.drops):
+            start = _at(gap.bar, gap.step)
+            for track in gap.tracks:
+                tracks[track] = cut(tracks[track], start, start + gap.steps * STEP)
+    return Beat(style.id, seed, name, bpm, tonic, style.mode, sounds, tracks, colour)
+
+
+def _figure[T](groove: Groove, rng: Random, figures: Sequence[T]) -> Callable[[int], T]:
+    """Which of these plays in a bar: always the same one, or one for each letter of the form."""
+    if not groove.form:
+        only = pick(rng, figures)
+        return lambda bar: only
+    order = list(figures)
+    rng.shuffle(order)
+    return lambda bar: order[groove.letter(bar) % len(order)]
+
+
+def _filled(groove: Groove, rng: Random, tracks: Mapping[str, tuple[Note, ...]]) -> dict:
+    """The drums with fills that grow towards the next bar."""
+    result = {name: tracks[name] for name in ("kick", "snare", "hats")}
+    lanes = {"kick": ("kick",), "snare": groove.backbeat_lanes[:1], "hats": ("closed_hat", "open_hat")}
+    for bar, probability in ((3, 0.35), (7, 0.8)):
+        fill = pick(rng, groove.fills)
+        if not chance(rng, probability):
+            continue
+        for name in result:
+            notes = cut(result[name], _at(bar, fill.start), _at(bar + 1, 0))
+            for lane in lanes[name]:
+                steps = getattr(fill, "snare" if name == "snare" else lane)
+                loud = 92 if name == "hats" else 118
+                places = [
+                    (bar, step, round(loud - 34 * (16 - step) / (16 - fill.start) + 8)) for step in steps
+                ]
+                notes += _hits(lane, places)
+            result[name] = tuple(sorted(notes))
+    return result
 
 
 def _apart(kicks: tuple[Note, ...], steps: int) -> tuple[Note, ...]:
@@ -123,18 +174,24 @@ def _hits(lane: str, places: list[tuple[int, float, int]]) -> tuple[Note, ...]:
 
 
 def _kicks(groove: Groove, cell_rng: Random, turn_rng: Random) -> list[tuple[int, int]]:
-    cell = pick(cell_rng, groove.kick_cells)
+    cell = _figure(groove, cell_rng, groove.kick_cells)
     turns = {3: pick(turn_rng, groove.kick_turns), 7: pick(turn_rng, groove.kick_turns)}
-    return [(bar, step) for bar in range(BARS) for step in sorted({*cell[bar % 2], *turns.get(bar, ())})]
+    return [(bar, step) for bar in range(BARS) for step in sorted({*cell(bar)[bar % 2], *turns.get(bar, ())})]
 
 
 def _snares(groove: Groove, rng: Random) -> tuple[Note, ...]:
-    backbeat = [(bar, step, 120) for bar in range(BARS) for step in groove.backbeat[bar % 2]]
+    backbeat = [(bar, step, 120) for bar in range(BARS) for step in groove.backbeat_of(bar)]
     ghosts = []
     for bar, probability in ((3, 0.3), (7, 0.75)):
         pickup = pick(rng, groove.ghosts)
         if chance(rng, probability):
             ghosts += [(bar, step, 88) for step in pickup if (bar, step, 120) not in backbeat]
+    if groove.quiet:
+        quiet: Cell = pick(rng, groove.quiet)
+        taken = {(bar, step) for bar, step, _ in backbeat + ghosts}
+        ghosts += [
+            (bar, step, 66) for bar in range(BARS) for step in quiet[bar % 2] if (bar, step) not in taken
+        ]
     main, *doubled = groove.backbeat_lanes
     # A second lane doubles the backbeat only, pickups are the first one alone.
     notes = _hits(main, sorted(backbeat + ghosts))
@@ -144,7 +201,7 @@ def _snares(groove: Groove, rng: Random) -> tuple[Note, ...]:
 
 
 def _hats(groove: Groove, pulse_rng: Random, roll_rng: Random, open_rng: Random) -> tuple[Note, ...]:
-    pulse = pick(pulse_rng, groove.hat_pulses)
+    pulse = _figure(groove, pulse_rng, groove.hat_pulses)
     rolls = _rolls(groove, roll_rng)
     opened = pick(open_rng, groove.open_hats)
     covered = [(_at(bar, step), _at(bar, step + 2)) for bar, step in opened]
@@ -157,7 +214,7 @@ def _hats(groove: Groove, pulse_rng: Random, roll_rng: Random, open_rng: Random)
             lane="closed_hat",
         )
         for bar in range(BARS)
-        for step in pulse
+        for step in pulse(bar)
         if not any(start <= _at(bar, step) < end for start, end in busy)
     ]
     # A roll gives way to an open hat.
@@ -179,7 +236,7 @@ def _rolls(groove: Groove, rng: Random) -> list[Note]:
     before: Roll | None = None
     for bar in sorted(bars):
         roll = pick(rng, [each for each in groove.rolls if each != before] or list(groove.rolls))
-        backbeat = groove.backbeat[bar % 2]
+        backbeat = groove.backbeat_of(bar)
         fitting = [
             start
             for start in groove.roll_starts
@@ -265,15 +322,15 @@ def _bass(
     """
     halves = [roots[2 * n : 2 * n + 2] if len(roots) == BARS else [roots[n]] * 2 for n in range(BARS // 2)]
     bass = groove.bass
-    cell = pick(rng, bass.cells) if bass.cells else None
+    cells = _figure(groove, rng, bass.cells) if bass.cells else None
     notes: list[Note] = []
     for pair, both in enumerate(halves):
-        chosen: list[int] = []  # Steps within the two bars.
+        chosen: list[float] = []  # Steps within the two bars.
         for half in (0, 1):
-            if cell is not None:
-                chosen += [half * 16 + int(step) for step in cell[half]]
+            if cells is not None:
+                chosen += [half * 16 + step for step in cells(2 * pair)[half]]
                 continue
-            steps = [int(step) for bar, step in kicks if bar == 2 * pair + half]
+            steps = [step for bar, step in kicks if bar == 2 * pair + half]
             picked = {0}
             for step in steps:
                 if step and chance(rng, bass.follow_chance):
@@ -283,17 +340,16 @@ def _bass(
                     picked.add(between)
             chosen += [half * 16 + step for step in sorted(picked)]
 
-        starts: dict[int, tuple[int, bool]] = {}  # Step: pitch, slide.
+        starts: dict[float, tuple[int, bool]] = {}  # Step: pitch, slide.
         for step in chosen:
             above = "root" if step % 16 == 0 else _weighted(rng, bass.pitches)
-            starts[step] = (_above(above, both[step // 16], scale, tonic), False)
+            starts[step] = (_above(above, both[int(step // 16)], scale, tonic), False)
         for step in bass.slide_at:
             if chance(rng, bass.slide_chance):
                 target = _above(_weighted(rng, bass.slide_to), both[step // 16], scale, tonic)
                 starts[step] = (target, True)
 
-        first = _at(2 * pair, 0)
-        ordered: list[int] = []
+        ordered: list[float] = []
         for step in sorted(starts):
             if starts[step][1] or not ordered or step - ordered[-1] >= bass.min_steps:
                 ordered.append(step)
@@ -301,7 +357,7 @@ def _bass(
         pitch_before = both[0]
         for number, step in enumerate(ordered):
             pitch, slide = starts[step]
-            root = both[step // 16]
+            root = both[int(step // 16)]
             until = ordered[number + 1] if number + 1 < len(ordered) else 32
             if bass.max_steps:
                 until = min(until, step + bass.max_steps)
@@ -309,6 +365,7 @@ def _bass(
             if slide and pitch == pitch_before:
                 pitch = root if pitch != root else root + ABOVE["octave"]
             velocity = 100 if slide else 122 if step % 16 == 0 else 108
-            notes.append(Note(first + step * STEP, (until - step) * STEP, pitch, velocity, slide=slide))
+            start = _at(2 * pair, step)
+            notes.append(Note(start, _at(2 * pair, until) - start, pitch, velocity, slide=slide))
             before, pitch_before = until, pitch
     return tuple(notes)

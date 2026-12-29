@@ -1,83 +1,93 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import type { Job, Length, SongRequest } from '../api/beatApi.ts'
-import { useApi } from '../api/context.ts'
-import { ApiError } from '../api/errors.ts'
-import { LENGTHS } from '../api/limits.ts'
-import { useCreateSong, useRetry, useStyles } from '../api/queries.ts'
-import { Player } from '../audio/player.ts'
-import { LANGUAGES, useLanguage, type Language } from '../i18n/language.ts'
-import { messageOf } from '../i18n/messages.ts'
-import { formOf, initialForm, toRequest, type Form, type InvalidField } from '../song/form.ts'
-import { Notice } from './Notice.tsx'
-import { openBeat, usePlace } from './place.ts'
-import { SavedSongs } from './SavedSongs.tsx'
-import { SongForm } from './SongForm.tsx'
-import { CurrentSong, History } from './SongList.tsx'
-import { SongView } from './SongView.tsx'
-import styles from './Studio.module.css'
+import { useEffect, useState, type ReactNode } from "react";
+import type { Job, Length, SongRequest } from "../api/beatApi.ts";
+import { useApi } from "../api/context.ts";
+import { ApiError } from "../api/errors.ts";
+import { LENGTHS } from "../api/limits.ts";
+import { useCreateSong, useRetry, useStyles } from "../api/queries.ts";
+import { Player } from "../audio/player.ts";
+import { LANGUAGES, useLanguage, type Language } from "../i18n/language.ts";
+import { messageOf } from "../i18n/messages.ts";
+import {
+  formOf,
+  initialForm,
+  toRequest,
+  type Form,
+  type InvalidField,
+} from "../song/form.ts";
+import { Notice } from "./Notice.tsx";
+import { openBeat, usePlace } from "./place.ts";
+import { SavedSongs } from "./SavedSongs.tsx";
+import { SongForm } from "./SongForm.tsx";
+import { CurrentSong, History } from "./SongList.tsx";
+import { SongView } from "./SongView.tsx";
+import styles from "./Studio.module.css";
 
-const VOLUME = 0.8
+const VOLUME = 0.8;
 
 function refusedFields(error: unknown): InvalidField[] {
-  if (!(error instanceof ApiError)) return []
-  if (error.code === 'TEMPO_OUT_OF_RANGE') return ['bpm']
-  return error.fields.filter((field) => field === 'bpm' || field === 'seed')
+  if (!(error instanceof ApiError)) return [];
+  if (error.code === "TEMPO_OUT_OF_RANGE") return ["bpm"];
+  return error.fields.filter((field) => field === "bpm" || field === "seed");
 }
 
 /** On a narrow screen the settings are far below the song, where the answer appears. */
 function showSong() {
-  window.scrollTo({ top: 0 })
+  window.scrollTo({ top: 0 });
 }
 
-type Props = { introduction?: ReactNode; lengths?: readonly Length[] }
+type Props = { introduction?: ReactNode; lengths?: readonly Length[] };
 
 export function Studio({ introduction, lengths = LENGTHS }: Props) {
-  const { t, language, setLanguage } = useLanguage()
-  const { library } = useApi()
-  const retry = useRetry()
-  const catalog = useStyles()
-  const { beatId } = usePlace()
-  const [edited, setForm] = useState<Form | null>(null)
-  const create = useCreateSong(openBeat)
-  const [volume, setVolume] = useState(VOLUME)
+  const { t, language, setLanguage } = useLanguage();
+  const { library } = useApi();
+  const retry = useRetry();
+  const catalog = useStyles();
+  const { beatId } = usePlace();
+  const [edited, setForm] = useState<Form | null>(null);
+  const create = useCreateSong(openBeat);
+  const [volume, setVolume] = useState(VOLUME);
   const [player] = useState(() => {
-    const created = new Player()
-    created.setVolume(VOLUME)
-    return created
-  })
-  useEffect(() => () => player.dispose(), [player])
+    const created = new Player();
+    created.setVolume(VOLUME);
+    return created;
+  });
+  useEffect(() => () => player.dispose(), [player]);
 
-  const styleList = catalog.data
-  const form = edited ?? (styleList ? initialForm(styleList) : null)
+  const styleList = catalog.data;
+  const form = edited ?? (styleList ? initialForm(styleList) : null);
 
   function change(next: Form) {
-    setForm(next)
-    if (create.isError) create.reset()
+    setForm(next);
+    if (create.isError) create.reset();
   }
 
   function make(request: SongRequest) {
-    create.mutate({ request, key: crypto.randomUUID() })
-    showSong()
+    create.mutate({ request, key: crypto.randomUUID() });
+    showSong();
   }
 
   function open(id: string) {
-    openBeat(id)
-    showSong()
+    openBeat(id);
+    showSong();
   }
 
   function again(job: Job, sameSeed: boolean) {
-    const old = formOf(job, styleList ?? [])
-    if (old) make(toRequest(sameSeed ? old : { ...old, seed: '' }))
+    const old = formOf(job, styleList ?? []);
+    if (old) make(toRequest(sameSeed ? old : { ...old, seed: "" }));
   }
 
   const notice = create.isError && (
     <Notice message={messageOf(create.error, t)}>
       {/* The same key again, so a song whose answer was lost is not made twice. */}
-      <button type="button" className="button" onClick={() => create.mutate(create.variables)}>
+      <button
+        type="button"
+        className="button"
+        onClick={() => create.mutate(create.variables)}
+      >
         {t.tryAgain}
       </button>
     </Notice>
-  )
+  );
 
   return (
     <div className={styles.studio}>
@@ -107,8 +117,8 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
             player={player}
             volume={volume}
             onVolume={(next) => {
-              setVolume(next)
-              player.setVolume(next)
+              setVolume(next);
+              player.setVolume(next);
             }}
             notice={notice}
             busy={create.isPending}
@@ -121,12 +131,20 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
             <h1>{t.title}</h1>
             {!styleList && catalog.failureReason ? (
               <Notice message={messageOf(catalog.failureReason, t)}>
-                <button type="button" className="button" onClick={() => retry(['styles'])}>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => retry(["styles"])}
+                >
                   {t.tryAgain}
                 </button>
               </Notice>
             ) : (
-              notice || <p role={styleList ? undefined : 'status'}>{styleList ? t.empty : t.loading}</p>
+              notice || (
+                <p role={styleList ? undefined : "status"}>
+                  {styleList ? t.empty : t.loading}
+                </p>
+              )
             )}
             <p className="small-print">{t.unheard}</p>
           </section>
@@ -147,11 +165,18 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
               onSubmit={() => make(toRequest(form))}
             />
             <CurrentSong catalog={styleList} openId={beatId} onOpen={open} />
-            {library && <SavedSongs library={library} catalog={styleList} player={player} onReuse={change} />}
+            {library && (
+              <SavedSongs
+                library={library}
+                catalog={styleList}
+                player={player}
+                onReuse={change}
+              />
+            )}
             <History catalog={styleList} openId={beatId} onOpen={open} />
           </>
         )}
       </aside>
     </div>
-  )
+  );
 }

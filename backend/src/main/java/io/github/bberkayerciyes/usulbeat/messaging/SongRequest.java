@@ -5,7 +5,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Content of beat.job.requested.v6 and beat.stems.requested.v1. A null tempo or key is chosen by
+ * Content of beat.job.requested.v7 and beat.stems.requested.v2. A null tempo or key is chosen by
  * the seed, and stems need both. The layers are all of the style.
  */
 public record SongRequest(

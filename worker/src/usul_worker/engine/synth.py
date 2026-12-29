@@ -452,6 +452,22 @@ def drone(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
     return dsp.filtered(result, dsp.low_pass(900))
 
 
+def haze(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """A chord as if through a fog: pure tones that come and go slowly, each pair a little apart. No noise."""
+    result = np.zeros((length, 2))
+    for number, note in enumerate(notes):
+        start, held = span(note, per_tick)
+        total = held + dsp.frames(1.6)
+        time = times(total)
+        envelope = dsp.ramps(total, min(1.2, 0.5 * held / SR), 1.6) * level(note)
+        for cent, pan in ((-4, -0.7), (4, 0.7)):
+            pitch = hz(note.pitch + cent / 100)
+            slow = 0.75 + 0.25 * np.sin(2 * np.pi * 0.21 * time + number + pan)
+            tone = np.sin(2 * np.pi * pitch * time) + 0.22 * np.sin(4 * np.pi * pitch * time + pan)
+            dsp.add(result, start, dsp.stereo(tone * slow * envelope, pan))
+    return dsp.filtered(result, dsp.low_pass(2400))
+
+
 def vinyl(length: int) -> np.ndarray:
     """Crackle and hiss."""
     rng = dsp.random("vinyl")

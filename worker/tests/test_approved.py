@@ -28,8 +28,8 @@ from usul_worker.engine.dsp import SR
 from usul_worker.song_render import render_hook_loop, render_loop, render_song
 from usul_worker.style_file import load_style
 
-# The seeds of the four written styles on the listening page of the tag rap-approved-4. All other seeds of these
-# styles may change. Their texture was crackle, which was turned down, so it is not compared.
+# The seeds of the four written styles on the listening page of the tag rap-approved-4. All other seeds of
+# these styles may change. Their texture was crackle, which was turned down, so it is not compared.
 HEARD = {
     "drill-draft": (1, 2, 3),
     "boom-bap-draft": (1, 2),

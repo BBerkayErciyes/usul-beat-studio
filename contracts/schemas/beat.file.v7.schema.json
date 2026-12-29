@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/beat.file.v7.schema.json",
+  "title": "beat.json, format 7",
+  "description": "Describes a song or loop of the rap studio. Written last, so it also marks a finished job.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "model_version",
+    "style",
+    "seed",
+    "bpm",
+    "key",
+    "mode",
+    "length",
+    "layers",
+    "seconds",
+    "groove",
+    "sounds",
+    "sections",
+    "midi",
+    "wav",
+    "loop"
+  ],
+  "properties": {
+    "format_version": {
+      "const": 7
+    },
+    "model_version": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+      "description": "Identifies one generator release: rules, style files and sound."
+    },
+    "style": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "Unsigned 32-bit, so it survives JSON parsing in JavaScript and fits common RNG seeds."
+    },
+    "bpm": {
+      "type": "integer",
+      "minimum": 40,
+      "maximum": 240
+    },
+    "key": {
+      "enum": [
+        "C",
+        "C#",
+        "D",
+        "D#",
+        "E",
+        "F",
+        "F#",
+        "G",
+        "G#",
+        "A",
+        "A#",
+        "B"
+      ]
+    },
+    "mode": {
+      "type": "string"
+    },
+    "length": {
+      "enum": [
+        "loop",
+        "2min",
+        "3min",
+        "4min"
+      ]
+    },
+    "seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "groove": {
+      "type": "string"
+    },
+    "sounds": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "sections": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "start_seconds",
+          "bars"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "start_seconds": {
+            "type": "number",
+            "minimum": 0
+          },
+          "bars": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "midi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "wav": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "loop": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sha256"
+          ],
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      ]
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rhythm",
+        "kick",
+        "snare",
+        "hats",
+        "808",
+        "pad",
+        "atmosphere",
+        "melody",
+        "counter",
+        "texture",
+        "transitions"
+      ],
+      "description": "\"auto\": what the seed gives. \"off\": silent. Otherwise a sound that the style offers for the layer.",
+      "properties": {
+        "rhythm": {
+          "description": "\"auto\": the groove that the seed gives. Otherwise a groove of the style. It cannot be off.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+          "maxLength": 64,
+          "not": {
+            "const": "off"
+          }
+        },
+        "kick": {
+          "$ref": "#/$defs/choice"
+        },
+        "snare": {
+          "$ref": "#/$defs/choice"
+        },
+        "hats": {
+          "$ref": "#/$defs/choice"
+        },
+        "808": {
+          "$ref": "#/$defs/choice"
+        },
+        "pad": {
+          "$ref": "#/$defs/choice"
+        },
+        "atmosphere": {
+          "$ref": "#/$defs/choice"
+        },
+        "melody": {
+          "$ref": "#/$defs/choice"
+        },
+        "counter": {
+          "$ref": "#/$defs/choice"
+        },
+        "texture": {
+          "$ref": "#/$defs/choice"
+        },
+        "transitions": {
+          "$ref": "#/$defs/choice"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "choice": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    }
+  }
+}

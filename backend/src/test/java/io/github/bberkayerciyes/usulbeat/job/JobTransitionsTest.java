@@ -135,7 +135,7 @@ class JobTransitionsTest {
 
   private static Job job(JobState state, int attempt) {
     var song = new SongSettings("dark-atmos-draft", null, null, SongLength.TWO_MINUTES, Map.of());
-    Job queued = Job.queued(ID, song, 7, "song-v2", CREATED);
+    Job queued = Job.queued(ID, song, 7, "song-v3", CREATED);
     return switch (state) {
       case QUEUED -> queued;
       case GENERATING, RENDERING -> queued.progressedTo(state, attempt, CREATED);

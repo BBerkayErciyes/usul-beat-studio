@@ -4,7 +4,7 @@ This is the start of the song model of docs/design/rap-beat-maker.md: one sectio
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from usul_worker.beat.model import PPQ
 
@@ -42,3 +42,19 @@ class Loop:
     @property
     def seconds_per_tick(self) -> float:
         return 60 / self.bpm / PPQ
+
+
+def cut(notes: tuple[Note, ...], start: int, end: int) -> tuple[Note, ...]:
+    """Removes what starts between two ticks and shortens what rings into them."""
+    result = []
+    for note in notes:
+        if start <= note.tick < end:
+            continue
+        if note.tick < start < note.tick + note.length:
+            note = replace(note, length=start - note.tick)
+        result.append(note)
+    # A slide needs the note that it continues.
+    for number, note in enumerate(result):
+        if note.slide and (number == 0 or result[number - 1].tick + result[number - 1].length != note.tick):
+            result[number] = replace(note, slide=False)
+    return tuple(result)

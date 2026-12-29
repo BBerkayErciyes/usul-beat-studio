@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from usul_worker.beat.rap import BARS, DRUMS, RHYTHM, Beat, generate, groove_of, roll_notes, stream
-from usul_worker.beat.song import BAR, STEP, Loop, Note
+from usul_worker.beat.song import BAR, STEP, Loop, Note, cut
 from usul_worker.beat.style import Entry, Gap, Roll, Section, Style
 from usul_worker.beat.writing import written_for
 
@@ -122,22 +122,6 @@ def music(
     return result
 
 
-def cut(notes: tuple[Note, ...], start: int, end: int) -> tuple[Note, ...]:
-    """Removes what starts between two ticks and shortens what rings into them."""
-    result = []
-    for note in notes:
-        if start <= note.tick < end:
-            continue
-        if note.tick < start < note.tick + note.length:
-            note = replace(note, length=start - note.tick)
-        result.append(note)
-    # A slide needs the note that it continues.
-    for number, note in enumerate(result):
-        if note.slide and (number == 0 or result[number - 1].tick + result[number - 1].length != note.tick):
-            result[number] = replace(note, slide=False)
-    return tuple(result)
-
-
 def swung(notes: tuple[Note, ...], swing: float) -> tuple[Note, ...]:
     """Every second 16th note comes later, and what lies between moves with it. Eighths stay."""
 
@@ -168,7 +152,14 @@ def gaps_of(section: Section, entry: Entry) -> tuple[Gap, ...]:
 
 
 def _part(
-    style: Style, seed: int, entry: Entry, start: int, take: int, bpm: int | None, tonic: int | None
+    style: Style,
+    seed: int,
+    entry: Entry,
+    start: int,
+    take: int,
+    bpm: int | None,
+    tonic: int | None,
+    rhythm: str,
 ) -> Part:
     """`take` counts how often this section has been played: a verse gets other rolls every time."""
     section = style.sections[entry.section]
@@ -176,7 +167,16 @@ def _part(
     as_hook = entry.section == "hook" or section.like_hook
     first = section.beats_from + 2 * take + 1
     blocks = [
-        generate(style, seed, switched=switched, block=0 if as_hook else first + number, bpm=bpm, tonic=tonic)
+        generate(
+            style,
+            seed,
+            switched=switched,
+            block=0 if as_hook else first + number,
+            bpm=bpm,
+            tonic=tonic,
+            rhythm=rhythm,
+            verse=entry.section.startswith("verse"),
+        )
         for number in range((section.bars + BARS - 1) // BARS)
     ]
     tracks: dict[str, list[Note]] = {}
@@ -186,11 +186,12 @@ def _part(
             tracks.setdefault(name, []).extend(moved)
     total = section.bars * BAR
     groove = style.grooves[blocks[0].groove]
-    motif = motif_of(style, seed, groove.colour, switched) + section.motif_turn
-    motif %= len(style.music[groove.colour].motifs)
+    colour = blocks[0].colour
+    motif = motif_of(style, seed, colour, switched) + section.motif_turn
+    motif %= len(style.music[colour].motifs)
     tracks |= music(
         style,
-        groove.colour,
+        colour,
         blocks[0].tonic,
         motif,
         section.bars,
@@ -198,9 +199,12 @@ def _part(
         lifted=section.lifted,
     )
     if section.voice_room:
-        track = style.music[groove.colour].motif_track
+        track = style.music[colour].motif_track
         tracks[track] = list(_answers(tracks.get(track, []), section.answer_bars))
-    if section.percussion_from_bar:
+    if section.percussion_from_bar and groove.form:
+        quiet_until = section.percussion_from_bar * BAR
+        tracks["percussion"] = [note for note in tracks["percussion"] if note.tick >= quiet_until]
+    elif section.percussion_from_bar:
         tracks["percussion"] = [
             Note(bar * BAR + step * STEP, STEP // 2, velocity=60, lane=groove.percussion_lane)
             for bar in range(section.percussion_from_bar, section.bars)
@@ -233,6 +237,8 @@ def _part(
         kept["snare"] = tuple(sorted(before + tuple(rolled)))
     if groove.swing:
         kept = {name: swung(notes, groove.swing) for name, notes in kept.items()}
+    for name, ticks in groove.late.items():
+        kept[name] = tuple(replace(note, tick=note.tick + ticks) for note in kept.get(name, ()))
     return Part(
         entry.section,
         section,
@@ -283,10 +289,17 @@ def _answers(notes: list[Note], bars: tuple[int, ...]) -> tuple[Note, ...]:
 
 
 def compose(
-    style: Style, seed: int, length: str = "2min", *, bpm: int | None = None, tonic: int | None = None
+    style: Style,
+    seed: int,
+    length: str = "2min",
+    *,
+    bpm: int | None = None,
+    tonic: int | None = None,
+    rhythm: str = "",
 ) -> Song:
     """A loop is the hook alone, without what leads into or out of it. `bpm` and `tonic` replace what the
-    seed would give and leave the rhythm as it is.
+    seed would give and leave the rhythm as it is. `rhythm` names a groove for drums and 808. Music, sounds,
+    tempo and key stay those of the seed.
     """
     style = written_for(style, seed)
     if length == "loop":
@@ -297,11 +310,11 @@ def compose(
     for entry in arrangement:
         take = takes.get(entry.section, 0)
         takes[entry.section] = take + 1
-        parts.append(_part(style, seed, entry, start, take, bpm, tonic))
+        parts.append(_part(style, seed, entry, start, take, bpm, tonic, rhythm))
         start += style.sections[entry.section].bars
-    hook = generate(style, seed, bpm=bpm, tonic=tonic)
+    hook = generate(style, seed, bpm=bpm, tonic=tonic, rhythm=rhythm)
     pad = style.pads[int(stream(style, seed, "pad").random() * len(style.pads))] if style.pads else ""
-    motif = motif_of(style, seed, style.grooves[hook.groove].colour)
+    motif = motif_of(style, seed, hook.colour)
     return Song(hook, pad, motif, tuple(parts))
 
 

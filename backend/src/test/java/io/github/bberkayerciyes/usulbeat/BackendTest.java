@@ -128,7 +128,7 @@ public abstract class BackendTest {
         messageId,
         jobId,
         Map.of(
-            "seed", 7, "modelVersion", "song-v2", "bpm", 144, "key", "F", "artifacts", artifacts));
+            "seed", 7, "modelVersion", "song-v3", "bpm", 144, "key", "F", "artifacts", artifacts));
   }
 
   protected void sendFailed(UUID jobId, String code, String text) {

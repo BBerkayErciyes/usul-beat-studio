@@ -23,7 +23,7 @@ from usul_worker.pieces import DUCKED_BY, LANES, PLAYED, TAIL_BARS, Bench, Load,
 MASTER_LUFS = -10.0  # Of a loop and of the hook of a song. Intro and verse stay quieter.
 HEADROOM_DB = -4.0
 MOTIFS = ("melody", "brass", "strings", "piano", "chant", "toll", "counter", "pluck", "lead", "second")
-MUSIC = ("pad", "atmosphere", "choir", "groan", "growl", "horns", "pulse", "vinyl", "keys", *MOTIFS)
+MUSIC = ("pad", "atmosphere", "choir", "groan", "growl", "horns", "pulse", "vinyl", "haze", "keys", *MOTIFS)
 BREATHING = ("pad", "atmosphere", "choir")
 OPENED_HZ, CLOSED_HZ = 9000, 260
 # Peaks of the transition sounds against the peak of the hook.
@@ -215,7 +215,7 @@ def _prepared(style: Style, song: Song, bench: Bench | None = None) -> _Prepared
     per_tick = song.flat().seconds_per_tick
     pieces = []
     for part in song.parts:
-        hall = style.hall_of(style.grooves[part.beat.groove].colour)
+        hall = style.hall_of(part.beat.colour)
         of = (style, part.beat, song.pad, part.tracks, part.section.bars, hall)
         pieces.append({track: _piece(track, *of) for track in part.tracks})
     bench.prepare(piece for part in pieces for piece in part.values())
@@ -230,7 +230,7 @@ def _prepared(style: Style, song: Song, bench: Bench | None = None) -> _Prepared
     levels = bench.each(_loudness, [piece for _, piece in measured.values()])
     gains: dict[bool, dict[str, float]] = {False: {}, True: {}}
     for ((other, track), (part, _)), level in zip(measured.items(), levels, strict=True):
-        gains[other][track] = dsp.db(style.level_of(part.beat.groove, track) - level)
+        gains[other][track] = dsp.db(style.level_of(part.beat.groove, part.beat.colour, track) - level)
     return _Prepared(bench, pieces, gains, per_tick, frames(song.bars + TAIL_BARS, per_tick))
 
 
@@ -342,7 +342,7 @@ def render_loop(style: Style, seed: int) -> np.ndarray:
     stems = [
         mix.at_loudness(
             _piece(track, style, beat, "", tracks, 8, style.hall_seconds, tail=0).render(),
-            style.level_of(beat.groove, track),
+            style.level_of(beat.groove, beat.colour, track),
         )
         for track in tracks
     ]

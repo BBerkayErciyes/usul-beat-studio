@@ -45,7 +45,7 @@ class JobApiTest extends BackendTest {
     assertThat(job.get("key").asString()).isEqualTo("F");
     assertThat(job.get("length").asString()).isEqualTo("2min");
     assertThat(job.get("seed").asLong()).isEqualTo(7);
-    assertThat(job.get("modelVersion").asString()).isEqualTo("song-v2");
+    assertThat(job.get("modelVersion").asString()).isEqualTo("song-v3");
     assertThat(job.get("artifacts").isEmpty()).isTrue();
     assertThat(count("outbox")).isEqualTo(1);
 
@@ -87,6 +87,8 @@ class JobApiTest extends BackendTest {
         "\"seed\": 7; \"seed\": 7, \"layers\": {\"flute\": \"off\"}; UNKNOWN_LAYER",
         "\"seed\": 7; \"seed\": 7, \"layers\": {\"kick\": \"snare-dry\"}; UNKNOWN_SOUND",
         "\"seed\": 7; \"seed\": 7, \"layers\": {\"808\": \"weight\"}; UNKNOWN_SOUND",
+        "\"seed\": 7; \"seed\": 7, \"layers\": {\"rhythm\": \"off\"}; UNKNOWN_SOUND",
+        "\"seed\": 7; \"seed\": 7, \"layers\": {\"rhythm\": \"cruise\"}; UNKNOWN_SOUND",
         "\"seed\": 7; \"seed\": 7, \"layers\": {\"kick\": null}; INVALID_REQUEST",
         "\"seed\": 7; \"seed\": 7, \"layers\": \"off\"; INVALID_REQUEST",
         "}; ; INVALID_REQUEST"
@@ -112,9 +114,10 @@ class JobApiTest extends BackendTest {
   @Test
   void onlyLayersThatAreNotOnAutoAreKept() {
     String chosen =
-        VALID.replace("}", ", \"layers\": {\"kick\": \"kick-boom\", \"pad\": \"auto\"}}");
+        VALID.replace("}", ", \"layers\": {\"kick\": \"kick-boom\", \"pad\": \"auto\", \"rhythm\": \"dembow\"}}");
     var layers = job(createJob(chosen)).get("layers");
-    assertThat(layers.size()).isEqualTo(1);
+    assertThat(layers.size()).isEqualTo(2);
+    assertThat(layers.get("rhythm").asString()).isEqualTo("dembow");
     assertThat(layers.get("kick").asString()).isEqualTo("kick-boom");
 
     var request = json.readTree(receiveRequest().getBody()).get("payload").get("layers");

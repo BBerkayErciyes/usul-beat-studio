@@ -1,169 +1,242 @@
-import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
-import { execSync } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { execSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 
 /** A song takes about a minute, and more on a small computer. */
-const SONG_TIMEOUT = 360_000
+const SONG_TIMEOUT = 360_000;
 
-const length = (page: Page, name: string) => page.getByRole('group', { name: 'Length' }).getByText(name)
-const seedField = (page: Page) => page.getByRole('textbox', { name: 'Seed' })
-const tempoField = (page: Page) => page.getByRole('textbox', { name: 'BPM' })
-const stop = (page: Page) => page.getByRole('button', { name: 'Stop' })
+const length = (page: Page, name: string) =>
+  page.getByRole("group", { name: "Length" }).getByText(name);
+const seedField = (page: Page) => page.getByRole("textbox", { name: "Seed" });
+const tempoField = (page: Page) => page.getByRole("textbox", { name: "BPM" });
+const stop = (page: Page) => page.getByRole("button", { name: "Stop" });
 
-async function make(page: Page, chosen: 'Loop' | '2 min', seed: string) {
-  await page.goto('/')
-  await length(page, chosen).click()
-  await tempoField(page).fill('144')
-  await page.getByRole('combobox', { name: 'Key' }).selectOption('F')
-  await seedField(page).fill(seed)
-  await page.getByRole('button', { name: 'Make song' }).click()
+async function make(page: Page, chosen: "Loop" | "2 min", seed: string) {
+  await page.goto("/");
+  await length(page, chosen).click();
+  await tempoField(page).fill("144");
+  await page.getByRole("combobox", { name: "Key" }).selectOption("F");
+  await seedField(page).fill(seed);
+  await page.getByRole("button", { name: "Make song" }).click();
 }
 
 async function download(page: Page, name: string) {
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name }).click()])
-  return { name: file.suggestedFilename(), content: await readFile(await file.path()) }
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name }).click(),
+  ]);
+  return {
+    name: file.suggestedFilename(),
+    content: await readFile(await file.path()),
+  };
 }
 
-const accessibility = async (page: Page) => (await new AxeBuilder({ page }).analyze()).violations
+const accessibility = async (page: Page) =>
+  (await new AxeBuilder({ page }).analyze()).violations;
 
-test('makes a loop, plays it and gives its files', async ({ page }) => {
-  await make(page, 'Loop', '5')
-  await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible({ timeout: 120_000 })
-  await expect(page.getByText('144 BPM · F harmonic minor · seed 5 · Loop')).toBeVisible()
+test("makes a loop, plays it and gives its files", async ({ page }) => {
+  await make(page, "Loop", "5");
+  await expect(page.getByRole("link", { name: "Loop WAV" })).toBeVisible({
+    timeout: 120_000,
+  });
+  await expect(
+    page.getByText("144 BPM · F harmonic minor · seed 5 · Loop"),
+  ).toBeVisible();
 
-  await page.getByRole('button', { name: 'Play' }).click()
-  await expect(stop(page)).toBeVisible()
-  await stop(page).click()
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible()
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(stop(page)).toBeVisible();
+  await stop(page).click();
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
 
-  const wav = await download(page, 'Loop WAV')
-  expect(wav.name).toBe('dark-atmos-draft-144bpm-F-seed5-loop.wav')
-  expect(wav.content.subarray(0, 4).toString()).toBe('RIFF')
-  expect((await download(page, 'MIDI')).content.subarray(0, 4).toString()).toBe('MThd')
-  await page.getByRole('button', { name: 'Make stems' }).click()
-  await expect(page.getByRole('link', { name: 'Stems (ZIP)' })).toBeVisible({ timeout: 120_000 })
-  expect((await download(page, 'Stems (ZIP)')).content.subarray(0, 2).toString()).toBe('PK')
-  expect(await accessibility(page)).toEqual([])
-})
+  const wav = await download(page, "Loop WAV");
+  expect(wav.name).toBe("dark-atmos-draft-144bpm-F-seed5-loop.wav");
+  expect(wav.content.subarray(0, 4).toString()).toBe("RIFF");
+  expect((await download(page, "MIDI")).content.subarray(0, 4).toString()).toBe(
+    "MThd",
+  );
+  await page.getByRole("button", { name: "Make stems" }).click();
+  await expect(page.getByRole("link", { name: "Stems (ZIP)" })).toBeVisible({
+    timeout: 120_000,
+  });
+  expect(
+    (await download(page, "Stems (ZIP)")).content.subarray(0, 2).toString(),
+  ).toBe("PK");
+  expect(await accessibility(page)).toEqual([]);
+});
 
-test('makes a full song, and switches between it and its loop', async ({ page }) => {
-  test.setTimeout(SONG_TIMEOUT + 60_000)
-  await make(page, '2 min', '6')
+test("makes a full song, and switches between it and its loop", async ({
+  page,
+}) => {
+  test.setTimeout(SONG_TIMEOUT + 60_000);
+  await make(page, "2 min", "6");
   // The loop comes first, and goes on when the song arrives.
-  await expect(page.getByText('The loop is ready. The full song is being rendered')).toBeVisible({ timeout: 120_000 })
-  await expect(page.getByRole('link', { name: 'Song WAV' })).toBeHidden()
-  await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await expect(stop(page)).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Song WAV' })).toBeVisible({ timeout: SONG_TIMEOUT })
-  await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible()
-  await expect(stop(page)).toBeVisible()
-  await page.getByRole('group', { name: 'What to play' }).getByText('Full song').click()
+  await expect(
+    page.getByText("The loop is ready. The full song is being rendered"),
+  ).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("link", { name: "Song WAV" })).toBeHidden();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(stop(page)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Song WAV" })).toBeVisible({
+    timeout: SONG_TIMEOUT,
+  });
+  await expect(page.getByRole("link", { name: "Loop WAV" })).toBeVisible();
+  await expect(stop(page)).toBeVisible();
+  await page
+    .getByRole("group", { name: "What to play" })
+    .getByText("Full song")
+    .click();
 
-  const parts = page.getByRole('group', { name: 'Parts of the song' })
-  await expect(parts.getByRole('button')).toHaveCount(8)
-  await parts.getByRole('button').nth(1).click()
-  await expect(stop(page)).toBeVisible()
-  await expect(page.getByText(/^0:\d\d \/ [12]:\d\d$/)).toBeVisible()
+  const parts = page.getByRole("group", { name: "Parts of the song" });
+  await expect(parts.getByRole("button")).toHaveCount(8);
+  await parts.getByRole("button").nth(1).click();
+  await expect(stop(page)).toBeVisible();
+  await expect(page.getByText(/^0:\d\d \/ [12]:\d\d$/)).toBeVisible();
 
-  await page.getByRole('group', { name: 'What to play' }).getByText('Loop').click()
-  await expect(parts).toBeHidden()
-  await page.getByRole('button', { name: 'Play' }).click()
-  await expect(stop(page)).toBeVisible()
+  await page
+    .getByRole("group", { name: "What to play" })
+    .getByText("Loop")
+    .click();
+  await expect(parts).toBeHidden();
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(stop(page)).toBeVisible();
 
   // The song stays at its address, and its settings can be used again.
-  await page.reload()
-  await page.getByRole('button', { name: 'Use these settings' }).click()
-  await expect(seedField(page)).toHaveValue('6')
-  expect(await accessibility(page)).toEqual([])
-})
+  await page.reload();
+  await page.getByRole("button", { name: "Use these settings" }).click();
+  await expect(seedField(page)).toHaveValue("6");
+  expect(await accessibility(page)).toEqual([]);
+});
 
-test('keeps a saved song until it is deleted, and an unsaved one until the next', async ({ page }) => {
-  test.setTimeout(300_000)
-  const saved = page.getByRole('region', { name: 'Saved songs' })
-  await make(page, 'Loop', '11')
-  await page.getByRole('button', { name: 'Save song' }).click({ timeout: 120_000 })
-  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled()
-  await expect(saved.getByRole('listitem')).toHaveCount(1)
+test("keeps a saved song until it is deleted, and an unsaved one until the next", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const saved = page.getByRole("region", { name: "Saved songs" });
+  await make(page, "Loop", "11");
+  await page
+    .getByRole("button", { name: "Save song" })
+    .click({ timeout: 120_000 });
+  await expect(
+    page.getByRole("button", { name: "Saved", exact: true }),
+  ).toBeDisabled();
+  await expect(saved.getByRole("listitem")).toHaveCount(1);
 
   // The same song with one layer changed.
-  await page.getByRole('button', { name: 'Use these settings' }).click()
-  await page.getByText('Layers all on auto').click()
-  await page.getByRole('combobox', { name: 'Kick' }).selectOption('Boom')
-  await page.getByRole('combobox', { name: 'Pad' }).selectOption('off')
-  await page.getByRole('button', { name: 'Make song' }).click()
-  await expect(page.getByText('Kick: Boom, Pad: off')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Save song' })).toBeVisible({ timeout: 120_000 })
+  await page.getByRole("button", { name: "Use these settings" }).click();
+  await page.getByText("Layers all on auto").click();
+  await page.getByRole("combobox", { name: "Kick" }).selectOption("Boom");
+  await page.getByRole("combobox", { name: "Pad" }).selectOption("off");
+  await page.getByRole("button", { name: "Make song" }).click();
+  await expect(page.getByText("Kick: Boom, Pad: off")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save song" })).toBeVisible({
+    timeout: 120_000,
+  });
 
   // The song before is not in the list any more, only in the history.
-  await expect(page.getByRole('region', { name: 'Current song' }).getByRole('listitem')).toHaveCount(1)
-  const history = page.getByRole('group').filter({ hasText: 'History, settings only' })
-  await expect(history.getByRole('button').first()).toBeHidden()
-  await page.getByText('History, settings only').click()
-  await history.getByRole('button').first().click()
-  await expect(page.getByText('The files of this song were deleted')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Make it again' })).toBeVisible()
+  await expect(
+    page.getByRole("region", { name: "Current song" }).getByRole("listitem"),
+  ).toHaveCount(1);
+  const history = page
+    .getByRole("group")
+    .filter({ hasText: "History, settings only" });
+  await expect(history.getByRole("button").first()).toBeHidden();
+  await page.getByText("History, settings only").click();
+  await history.getByRole("button").first().click();
+  await expect(
+    page.getByText("The files of this song were deleted"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Make it again" }),
+  ).toBeVisible();
 
-  await saved.getByRole('button', { name: /^Play/ }).click()
-  await expect(saved.getByRole('button', { name: /^Stop/ })).toBeVisible()
-  const [file] = await Promise.all([page.waitForEvent('download'), saved.getByRole('link', { name: /WAV/ }).click()])
-  expect((await readFile(await file.path())).subarray(0, 4).toString()).toBe('RIFF')
-  expect(await accessibility(page)).toEqual([])
+  await saved.getByRole("button", { name: /^Play/ }).click();
+  await expect(saved.getByRole("button", { name: /^Stop/ })).toBeVisible();
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    saved.getByRole("link", { name: /WAV/ }).click(),
+  ]);
+  expect((await readFile(await file.path())).subarray(0, 4).toString()).toBe(
+    "RIFF",
+  );
+  expect(await accessibility(page)).toEqual([]);
 
-  await saved.getByRole('button', { name: /^Delete/ }).click()
-  await saved.getByRole('button', { name: 'Yes, delete' }).click()
-  await expect(saved.getByText('Songs that you save stay here')).toBeVisible()
-})
+  await saved.getByRole("button", { name: /^Delete/ }).click();
+  await saved.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(saved.getByText("Songs that you save stay here")).toBeVisible();
+});
 
-test('shows the song and the settings side by side on a wide screen', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Make song' })).toBeVisible()
-  const main = (await page.getByRole('main').boundingBox())!
-  const side = (await page.getByRole('complementary').boundingBox())!
-  expect(main.x).toBe(0)
-  expect(main.width).toBeGreaterThan(900)
-  expect([side.x, side.y]).toEqual([main.width, 0])
-})
+test("shows the song and the settings side by side on a wide screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Make song" })).toBeVisible();
+  const main = (await page.getByRole("main").boundingBox())!;
+  const side = (await page.getByRole("complementary").boundingBox())!;
+  expect(main.x).toBe(0);
+  expect(main.width).toBeGreaterThan(900);
+  expect([side.x, side.y]).toEqual([main.width, 0]);
+});
 
-test('makes a loop of a new style, with the scale of its seed', async ({ page }) => {
-  await page.goto('/')
-  for (const name of ['Drill', 'Melodic Trap', 'Memphis Phonk', 'Boom Bap']) {
-    await page.getByRole('radio', { name }).check()
+test("makes a loop of a new style, with the scale of its seed", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const name of ["Drill", "Melodic Trap", "Memphis Phonk", "Boom Bap"]) {
+    await page.getByRole("radio", { name }).check();
   }
-  await length(page, 'Loop').click()
-  await seedField(page).fill('2')
-  await page.getByRole('button', { name: 'Make song' }).click()
-  await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible({ timeout: 120_000 })
-  await expect(page.getByRole('heading', { name: 'Boom Bap' })).toBeVisible()
-  await expect(page.getByText(/^\d\d BPM · [A-G][#b]? [a-z ]+ · seed 2 · Loop$/)).toBeVisible()
-})
+  await length(page, "Loop").click();
+  await seedField(page).fill("2");
+  await page
+    .getByRole("combobox", { name: "Rhythm" })
+    .selectOption("Half time");
+  await page.getByRole("button", { name: "Make song" }).click();
+  await expect(page.getByRole("link", { name: "Loop WAV" })).toBeVisible({
+    timeout: 120_000,
+  });
+  await expect(page.getByRole("heading", { name: "Boom Bap" })).toBeVisible();
+  await expect(page.getByText("Rhythm: Half time")).toBeVisible();
+  await expect(
+    page.getByText(/^\d\d BPM · [A-G][#b]? [a-z ]+ · seed 2 · Loop$/),
+  ).toBeVisible();
+});
 
-test('does not send a tempo outside the style', async ({ page }) => {
-  await page.goto('/')
-  await tempoField(page).fill('100')
-  await expect(page.getByText('Enter a whole number from 136 to 152, or nothing.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Make song' })).toBeDisabled()
-})
+test("does not send a tempo outside the style", async ({ page }) => {
+  await page.goto("/");
+  await tempoField(page).fill("100");
+  await expect(
+    page.getByText("Enter a whole number from 136 to 152, or nothing."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Make song" })).toBeDisabled();
+});
 
-test('speaks Turkish, and fits a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Türkçe' }).click()
-  await expect(page.getByRole('button', { name: 'Şarkı yap' })).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  expect(await accessibility(page)).toEqual([])
-})
+test("speaks Turkish, and fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Türkçe" }).click();
+  await expect(page.getByRole("button", { name: "Şarkı yap" })).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  expect(await accessibility(page)).toEqual([]);
+});
 
-test('says when the server cannot be reached, and goes on when it is back', async ({ page }) => {
-  const backend = process.env.BACKEND_CONTAINER
-  test.skip(!backend, 'e2e/run.py names the container')
-  execSync(`docker stop ${backend}`)
+test("says when the server cannot be reached, and goes on when it is back", async ({
+  page,
+}) => {
+  const backend = process.env.BACKEND_CONTAINER;
+  test.skip(!backend, "e2e/run.py names the container");
+  execSync(`docker stop ${backend}`);
   try {
-    await page.goto('/')
-    await expect(page.getByRole('alert')).toContainText('The server cannot be reached')
+    await page.goto("/");
+    await expect(page.getByRole("alert")).toContainText(
+      "The server cannot be reached",
+    );
   } finally {
-    execSync(`docker start ${backend}`)
+    execSync(`docker start ${backend}`);
   }
-  await expect(page.getByRole('button', { name: 'Make song' })).toBeVisible({ timeout: 90_000 })
-})
+  await expect(page.getByRole("button", { name: "Make song" })).toBeVisible({
+    timeout: 90_000,
+  });
+});

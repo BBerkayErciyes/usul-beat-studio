@@ -37,6 +37,27 @@ class Bass:
     figures: tuple[tuple[Written, ...], ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class Fill:
+    """What the drums play instead at the end of a bar: the steps of each lane."""
+
+    start: int
+    kick: tuple[float, ...] = ()
+    snare: tuple[float, ...] = ()
+    closed_hat: tuple[float, ...] = ()
+    open_hat: tuple[float, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Gap:
+    """Some tracks stop for a moment."""
+
+    bar: int
+    step: int
+    steps: int
+    tracks: tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class Groove:
     """One way of playing the drums and the 808. Two grooves are meant to be told apart at once."""
@@ -60,16 +81,22 @@ class Groove:
     kick_min_steps: int = 1
     levels: Mapping[str, float] = field(default_factory=dict)  # dB on top of the mix, by track.
     swing: float = 0.0  # How late every second 16th note is, as a part of a step. It moves all tracks.
+    # A letter for each two bars of eight. Kick, 808, hats and snare have another figure for each letter.
+    # Empty: the same figure all the time.
+    form: str = ""
+    answer: Cell | None = None  # The backbeat where the letter is b.
+    quiet: tuple[Cell, ...] = ()  # Soft snare hits between the loud ones, one of these.
+    fills: tuple[Fill, ...] = ()  # At the end of the last bar, sometimes of the fourth.
+    drops: tuple[tuple[Gap, ...], ...] = ()  # Moments in which drums or 808 stop, one of these.
+    verse: str = ""  # The groove that the verses play instead, with the same sounds.
+    late: Mapping[str, int] = field(default_factory=dict)  # Ticks behind the beat, by track.
 
+    def letter(self, bar: int) -> int:
+        return ord(self.form[bar // 2 % len(self.form)]) - ord("a") if self.form else 0
 
-@dataclass(frozen=True, slots=True)
-class Gap:
-    """Some tracks stop for a moment."""
-
-    bar: int
-    step: int
-    steps: int
-    tracks: tuple[str, ...]
+    def backbeat_of(self, bar: int) -> tuple[float, ...]:
+        cell = self.answer if self.answer and self.letter(bar) == 1 else self.backbeat
+        return cell[bar % 2]
 
 
 @dataclass(frozen=True)
@@ -165,7 +192,16 @@ class Writing:
     rhythms: Mapping[str, tuple[tuple[float, float], ...]]  # (step, steps) of two bars.
     comps: Mapping[str, tuple[Comp, ...]]
     palettes: tuple[Palette, ...]
-    beds: tuple[str, ...]  # atmosphere, growl, vinyl: what always plays under it.
+    beds: tuple[str, ...]  # atmosphere, growl, haze: what always plays under it.
+
+
+@dataclass(frozen=True)
+class Heard:
+    """Seeds approved by ear before a style got more material. They keep what they were made from."""
+
+    seeds: tuple[int, ...]
+    grooves: tuple[str, ...]
+    palettes: int  # The first so many.
 
 
 @dataclass(frozen=True)
@@ -192,6 +228,10 @@ class Style:
     # The sounds that can be chosen for each layer, see beat/choice.py.
     choices: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     writing: Writing | None = None  # None: the music is finished.
+    auto: tuple[
+        str, ...
+    ] = ()  # The grooves that seeds are given. Others can be chosen.
+    heard: Heard | None = None
 
     def arrangement_of(self, colour: str, length: str) -> tuple[Entry, ...]:
         form = self.music[colour].form
@@ -202,7 +242,7 @@ class Style:
     def hall_of(self, colour: str) -> float:
         return self.music[colour].hall_seconds or self.hall_seconds
 
-    def level_of(self, groove: str, track: str) -> float:
-        """The loudness of a stem in a song that plays this groove, in LUFS."""
-        of = self.grooves[groove]
-        return self.lufs[track] + of.levels.get(track, 0) + self.music[of.colour].levels.get(track, 0)
+    def level_of(self, groove: str, colour: str, track: str) -> float:
+        """The loudness of a stem in a song with this groove and this music, in LUFS."""
+        levels = self.grooves[groove].levels
+        return self.lufs[track] + levels.get(track, 0) + self.music[colour].levels.get(track, 0)
