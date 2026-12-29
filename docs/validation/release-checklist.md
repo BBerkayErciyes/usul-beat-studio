@@ -171,4 +171,5 @@ açılır (depoda değil). Cevapları oradaki düğmeyle kopyala.
 - 2. tur (2026-12-29): dark ana döngü iyi, hiçbir yerde gürültü yok. Hard'da üç yön de çok iyi, seçilen A.
 - Faz 2, dark ritim üreticisi: 8 seed dinlendi (komut artık yok). Sonuç (2026-12-29): ritim onaylandı (7 seed "çok iyi", 1 "iyi"), ama 8 seed birbirine çok benziyor.
 - Tam şarkılar ve çeşitlilik: `cd worker; uv run usul-beat song-test`, sonra
-  `uv run python tools/build_song_page.py ../output/song-test`. `output/song-test/index.html`. Sonuç: ______
+  `uv run python tools/build_song_page.py ../output/song-test`. `output/song-test/index.html`. Sonuç (2026-12-29): 6 şarkı 5/5, 12 döngünün 11'i 5/5, hepsi rap için kullanılır.
+- Cila turu: `output/polish-test/index.html`. Sonuç: ______
