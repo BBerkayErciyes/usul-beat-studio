@@ -1,0 +1,359 @@
+# Drill: a broken kick, the second backbeat late in its bar, hats in threes, and an 808 that slides between its notes.
+# The music is not written here. `writing` is the material from which beat/writing.py writes it for each seed. See
+# docs/design/phase-6-variety-and-styles.md, and dark-atmos-draft.yaml for how to read the rest. Nobody has judged it yet.
+format_version: 1
+id: drill-draft
+name: Drill
+
+tempo: { min: 138, max: 146 }
+
+harmony: { mode: varied }
+
+bass_range: [28, 39]
+
+grooves:
+  sliding:
+    kick_cells:
+      - [[0, 11], [3, 10]]
+      - [[0, 6], [2, 11]]
+      - [[0, 11, 14], [6, 10]]
+    kick_turns: [[], [14], [15]]
+    backbeat: { cell: [[8], [12]], lanes: [snare] }
+    ghosts: [[], [15], [6]]
+    hat_pulses:
+      - [0, 3, 6, 8, 11, 14]
+      - [0, 3, 6, 9, 12, 14]
+    rolls: &rolls
+      - { every: 80, steps: 2, velocity: [70, 100], tune: [0, 0] }
+      - { every: 80, steps: 4, velocity: [56, 104], tune: [0, 3] }
+      - { every: 40, steps: 2, velocity: [60, 108], tune: [0, 0] }
+      - { every: 60, steps: 2, velocity: [100, 60], tune: [0, -4] }
+    roll_starts: [2, 6, 10, 14]
+    rolls_per_loop: { min: 3, max: 5 }
+    open_hats: [[], [[1, 14], [5, 14]], [[3, 6], [7, 6]]]
+    percussion: { lane: rim, cells: [[[], []], [[14], [7]], [[3], [4, 10]]] }
+    bass:
+      cells:
+        - [[0, 6, 11], [3, 10]]
+        - [[0, 11], [2, 6, 11]]
+        - [[0, 3, 11], [6, 10]]
+      follow_chance: 0
+      between_chance: 0
+      pitches: { root: 0.5, fifth: 0.2, octave: 0.15, step: 0.15 }
+      slide_at: [14, 22, 26, 30]
+      slide_chance: 0.6
+      slide_to: { octave: 0.45, fifth: 0.2, step: 0.2, root: 0.15 }
+    sounds: &front
+      kick: [kick-tight, kick-punch, kick-rubber, kick-stomp]
+      snare: [snare-snap, snare-paper, snare-tight, clap-tight, snare-crack]
+      hat: [hat-foil, hat-chip, hat-short, hat-steel, hat-thin]
+      open: [hat-open-modular, hat-open-closing]
+      808: [slide-round, slide-grit, slide-deep, slide-clip]
+
+  threes: # Everything leans on 3 + 3 + 2, the 808 in short hits.
+    kick_cells:
+      - [[0, 6, 14], [3, 6]]
+      - [[0, 3, 11], [0, 6, 14]]
+    kick_turns: [[], [10], [14]]
+    backbeat: { cell: [[8], [12]], lanes: [snare, clap] }
+    ghosts: [[], [15]]
+    hat_pulses:
+      - [0, 2.67, 5.33, 8, 10.67, 13.33]
+      - [0, 2.67, 5.33, 8, 11, 14]
+    rolls: *rolls
+    roll_starts: [4, 10, 12]
+    rolls_per_loop: { min: 2, max: 4 }
+    open_hats: [[[1, 14], [3, 14], [5, 14], [7, 14]], [[3, 14], [7, 14]]]
+    percussion: { lane: snap, cells: [[[], []], [[3], [3]]] }
+    bass:
+      follow_chance: 1.0
+      between_chance: 0.25
+      max_steps: 4
+      pitches: { root: 0.55, octave: 0.3, fifth: 0.15 }
+      slide_at: [8, 14, 24]
+      slide_chance: 0.6
+      slide_to: { octave: 0.6, step: 0.4 }
+    sounds:
+      kick: [kick-knock, kick-tight, kick-crunch]
+      snare: [snare-tight, snare-snap, rim-live, snare-crisp]
+      hat: [hat-chip, hat-grain, hat-tick, hat-steel]
+      open: [hat-open-modular, hat-open-dark]
+      808: [short-hit, slide-clip, slide-round]
+
+  patient: # Few kicks and long notes that move slowly.
+    kick_cells:
+      - [[0], [10]]
+      - [[0, 14], [8]]
+      - [[0, 7], [0]]
+    kick_turns: [[], [6, 14]]
+    backbeat: { cell: [[8], [12]], lanes: [snare] }
+    ghosts: [[], [7], [15]]
+    hat_pulses:
+      - [0, 4, 6, 8, 12, 14]
+      - [0, 6, 8, 14]
+    rolls: *rolls
+    roll_starts: [2, 4, 10]
+    rolls_per_loop: { min: 2, max: 4 }
+    open_hats: [[], [[7, 10]]]
+    percussion: { lane: rim-live, cells: [[[3], [6]], [[14], [2]], [[], [3, 6]]] }
+    bass:
+      cells:
+        - [[0], [0, 10]]
+        - [[0, 10], [8]]
+      follow_chance: 0
+      between_chance: 0
+      pitches: { root: 0.6, fifth: 0.4 }
+      slide_at: [12, 20, 28]
+      slide_chance: 0.85
+      slide_to: { octave: 0.4, step: 0.3, fifth: 0.3 }
+    sounds:
+      kick: [kick-sub, kick-boom, kick-rubber]
+      snare: [snare-paper, snare-ring, clap-room]
+      hat: [hat-thin, hat-dark, hat-foil]
+      open: [hat-open-dark, hat-open-closing]
+      808: [slide-deep, reese, slide-round]
+
+  restless: # Busy kicks with the 808 on top of them, plain eighths above.
+    kick_cells:
+      - [[0, 3, 6, 11], [2, 6, 10, 14]]
+      - [[0, 5, 11, 14], [3, 6, 10]]
+    kick_turns: [[], [4], [13, 15]]
+    backbeat: { cell: [[8], [8, 14]], lanes: [snare] }
+    ghosts: [[], [15]]
+    hat_pulses:
+      - [0, 2, 4, 6, 8, 10, 12, 14]
+      - [0, 2, 3, 6, 8, 10, 11, 14]
+    rolls: *rolls
+    roll_starts: [0, 4, 10]
+    rolls_per_loop: { min: 3, max: 6 }
+    open_hats: [[], [[1, 2], [5, 2]]]
+    percussion: { lane: clank, cells: [[[], []], [[], [4]]] }
+    bass:
+      follow_chance: 0.85
+      between_chance: 0.1
+      pitches: { root: 0.45, octave: 0.25, fifth: 0.15, step: 0.15 }
+      slide_at: [13, 29]
+      slide_chance: 0.7
+      slide_to: { octave: 0.5, root: 0.2, step: 0.3 }
+    sounds: *front
+    kick_min_steps: 2
+
+  sparse_hats: # The hats leave room, a clap answers the snare.
+    kick_cells:
+      - [[0, 10], [4, 7]]
+      - [[0, 6, 11], [8]]
+    kick_turns: [[], [14]]
+    backbeat: { cell: [[8], [12]], lanes: [clap] }
+    ghosts: [[], [15], [14, 15]]
+    hat_pulses:
+      - [2, 6, 11, 14]
+      - [0, 3, 8, 11]
+    rolls: *rolls
+    roll_starts: [0, 4, 12]
+    rolls_per_loop: { min: 4, max: 6 }
+    open_hats: [[[1, 10], [5, 10]], []]
+    percussion: { lane: conga-low, cells: [[[3, 11], [6]], [[], [3, 6]]] }
+    bass:
+      cells:
+        - [[0, 10], [4, 7]]
+        - [[0, 6, 11], [8, 14]]
+      follow_chance: 0
+      between_chance: 0
+      pitches: { root: 0.6, octave: 0.2, step: 0.2 }
+      slide_at: [6, 16, 22, 30]
+      slide_chance: 0.5
+      slide_to: { octave: 0.4, fifth: 0.4, root: 0.2 }
+    sounds:
+      kick: [kick-slam, kick-punch, kick-stomp]
+      snare: [clap-tight, clap-1, clap-tape]
+      hat: [hat-steel, hat-silk, hat-foil, hat-bright]
+      open: [hat-open-loose, hat-open-modular]
+      808: [slide-grit, reese, short-hit, slide-deep]
+
+patches:
+  808:
+    slide-round: { drive: 3.0, top_hz: 1500, sustain: 0.8, glide: 0.15 }
+    slide-grit: { drive: 9.0, top_hz: 3600, sustain: 0.65, glide: 0.13 }
+    slide-deep: { drive: 5.0, top_hz: 1700, sustain: 0.9, glide: 0.24 }
+    slide-clip: { drive: 17.0, top_hz: 3000, decay: 0.6, sustain: 0.5, glide: 0.12 }
+    short-hit: { drive: 7.0, top_hz: 4200, decay: 0.28, sustain: 0.2, drop: 2.2, glide: 0.1 }
+    warm-slide: { drive: 2.2, top_hz: 1000, sustain: 0.85, glide: 0.18 }
+    snarl: { drive: 26.0, top_hz: 5200, decay: 0.7, sustain: 0.45, glide: 0.14 }
+    reese: { voice: reese, drive: 1.4, top_hz: 1500, glide: 0.16 }
+
+writing:
+  beds: [atmosphere]
+  progressions:
+    - { mode: natural_minor, chords: [[0, min], [0, min], [8, maj], [7, min]] }
+    - { mode: harmonic_minor, chords: [[0, min], [0, min], [8, maj], [7, maj]] }
+    - { mode: phrygian, chords: [[0, min], [1, maj], [0, min], [10, min]] }
+    - { mode: natural_minor, chords: [[0, min_add9], [3, maj], [8, maj7], [10, maj]] }
+    - { mode: natural_minor, chords: [[5, min7], [0, min], [8, maj], [10, maj]] }
+    - { mode: harmonic_minor, chords: [[0, min], [5, min], [0, min], [7, maj]] }
+    - { mode: hungarian_minor, chords: [[0, min], [8, maj], [0, min], [7, maj]] }
+    - { mode: natural_minor, chords: [[0, min], [10, maj], [8, maj], [10, maj], [0, min], [3, maj], [8, maj], [7, min]] }
+    - { mode: phrygian, chords: [[0, min], [8, maj], [1, maj], [0, min]] }
+  rhythms:
+    skip: [[0, 3], [3, 5], [10, 2], [12, 4], [16, 3], [19, 3], [24, 6]]
+    late: [[4, 2], [6, 4], [12, 4], [20, 2], [22, 2], [24, 6]]
+    long: [[0, 10], [10, 6], [16, 12]]
+    run: [[0, 2], [2, 2], [4, 4], [10, 2], [12, 2], [14, 2], [16, 8]]
+    call: [[0, 6], [6, 2], [8, 6], [26, 2], [28, 4]]
+    triplet: [[0, 2.66], [2.67, 2.66], [5.33, 2.66], [8, 6], [16, 2.66], [18.67, 2.66], [21.33, 2.66], [24, 6]]
+    offbeat: [[2, 4], [6, 2], [10, 4], [18, 4], [22, 2], [24, 6]]
+    wide: [[0, 4], [8, 4], [14, 6], [24, 8]]
+  comps:
+    stabs: [[0, 3, 96, all], [11, 3, 84, all], [16, 3, 92, all], [22, 2, 78, top]]
+    broken: [[0, 4, 92, 0], [4, 4, 78, 1], [8, 4, 84, 2], [12, 4, 74, 1], [16, 4, 90, 0], [20, 4, 78, 2], [24, 4, 84, 3], [28, 4, 74, 1]]
+    threes: [[0, 3, 92, 0], [3, 3, 76, 1], [6, 2, 80, 2], [8, 3, 88, 1], [11, 3, 76, 2], [14, 2, 80, 3], [16, 3, 92, 0], [19, 3, 76, 1], [22, 2, 80, 2], [24, 8, 84, top]]
+    held: [[0, 15, 90, all], [16, 15, 84, all]]
+  palettes:
+    - { lead: lute, middle: 68, pad: pad-dark, second: violin }
+    - { lead: felt-piano, middle: 64, pad: pad-strings, second: vox, second_middle: 69 }
+    - { lead: violin, middle: 69, keys: felt-piano, comps: [broken, held], pad: pad-dark, rhythms: [long, wide, call, late] }
+    - { lead: pizzicato, middle: 65, pad: pad-choir, second: violin }
+    - { lead: vox, middle: 67, keys: lute, comps: [threes, broken], pad: pad-hollow, rhythms: [long, wide, call, offbeat] }
+    - { lead: flute, middle: 72, keys: pizzicato, comps: [threes, stabs], pad: pad-strings, rhythms: [late, call, offbeat, skip] }
+    - { lead: nylon, middle: 62, pad: pad-tremolo, second: flute, second_middle: 76 }
+    - { lead: celesta, middle: 73, keys: palm-guitar, comps: [threes, stabs], pad: pad-dark }
+
+# What a user can choose for each layer instead of what the seed gives. A choice changes no other layer.
+choices:
+  kick: [kick-round, kick-deep, kick-punch, kick-long, kick-knock, kick-boom, kick-crunch, kick-slam, kick-heavy, kick-thud, kick-tight, kick-sub, kick-dirt, kick-rubber, kick-tape, kick-stomp]
+  snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, snare-live, snare-crack, snare-wood, snare-bright, snare-snap, snare-ring, snare-dusty, snare-paper, rim-live, clap-1, clap-wide, clap-2, clap-tight, clap-room, clap-tape]
+  hats: [hat-short, hat-silk, hat-thin, hat-grain, hat-dark, hat-tick, hat-wash, hat-live, hat-stick, hat-pedal, hat-bright, hat-foil, hat-steel, hat-dust, hat-chip]
+  "808": [slide-round, slide-grit, slide-deep, slide-clip, short-hit, warm-slide, snarl, reese]
+  pad: [pad-warm, pad-choir, pad-glass, pad-strings, pad-tape, pad-hollow, pad-air, pad-dark, pad-tremolo]
+  atmosphere: [drone, growl]
+  melody: [bell, piano, brass, strings, chant, toll, kalimba, vibes, harp, marimba, lute, e-piano, felt-piano, music-box, celesta, nylon, clean-guitar, palm-guitar, pizzicato, synth-pluck, cowbell, flute, reed, muted-horn, violin, vox, sine-lead, square-lead, saw-lead, organ]
+  counter: [glass, pluck, flute, violin, vox, sine-lead, bowed-glass, music-box, muted-horn]
+  texture: [groan, vinyl]
+  transitions: [swells, impacts]
+
+mix:
+  hall_seconds: 2.6
+  lufs: { kick: -14.5, snare: -16.5, hats: -28, percussion: -29, "808": -14, pad: -28, keys: -24.5, atmosphere: -34, lead: -20.5, second: -27, vinyl: -42, melody: -20.5, piano: -21, brass: -22, strings: -23, chant: -22, toll: -22, counter: -27, pluck: -27, growl: -30, groan: -29 }
+
+sections:
+  intro: { bars: 8, tracks: [hats, pad, keys, atmosphere, lead, vinyl], hats_from_bar: 4, filter: opens }
+  hook: { bars: 8, tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl] }
+  verse:
+    bars: 16
+    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl]
+    voice_room: true
+    answer_bars: [7, 15]
+    percussion_from_bar: 8
+    breathe_bars: 4
+    gaps:
+      - { bar: 7, step: 8, steps: 8, tracks: [kick, "808"] }
+      - { bar: 11, step: 0, steps: 16, tracks: [hats] }
+  hook_lift: # Another motif from the fifth bar on, and the second line.
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl]
+    like_hook: true
+    lifted: true
+    turn_from_bar: 4
+    crash_bars: [4]
+    gaps:
+      - { bar: 3, step: 10, steps: 6, tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl] }
+  hook_last:
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl]
+    like_hook: true
+    lifted: true
+    gaps:
+      - { bar: 5, step: 8, steps: 8, tracks: [kick, "808"] }
+  break_short: # Music alone, opening up, with another motif.
+    bars: 4
+    tracks: [hats, pad, keys, atmosphere, lead, second, vinyl]
+    hats_from_bar: 2
+    motif_turn: 1
+    lifted: true
+    filter: opens
+  verse_2:
+    bars: 16
+    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl]
+    voice_room: true
+    answer_bars: [7, 9, 15]
+    percussion_from_bar: 8
+    breathe_bars: 4
+    beats_from: 2
+    crash_bars: [10]
+    gaps:
+      - { bar: 7, step: 8, steps: 8, tracks: [kick, "808"] }
+      - { bar: 8, step: 0, steps: 32, tracks: [kick, snare, hats, "808"] }
+  outro: { bars: 8, tracks: [kick, snare, hats, "808", pad, keys, atmosphere, lead, vinyl], drums_until_bar: 4, filter: closes }
+  # Only the longer songs use these.
+  verse_b: # Without pads, percussion early.
+    bars: 16
+    tracks: [kick, snare, hats, percussion, "808", keys, atmosphere, lead, vinyl]
+    voice_room: true
+    answer_bars: [3, 11]
+    percussion_from_bar: 2
+    beats_from: 10
+    gaps:
+      - { bar: 3, step: 0, steps: 16, tracks: ["808"] }
+      - { bar: 8, step: 0, steps: 16, tracks: [kick, "808"] }
+      - { bar: 15, step: 0, steps: 8, tracks: [hats] }
+  hook_open: # Other turns, rolls and 808 notes, and the third motif.
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl]
+    beats_from: 30
+    motif_turn: 2
+    gaps:
+      - { bar: 3, step: 12, steps: 4, tracks: [hats, "808"] }
+  hook_bare: # The hook that comes back without the kick for four bars.
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", pad, keys, atmosphere, lead, second, vinyl]
+    like_hook: true
+    gaps:
+      - { bar: 0, step: 0, steps: 64, tracks: [kick, percussion] }
+  break:
+    bars: 8
+    tracks: [hats, pad, keys, atmosphere, lead, second, vinyl]
+    hats_from_bar: 4
+    motif_turn: 1
+    lifted: true
+    filter: opens
+  break_beat: { bars: 4, tracks: [kick, snare, hats, percussion, "808", vinyl], like_hook: true }
+
+arrangement:
+  - { section: intro, end: [riser, reverse, swell] }
+  - { section: hook, start: [impact, crash], end: [fill] }
+  - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+  - { section: hook_lift, start: [impact, crash], end: [stop] }
+  - { section: break_short, start: [boom], end: [riser, roll, swell] }
+  - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+  - { section: hook_last, start: [impact, crash], end: [fill, reverse] }
+  - { section: outro, start: [crash] }
+
+longer:
+  3min:
+    - { section: intro, end: [riser, reverse, swell] }
+    - { section: hook, start: [impact, crash], end: [fill] }
+    - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: hook_lift, start: [impact, crash], end: [stop] }
+    - { section: break_short, start: [boom], end: [riser, roll, swell] }
+    - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+    - { section: hook_open, start: [impact, crash], end: [fill, reverse] }
+    - { section: break, start: [boom], end: [riser, roll, swell] }
+    - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: hook_bare, start: [boom], end: [fill, reverse] }
+    - { section: hook_last, start: [impact, crash], end: [fill, reverse] }
+    - { section: outro, start: [crash] }
+  4min:
+    - { section: intro, end: [riser, reverse, swell] }
+    - { section: hook, start: [impact, crash], end: [fill] }
+    - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: hook_lift, start: [impact, crash], end: [stop] }
+    - { section: break_short, start: [boom], end: [riser, roll, swell] }
+    - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+    - { section: hook_open, start: [impact, crash], end: [fill, reverse] }
+    - { section: break, start: [boom], end: [riser, roll, swell] }
+    - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: hook_bare, start: [boom], end: [fill, reverse] }
+    - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: break_beat, start: [crash], end: [fill, riser] }
+    - { section: hook_open, start: [impact, crash], end: [fill, reverse] }
+    - { section: hook_last, start: [impact, crash], end: [fill, reverse] }
+    - { section: outro, start: [crash] }

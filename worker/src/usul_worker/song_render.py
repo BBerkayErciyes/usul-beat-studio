@@ -14,15 +14,16 @@ from usul_worker.beat.arrange import Part, Song
 from usul_worker.beat.rap import RHYTHM, Beat, generate
 from usul_worker.beat.song import Note
 from usul_worker.beat.style import Entry, Section, Style
+from usul_worker.beat.writing import written_for
 from usul_worker.engine import dsp, mix, synth
 from usul_worker.engine.dsp import SR
 from usul_worker.engine.sounds import sound
-from usul_worker.pieces import DUCKED_BY, LANES, TAIL_BARS, Bench, Load, OneBench, Piece, frames
+from usul_worker.pieces import DUCKED_BY, LANES, PLAYED, TAIL_BARS, Bench, Load, OneBench, Piece, frames
 
 MASTER_LUFS = -10.0  # Of a loop and of the hook of a song. Intro and verse stay quieter.
 HEADROOM_DB = -4.0
-MOTIFS = ("melody", "brass", "strings", "piano", "chant", "toll", "counter", "pluck")
-MUSIC = ("pad", "atmosphere", "choir", "groan", "growl", "horns", "pulse", "vinyl", *MOTIFS)
+MOTIFS = ("melody", "brass", "strings", "piano", "chant", "toll", "counter", "pluck", "lead", "second")
+MUSIC = ("pad", "atmosphere", "choir", "groan", "growl", "horns", "pulse", "vinyl", "keys", *MOTIFS)
 BREATHING = ("pad", "atmosphere", "choir")
 OPENED_HZ, CLOSED_HZ = 9000, 260
 # Peaks of the transition sounds against the peak of the hook.
@@ -38,7 +39,7 @@ def _kit(beat: Beat) -> Mapping[str, str]:
         "snare": main,
         "clap": main if main.startswith("clap") else "clap-1",
         "closed_hat": beat.sounds["hat"],
-        "open_hat": "hat-open-modular",
+        "open_hat": beat.sounds.get("open", "hat-open-modular"),
     }
 
 
@@ -51,6 +52,8 @@ def _sound_of(track: str, style: Style, beat: Beat, pad: str) -> dict:
         return patch
     if track == "pad":
         return {"pad": pad}
+    if track in PLAYED:
+        return {"instrument": beat.sounds[track]}
     kit = _kit(beat)
     return {lane: kit[lane] for lane in LANES.get(track, ())}
 
@@ -207,6 +210,7 @@ def _loudness(load: Load, piece: Piece) -> float:
 
 
 def _prepared(style: Style, song: Song, bench: Bench | None = None) -> _Prepared:
+    style = written_for(style, song.beat.seed)
     bench = bench or OneBench()
     per_tick = song.flat().seconds_per_tick
     pieces = []
@@ -332,6 +336,7 @@ def render_loop_stems(
 
 def render_loop(style: Style, seed: int) -> np.ndarray:
     """Drums and 808 of the hook alone, one round of the loop."""
+    style = written_for(style, seed)
     beat = generate(style, seed)
     tracks = {name: notes for name, notes in beat.tracks.items() if name in RHYTHM and notes}
     stems = [

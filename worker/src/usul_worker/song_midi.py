@@ -25,6 +25,10 @@ DRUM_NOTES = {
     "clank": 56,
     "rim": 37,
     "wood": 76,
+    "rim-live": 37,
+    "shaker": 70,
+    "conga": 63,
+    "conga-low": 64,
 }
 # Track name: channel, General MIDI program counted from 0.
 INSTRUMENTS = {
@@ -43,6 +47,10 @@ INSTRUMENTS = {
     "pulse": (13, 45),
     "chant": (14, 53),
     "toll": (15, 14),
+    # A line, chords and a second line of any instrument, on the channels of the lines whose place they take.
+    "lead": (3, 0),
+    "second": (4, 73),
+    "keys": (5, 4),
 }
 BEND_RANGE = 24  # Half steps, set in the file with RPN 0.
 GLIDE_SECONDS = 0.09  # As in the engine.

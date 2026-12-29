@@ -6,7 +6,7 @@ import pytest
 
 from usul_worker.beat.arrange import compose
 from usul_worker.beat.choice import LAYERS, with_choices
-from usul_worker.engine.synth import synth_drum
+from usul_worker.engine.instruments import drum
 from usul_worker.pieces import OneBench, Piece
 from usul_worker.song_midi import write_midi
 from usul_worker.song_render import _prepared, render_hook_loop
@@ -23,7 +23,9 @@ CHOICES = [
 
 @cache
 def song_of(style_id, seed):
-    return compose(STYLES[style_id], seed)
+    song = compose(STYLES[style_id], seed)
+    assert write_midi(song.flat())
+    return song
 
 
 def pieces_of(style, song) -> dict[str, set[Piece]]:
@@ -55,7 +57,9 @@ def test_every_choice_makes_a_song_and_leaves_the_other_layers(style_id, layer, 
     for seed in (1, 2, 3):
         before = song_of(style_id, seed)
         after = with_choices(before, style, {layer: sound})
-        assert write_midi(after.flat())
+        # The file has the notes only, so another drum sound does not change it.
+        if [part.tracks for part in after.parts] != [part.tracks for part in before.parts]:
+            assert write_midi(after.flat())
         assert [part.start_bar for part in after.parts] == [part.start_bar for part in before.parts]
         for old, new in zip(before.parts, after.parts, strict=True):
             assert all(0 <= note.tick < new.section.bars * 1920 for n in new.tracks.values() for note in n)
@@ -95,7 +99,7 @@ def test_what_cannot_be_chosen():
 def test_every_offered_drum_exists():
     for style in STYLES.values():
         for layer in ("kick", "snare", "hats"):
-            assert all(synth_drum(sound) is not None for sound in style.choices[layer])
+            assert all(drum(sound) is not None for sound in style.choices[layer])
 
 
 def test_a_loop_with_every_written_layer_can_be_heard():

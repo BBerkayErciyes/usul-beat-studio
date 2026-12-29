@@ -17,6 +17,8 @@ Whatever is in a beat ends up in songs that others release.
 - Exception, accepted on 2026-12-29: the Versilian Community Sample Library has no page per file. The library is
   published as a whole under CC0, and that statement is enough for its files. No other source has this exception.
 - The limit of audio in git grows from 2 MB to 8 MB. The other conditions of the exception in 0006 stay.
+- Changed on 2026-12-29 with [phase 6](../design/phase-6-variety-and-styles.md): the limit is 18 MB, for recorded
+  instruments of the same library, one note every few half steps, in mono.
 - No vocal chops.
 - No paid sounds for now. The question is asked again after phase 1.
 

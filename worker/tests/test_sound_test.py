@@ -148,4 +148,4 @@ def test_the_sounds_are_cc0_few_and_in_the_manifest():
     assert "CC0 1.0 Universal" in (SOUNDS / "LICENSE.txt").read_text(encoding="utf-8")
     assert "Creative Commons 0" in (SOUNDS / "SONIC-PI-README.md").read_text(encoding="utf-8")
     in_git = [*SOUNDS.rglob("*"), *(REPO_ROOT / "worker" / "recorded").rglob("*")]
-    assert sum(path.stat().st_size for path in in_git if path.is_file()) < 8_000_000
+    assert sum(path.stat().st_size for path in in_git if path.is_file()) < 18_000_000

@@ -12,8 +12,6 @@
     "bass_range",
     "grooves",
     "patches",
-    "pads",
-    "music",
     "sections",
     "arrangement",
     "mix"
@@ -50,16 +48,16 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "mode",
-        "reference_tonic",
-        "chord_roots"
+        "mode"
       ],
       "properties": {
         "mode": {
           "enum": [
             "harmonic_minor",
-            "phrygian"
-          ]
+            "phrygian",
+            "varied"
+          ],
+          "description": "varied: each progression of `writing` has a scale of its own."
         },
         "reference_tonic": {
           "type": "integer",
@@ -139,6 +137,15 @@
               "glide": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "voice": {
+                "enum": [
+                  "finger",
+                  "upright",
+                  "reese",
+                  "synth"
+                ],
+                "description": "Another bass instead of an 808. It has no decay, sustain or drop."
               }
             }
           }
@@ -150,7 +157,14 @@
       "items": {
         "enum": [
           "pad-warm",
-          "pad-choir"
+          "pad-choir",
+          "pad-glass",
+          "pad-strings",
+          "pad-tape",
+          "pad-hollow",
+          "pad-air",
+          "pad-dark",
+          "pad-tremolo"
         ]
       },
       "minItems": 0
@@ -533,7 +547,14 @@
           "items": {
             "enum": [
               "pad-warm",
-              "pad-choir"
+              "pad-choir",
+              "pad-glass",
+              "pad-strings",
+              "pad-tape",
+              "pad-hollow",
+              "pad-air",
+              "pad-dark",
+              "pad-tremolo"
             ]
           }
         },
@@ -559,7 +580,31 @@
               "brass",
               "strings",
               "chant",
-              "toll"
+              "toll",
+              "kalimba",
+              "vibes",
+              "harp",
+              "marimba",
+              "lute",
+              "e-piano",
+              "felt-piano",
+              "music-box",
+              "celesta",
+              "nylon",
+              "clean-guitar",
+              "palm-guitar",
+              "pizzicato",
+              "synth-pluck",
+              "cowbell",
+              "flute",
+              "reed",
+              "muted-horn",
+              "violin",
+              "vox",
+              "sine-lead",
+              "square-lead",
+              "saw-lead",
+              "organ"
             ]
           }
         },
@@ -570,7 +615,14 @@
           "items": {
             "enum": [
               "glass",
-              "pluck"
+              "pluck",
+              "flute",
+              "violin",
+              "vox",
+              "sine-lead",
+              "bowed-glass",
+              "music-box",
+              "muted-horn"
             ]
           }
         },
@@ -593,6 +645,291 @@
             "enum": [
               "swells",
               "impacts"
+            ]
+          }
+        }
+      }
+    },
+    "writing": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The material from which the harmony and the melodies of a seed are written, see beat/writing.py.",
+      "required": [
+        "progressions",
+        "rhythms",
+        "comps",
+        "palettes",
+        "beds"
+      ],
+      "properties": {
+        "progressions": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mode",
+              "chords"
+            ],
+            "properties": {
+              "mode": {
+                "enum": [
+                  "harmonic_minor",
+                  "phrygian",
+                  "natural_minor",
+                  "dorian",
+                  "major",
+                  "lydian",
+                  "mixolydian",
+                  "phrygian_dominant",
+                  "hungarian_minor"
+                ]
+              },
+              "chords": {
+                "description": "Half steps above the tonic and the kind of chord. Four chords have two bars each, eight have one.",
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 11
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2
+                },
+                "oneOf": [
+                  {
+                    "minItems": 4,
+                    "maxItems": 4
+                  },
+                  {
+                    "minItems": 8,
+                    "maxItems": 8
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "rhythms": {
+          "description": "Step and steps of each note of a phrase of two bars.",
+          "type": "object",
+          "minProperties": 3,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 32
+                },
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 32
+                }
+              ],
+              "items": false,
+              "minItems": 2
+            }
+          }
+        },
+        "comps": {
+          "description": "Step, steps, velocity, and which notes of the chord: all, top or a number.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 32
+                },
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 32
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 127
+                },
+                {
+                  "oneOf": [
+                    {
+                      "enum": [
+                        "all",
+                        "top"
+                      ]
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9
+                    }
+                  ]
+                }
+              ],
+              "items": false,
+              "minItems": 4
+            }
+          }
+        },
+        "palettes": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "lead",
+              "middle"
+            ],
+            "properties": {
+              "lead": {
+                "enum": [
+                  "kalimba",
+                  "vibes",
+                  "harp",
+                  "marimba",
+                  "lute",
+                  "e-piano",
+                  "felt-piano",
+                  "music-box",
+                  "celesta",
+                  "nylon",
+                  "clean-guitar",
+                  "palm-guitar",
+                  "pizzicato",
+                  "synth-pluck",
+                  "cowbell",
+                  "flute",
+                  "reed",
+                  "muted-horn",
+                  "violin",
+                  "vox",
+                  "sine-lead",
+                  "square-lead",
+                  "saw-lead",
+                  "organ"
+                ]
+              },
+              "middle": {
+                "type": "integer",
+                "minimum": 45,
+                "maximum": 84
+              },
+              "keys": {
+                "enum": [
+                  "kalimba",
+                  "vibes",
+                  "harp",
+                  "marimba",
+                  "lute",
+                  "e-piano",
+                  "felt-piano",
+                  "music-box",
+                  "celesta",
+                  "nylon",
+                  "clean-guitar",
+                  "palm-guitar",
+                  "pizzicato",
+                  "synth-pluck",
+                  "cowbell",
+                  "flute",
+                  "reed",
+                  "muted-horn",
+                  "violin",
+                  "vox",
+                  "sine-lead",
+                  "square-lead",
+                  "saw-lead",
+                  "organ"
+                ]
+              },
+              "comps": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pad": {
+                "enum": [
+                  "pad-warm",
+                  "pad-choir",
+                  "pad-glass",
+                  "pad-strings",
+                  "pad-tape",
+                  "pad-hollow",
+                  "pad-air",
+                  "pad-dark",
+                  "pad-tremolo"
+                ]
+              },
+              "second": {
+                "enum": [
+                  "flute",
+                  "violin",
+                  "vox",
+                  "sine-lead",
+                  "bowed-glass",
+                  "music-box",
+                  "muted-horn"
+                ]
+              },
+              "second_middle": {
+                "type": "integer",
+                "minimum": 55,
+                "maximum": 86
+              },
+              "rhythms": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "hall_seconds": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 8
+              },
+              "levels": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": -24,
+                  "maximum": 12
+                }
+              }
+            }
+          }
+        },
+        "beds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "atmosphere",
+              "growl",
+              "vinyl"
             ]
           }
         }
@@ -758,14 +1095,6 @@
     "bass": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "follow_chance",
-        "between_chance",
-        "pitches",
-        "slide_at",
-        "slide_chance",
-        "slide_to"
-      ],
       "properties": {
         "cells": {
           "type": "array",
@@ -808,8 +1137,67 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 8
+        },
+        "figures": {
+          "description": "Step, steps, degree over the chord (0 root, 4 fifth, 7 octave) or lead, and slide.",
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 32
+                },
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 32
+                },
+                {
+                  "oneOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -5,
+                      "maximum": 11
+                    },
+                    {
+                      "const": "lead"
+                    }
+                  ]
+                },
+                {
+                  "const": "slide"
+                }
+              ],
+              "items": false,
+              "minItems": 3
+            }
+          }
         }
-      }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "follow_chance",
+            "between_chance",
+            "pitches",
+            "slide_at",
+            "slide_chance",
+            "slide_to"
+          ]
+        },
+        {
+          "required": [
+            "figures"
+          ],
+          "maxProperties": 1
+        }
+      ]
     },
     "groove": {
       "type": "object",
@@ -941,7 +1329,11 @@
                 "snap",
                 "clank",
                 "rim",
-                "wood"
+                "wood",
+                "shaker",
+                "conga",
+                "conga-low",
+                "rim-live"
               ]
             },
             "cells": {
@@ -977,6 +1369,9 @@
             },
             "808": {
               "$ref": "#/$defs/sounds"
+            },
+            "open": {
+              "$ref": "#/$defs/sounds"
             }
           }
         },
@@ -995,6 +1390,11 @@
             "minimum": -24,
             "maximum": 12
           }
+        },
+        "swing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5
         }
       }
     },
@@ -1032,7 +1432,11 @@
               "horns",
               "pulse",
               "chant",
-              "toll"
+              "toll",
+              "lead",
+              "keys",
+              "second",
+              "vinyl"
             ]
           },
           "minItems": 1,
@@ -1104,7 +1508,11 @@
                     "horns",
                     "pulse",
                     "chant",
-                    "toll"
+                    "toll",
+                    "lead",
+                    "keys",
+                    "second",
+                    "vinyl"
                   ]
                 },
                 "minItems": 1
@@ -1280,5 +1688,18 @@
         }
       }
     }
-  }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "music",
+        "pads"
+      ]
+    },
+    {
+      "required": [
+        "writing"
+      ]
+    }
+  ]
 }

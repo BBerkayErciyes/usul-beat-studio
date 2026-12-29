@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from usul_worker.beat.rap import BARS, DRUMS, RHYTHM, Beat, generate, groove_of, roll_notes, stream
 from usul_worker.beat.song import BAR, STEP, Loop, Note
 from usul_worker.beat.style import Entry, Gap, Roll, Section, Style
+from usul_worker.beat.writing import written_for
 
 # The lengths a song can have: a loop of the hook, or a full song of about this many minutes.
 LENGTHS = ("loop", "2min", "3min", "4min")
@@ -73,8 +74,9 @@ def shift_of(style: Style, tonic: int) -> int:
 
 
 def motif_of(style: Style, seed: int, colour: str, switched: bool = False) -> int:
-    count = len(style.music[colour].motifs)
-    first = int(stream(style, seed, "motif").random() * count)
+    of = style.music[colour]
+    count = len(of.motifs)
+    first = int(stream(style, seed, "motif").random() * count) if of.opening is None else of.opening
     return (first + 1) % count if switched else first
 
 
@@ -86,13 +88,14 @@ def music(
     """
     of = style.music[colour]
     shift = shift_of(style, tonic)
-    written: dict[str, list[tuple[int, int, int, int]]] = {}
+    written: dict[str, list[tuple]] = {}
     for name, chords in of.beds.items():
         if len(chords) == 1:  # One chord under everything, as a drone.
             written[name] = [(0, 0, 16 * BARS, pitch) for pitch in chords[0]]
         else:
+            each = BARS // len(chords)  # Bars of a chord.
             written[name] = [
-                (2 * number, 0, 32, pitch) for number, chord in enumerate(chords) for pitch in chord
+                (each * number, 0, 16 * each, pitch) for number, chord in enumerate(chords) for pitch in chord
             ]
     written[of.motif_track] = list(of.motifs[motif])
     for name, notes in (*of.accents.items(), *(of.lift.items() if lifted else ())):
@@ -106,9 +109,14 @@ def music(
     result = {}
     for name, notes in written.items():
         result[name] = tuple(
-            Note((repeat * BARS + bar) * BAR + step * STEP, steps * STEP, pitch + shift, 100)
+            Note(
+                (repeat * BARS + bar) * BAR + round(step * STEP),
+                round(steps * STEP),
+                pitch + shift,
+                velocity[0] if velocity else 100,
+            )
             for repeat in range((bars + BARS - 1) // BARS)
-            for bar, step, steps, pitch in notes
+            for bar, step, steps, pitch, *velocity in notes
             if repeat * BARS + bar < bars
         )
     return result
@@ -127,6 +135,23 @@ def cut(notes: tuple[Note, ...], start: int, end: int) -> tuple[Note, ...]:
     for number, note in enumerate(result):
         if note.slide and (number == 0 or result[number - 1].tick + result[number - 1].length != note.tick):
             result[number] = replace(note, slide=False)
+    return tuple(result)
+
+
+def swung(notes: tuple[Note, ...], swing: float) -> tuple[Note, ...]:
+    """Every second 16th note comes later, and what lies between moves with it. Eighths stay."""
+
+    def moved(tick: int) -> int:
+        pair, at = divmod(tick, 2 * STEP)
+        late = swing * STEP
+        if at <= STEP:
+            return pair * 2 * STEP + round(at * (STEP + late) / STEP)
+        return pair * 2 * STEP + round(STEP + late + (at - STEP) * (STEP - late) / STEP)
+
+    result = []
+    for note in notes:
+        tick = moved(note.tick)
+        result.append(replace(note, tick=tick, length=max(moved(note.tick + note.length) - tick, 1)))
     return tuple(result)
 
 
@@ -206,6 +231,8 @@ def _part(
         rolled = [note for step, roll in BUILD for note in roll_notes(last, step, roll, "snare")]
         before = cut(kept.get("snare", ()), last * BAR + 8 * STEP, total)
         kept["snare"] = tuple(sorted(before + tuple(rolled)))
+    if groove.swing:
+        kept = {name: swung(notes, groove.swing) for name, notes in kept.items()}
     return Part(
         entry.section,
         section,
@@ -261,6 +288,7 @@ def compose(
     """A loop is the hook alone, without what leads into or out of it. `bpm` and `tonic` replace what the
     seed would give and leave the rhythm as it is.
     """
+    style = written_for(style, seed)
     if length == "loop":
         arrangement: tuple[Entry, ...] = (Entry("hook"),)
     else:

@@ -12,7 +12,15 @@ from usul_worker.config import REPO_ROOT
 
 STYLES_DIR = REPO_ROOT / "styles"
 # The styles that the studio offers, in the order of the list.
-OFFERED = ("dark-atmos-draft", "dark-atmos-rich-draft", "hard-weight-draft")
+OFFERED = (
+    "dark-atmos-draft",
+    "dark-atmos-rich-draft",
+    "hard-weight-draft",
+    "drill-draft",
+    "boom-bap-draft",
+    "melodic-trap-draft",
+    "memphis-phonk-draft",
+)
 
 
 def load_style(style_id: str, directory: Path = STYLES_DIR) -> Style:

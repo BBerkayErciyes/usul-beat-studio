@@ -587,8 +587,8 @@ Heard on 2026-12-29: all six songs of the song test 5 of 5, eleven of twelve loo
 `rap-approved-1`.
 
 From now on an approved seed sounds the same: `tests/test_approved.py` holds the six songs and twelve loops, as notes
-and as audio. New ideas are new variants. What was asked to change is listed in `tests/data/approved_changes.json`,
-and the hooks of the dark songs may not be in it. **The changes below have not been heard.**
+and as audio. New ideas are new variants. The changes
+below were heard and approved later the same day (tag `rap-approved-3`), and are held by the same test.
 
 - Transitions: the snare builds up to a hook over the drop-out, the first notes of the next part swell in backwards,
   the impact is in the key, a soft boom opens a verse.

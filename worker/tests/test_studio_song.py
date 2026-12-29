@@ -38,9 +38,11 @@ def test_a_longer_song_has_the_same_material_and_does_not_repeat_itself(style_id
             assert all(a != b for a, b in pairwise(seen))
             hooks = [part for part in song.parts if part.name.startswith("hook")]
             verses = [part for part in song.parts if part.name.startswith("verse")]
-            assert len(hooks) >= 4 and len(verses) >= 3
+            # Slow bars are long: boom bap has two verses in three minutes, not three.
+            slow = style.tempo[1] < 135
+            assert len(hooks) >= (3 if slow else 4) and len(verses) >= (2 if slow else 3)
             assert len({repr(sorted(part.tracks.items())) for part in hooks}) >= 3
-            assert len({repr(sorted(part.tracks.items())) for part in verses}) >= len(verses) - 1
+            assert len({repr(sorted(part.tracks.items())) for part in verses}) >= max(2, len(verses) - 1)
 
 
 @pytest.mark.parametrize("style_id", OFFERED)

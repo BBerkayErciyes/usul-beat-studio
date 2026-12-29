@@ -55,6 +55,22 @@ def _piano(note: str) -> Source:
     return Source(VCSL, path, seconds=3.5, fade=0.8)
 
 
+STRUCK = "Idiophones/Struck Idiophones"
+MEMBRANES = "Membranophones/Struck Membranophones"
+
+
+def _struck(path: str, *, seconds: float = 0.6, fade: float = 0.3) -> Source:
+    return Source(VCSL, f"{path}.wav", mono=True, seconds=seconds, fade=fade)
+
+
+def _zones(name: str, path: str, notes: str, seconds: float) -> dict[str, Source]:
+    """An instrument, recorded every few notes. `path` has a {} where the note is."""
+    return {
+        f"{name}-{note}": Source(VCSL, path.format(taken), mono=True, seconds=seconds, fade=0.35 * seconds)
+        for note, _, taken in (each.partition("=") for each in notes.split())
+    }
+
+
 SOUNDS: dict[str, Source] = {
     "kick-round": _drum("bd_haus", mono=True),
     "kick-heavy": _drum("bd_zome", mono=True),
@@ -76,6 +92,62 @@ SOUNDS: dict[str, Source] = {
     "piano-G#4": _piano("G#4"),
     "piano-C5": _piano("C5"),
     "piano-E5": _piano("E5"),
+    # The recorded instruments of phase 6. The note that sounds = the note in the name of the file. Some
+    # instruments of the library are named an octave lower than they sound.
+    **_zones(
+        "kalimba",
+        "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_{}_vl3_rr2.wav",
+        "C#4=C#3_k7 F#4=F#3_k5 B4=B3_k3 D#5=D#4_k13 F#5=F#4_k14",
+        1.8,
+    ),
+    **_zones(
+        "vibes",
+        STRUCK + "/Vibraphone/Soft Mallets/Vibes_soft_{}_v2_rr1_Main.wav",
+        "C4=C3 G4=G3 D5=D4 A5=A4",
+        2.6,
+    ),
+    **_zones(
+        "harp",
+        "Chordophones/Composite Chordophones/Concert Harp/KSHarp_{}_mf1.wav",
+        "G3=G3 D4=D4 A4=A4 E5=E5",
+        2.4,
+    ),
+    **_zones(
+        "e-piano",
+        "Electrophones/TX81Z/FM Piano/FMPiano_{}_vl2.wav",
+        "G#2=G#2 E3=E3 C4=C4 G#4=G#4 E5=E5",
+        2.6,
+    ),
+    **_zones(
+        "marimba",
+        STRUCK + "/Marimba/Marimba_hit_Outrigger_{}_med_01.wav",
+        "B3=B2 F4=F3 C5=C4 G5=G4",
+        1.2,
+    ),
+    **_zones(
+        "lute",
+        "Chordophones/Zithers/Harpsichord, English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_{}_rr1.wav",
+        "A#3=A#2 E4=E3 A#4=A#3 E5=E4",
+        1.5,
+    ),
+    **_zones(
+        "felt",
+        "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_{}.wav",
+        "G2=G1 C#3=C#2 G3=G2 C#4=C#3 G4=G3 C#5=C#4",
+        2.4,
+    ),
+    "snare-live": _struck(f"{MEMBRANES}/Snare Drum, Modern 1/Snare2_HitSN_v6_rr1_Mid"),
+    "snare-crack": _struck(f"{MEMBRANES}/Snare Drum, Modern 1/Snare2_HitSN_v9_rr1_Mid"),
+    "snare-wood": _struck(f"{MEMBRANES}/Snare Drum, Modern 2/Snare3M_HitSN_v5_rr1_Mid"),
+    "rim-live": _struck(f"{MEMBRANES}/Snare Drum, Modern 2/Snare3M_Xstick_v2_rr1_Mid"),
+    "hat-live": _struck(f"{STRUCK}/Hi-Hat Cymbal/HiHat_HitC_v2_rr1_Mid"),
+    "hat-stick": _struck(f"{STRUCK}/Hi-Hat Cymbal/HiHat_HitC_v4_rr1_Mid"),
+    "hat-pedal": _struck(f"{STRUCK}/Hi-Hat Cymbal/HiHat_Close_rr1_Mid"),
+    "hat-open-loose": _struck(f"{STRUCK}/Hi-Hat Cymbal/HiHat_HitLoose_rr1_Mid", seconds=0.8, fade=0.3),
+    "hat-open-live": _struck(f"{STRUCK}/Hi-Hat Cymbal/HiHat_HitO_rr1_Mid", seconds=1.2, fade=0.5),
+    "shaker": _struck(f"{STRUCK}/Shaker, Small/Mid_ShakerDouble_Down_rr1"),
+    "conga": _struck(f"{MEMBRANES}/Conga/Conga_HitN_v2_rr1_Sum"),
+    "conga-low": _struck(f"{MEMBRANES}/Conga/Tumba_HitN_v3_rr1_Sum"),
 }
 
 

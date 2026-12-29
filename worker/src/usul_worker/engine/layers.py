@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from usul_worker.beat.song import BAR, Loop, Note
-from usul_worker.engine import dsp, mix, synth
+from usul_worker.engine import dsp, instruments, mix, synth
 from usul_worker.engine.dsp import SR
 from usul_worker.engine.sounds import sound
 from usul_worker.pitch import tuned
@@ -78,13 +78,13 @@ Layer = Callable[[Studio], np.ndarray]
 
 
 def hits(studio: Studio, track: str, kit: Mapping[str, str]) -> np.ndarray:
-    """The computed drums of a track. `kit` names the sound of each lane."""
+    """The drums of a track. `kit` names the sound of each lane."""
     result = np.zeros((studio.length, 2))
     read: dict[tuple[str, float], np.ndarray] = {}
     for note in studio.notes(track):
         sound_of = (kit.get(note.lane, note.lane), note.tune)
         if sound_of not in read:
-            read[sound_of] = tuned(synth.synth_drum(sound_of[0]), note.tune)
+            read[sound_of] = tuned(instruments.drum(sound_of[0]), note.tune)
         samples = read[sound_of]
         gain = synth.level(note) * dsp.db(LANE_DB.get(note.lane, 0))
         dsp.add(result, synth.span(note, studio.per_tick)[0], samples * gain)
@@ -125,14 +125,16 @@ def percussion(kit: Mapping[str, str], *, send: float = 0.25) -> Layer:
 # 808
 
 
-def bass(drive: float, top_hz: float, **shape: float) -> Layer:
-    """`shape`: decay, sustain, drop and glide_seconds of `synth.bass`."""
+def bass(drive: float, top_hz: float, voice: str = "808", **shape: float) -> Layer:
+    """`shape`: decay, sustain, drop and glide_seconds of `synth.bass`. Other voices have only the last."""
 
     def play(studio: Studio) -> np.ndarray:
-        voice = synth.bass(
-            studio.notes("808"), studio.length, studio.per_tick, drive=drive, top_hz=top_hz, **shape
-        )
-        return studio.ducked(dsp.stereo(voice), "kick", **BASS_DUCK)
+        of = (studio.notes("808"), studio.length, studio.per_tick)
+        if voice == "808":
+            played = synth.bass(*of, drive=drive, top_hz=top_hz, **shape)
+        else:
+            played = instruments.bass(voice, *of, drive=drive, top_hz=top_hz, **shape)
+        return studio.ducked(dsp.stereo(played), "kick", **BASS_DUCK)
 
     return play
 
@@ -152,6 +154,16 @@ def warm_pad(studio: Studio) -> np.ndarray:
 def choir_pad(studio: Studio) -> np.ndarray:
     """The dark choir of the sound test as a pad."""
     return _bed(studio, synth.choir(studio.notes("pad"), studio.length, studio.per_tick), 200, 0.6)
+
+
+def pad(name: str) -> Layer:
+    of = instruments.PADS[name]
+
+    def play(studio: Studio) -> np.ndarray:
+        dry = instruments.pad(name, studio.notes("pad"), studio.length, studio.per_tick)
+        return _bed(studio, dry, of.low_hz, of.hall)
+
+    return play
 
 
 def drone(studio: Studio) -> np.ndarray:
@@ -188,6 +200,20 @@ def glass_counter(studio: Studio) -> np.ndarray:
     dry = synth.glass(studio.notes("counter"), studio.length, studio.per_tick)
     dry = dsp.filtered(dry, dsp.high_pass(320))
     return studio.reverberated(studio.echoed(dry, 0.5, send=0.2, feedback=0.35, hz=3500), studio.hall, 0.45)
+
+
+def played(track: str, name: str) -> Layer:
+    """Any of the instruments, with the space that it has been given."""
+    of = instruments.INSTRUMENTS[name]
+
+    def play(studio: Studio) -> np.ndarray:
+        sung = instruments.line(name, studio.notes(track), studio.length, studio.per_tick)
+        if of.echo is not None:
+            echo = of.echo
+            sung = studio.echoed(sung, echo.beats, send=echo.send, feedback=echo.feedback, hz=echo.hz)
+        return studio.reverberated(sung, studio.hall, of.hall)
+
+    return play
 
 
 def low_octave(studio: Studio) -> np.ndarray:

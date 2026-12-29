@@ -236,14 +236,14 @@ pads: []
 
 # What a user can choose for each layer instead of what the seed gives. A choice changes no other layer.
 choices:
-  kick: [kick-round, kick-deep, kick-punch, kick-long, kick-knock, kick-boom, kick-crunch, kick-slam]
-  snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, clap-1, clap-wide]
-  hats: [hat-short, hat-silk, hat-thin, hat-grain, hat-dark, hat-tick, hat-wash]
+  kick: [kick-round, kick-deep, kick-punch, kick-long, kick-knock, kick-boom, kick-crunch, kick-slam, kick-heavy, kick-thud, kick-tight, kick-sub, kick-dirt, kick-rubber, kick-tape, kick-stomp]
+  snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, snare-live, snare-crack, snare-wood, snare-bright, snare-snap, snare-ring, snare-dusty, snare-paper, rim-live, clap-1, clap-wide, clap-2, clap-tight, clap-room, clap-tape]
+  hats: [hat-short, hat-silk, hat-thin, hat-grain, hat-dark, hat-tick, hat-wash, hat-live, hat-stick, hat-pedal, hat-bright, hat-foil, hat-steel, hat-dust, hat-chip]
   "808": [weight, crunch, swell, clipped, stab, deep-glide]
-  pad: [pad-warm, pad-choir]
+  pad: [pad-warm, pad-choir, pad-glass, pad-strings, pad-tape, pad-hollow, pad-air, pad-dark, pad-tremolo]
   atmosphere: [drone, growl]
-  melody: [bell, piano, brass, strings, chant, toll]
-  counter: [glass, pluck]
+  melody: [bell, piano, brass, strings, chant, toll, kalimba, vibes, harp, marimba, lute, e-piano, felt-piano, music-box, celesta, nylon, clean-guitar, palm-guitar, pizzicato, synth-pluck, cowbell, flute, reed, muted-horn, violin, vox, sine-lead, square-lead, saw-lead, organ]
+  counter: [glass, pluck, flute, violin, vox, sine-lead, bowed-glass, music-box, muted-horn]
   texture: [groan, vinyl]
   transitions: [swells, impacts]
 
@@ -323,7 +323,7 @@ music:
 
 mix:
   hall_seconds: 2.6
-  lufs: { kick: -14.5, snare: -16.5, hats: -29, percussion: -27, "808": -13.5, atmosphere: -32, brass: -21, groan: -27, strings: -22, growl: -26, piano: -20, choir: -29, horns: -25, pulse: -22, chant: -20, toll: -21, melody: -22, pad: -27, counter: -28, pluck: -28, vinyl: -38 }
+  lufs: { kick: -14.5, snare: -16.5, hats: -29, percussion: -27, "808": -13.5, atmosphere: -32, brass: -21, groan: -27, strings: -22, growl: -26, piano: -20, choir: -29, horns: -25, pulse: -22, chant: -20, toll: -21, melody: -22, pad: -27, counter: -28, pluck: -28, vinyl: -38, lead: -21, second: -27, keys: -25 }
 
 sections:
   intro: { bars: 8, tracks: [hats, atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll], hats_from_bar: 4, filter: opens }
