@@ -378,11 +378,11 @@ def vinyl(length: int) -> np.ndarray:
 # Transitions. Each returns a single sound that the caller places.
 
 
-def impact(seconds: float = 1.6) -> np.ndarray:
-    """A boom that falls in pitch."""
+def impact(seconds: float = 1.6, bottom_hz: float = 42) -> np.ndarray:
+    """A boom that falls in pitch to `bottom_hz`."""
     total = dsp.frames(seconds)
     time = times(total)
-    boom = np.sin(2 * np.pi * cycles(42 + 90 * np.exp(-time / 0.06))) * np.exp(-time / 0.4)
+    boom = np.sin(2 * np.pi * cycles(bottom_hz + 90 * np.exp(-time / 0.06))) * np.exp(-time / 0.4)
     return dsp.stereo(np.tanh(2.5 * boom) * dsp.ramps(total, 0.002, 0.2))
 
 
@@ -471,6 +471,14 @@ def synth_drum(sound: str) -> np.ndarray:
         mono += 0.7 * np.sin(2 * np.pi * 1720 * time) * np.exp(-time / 0.008)
         click = dsp.filtered_once(_noise(sound, total) * np.exp(-time / 0.0008), dsp.high_pass(2000), tail=0)
         mono = np.tanh(1.5 * (mono + 0.3 * click))
+    elif sound == "rim-soft":  # Lower and duller, without a sharp start.
+        total = dsp.frames(0.12)
+        time = times(total)
+        mono = np.sin(2 * np.pi * 430 * time) * np.exp(-time / 0.026)
+        mono += 0.5 * np.sin(2 * np.pi * 915 * time) * np.exp(-time / 0.014)
+        click = dsp.filtered_once(_noise(sound, total) * np.exp(-time / 0.002), dsp.low_pass(2500), tail=0)
+        mono = dsp.filtered_once(mono + 0.12 * click, dsp.low_pass(2600), tail=0)
+        mono *= dsp.ramps(total, 0.003, 0)
     elif sound == "wood":  # A wood block.
         total = dsp.frames(0.12)
         time = times(total)

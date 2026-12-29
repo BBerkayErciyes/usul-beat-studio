@@ -14,6 +14,14 @@ from usul_worker.beat.style import Entry, Gap, Roll, Section, Style
 
 # The roll that leads out of a section.
 FILL = Roll(every=40, steps=4, velocity=(60, 116), tune=(-3, 4))
+# The snare that builds up to a hook: 16th notes, then 32nds, louder and higher.
+BUILD = (
+    (8, Roll(every=120, steps=4, velocity=(46, 76), tune=(0, 1))),
+    (12, Roll(every=60, steps=4, velocity=(78, 118), tune=(1, 4))),
+)
+# Soft percussion that joins in the second half of a verse: steps of an even and of an odd bar.
+VERSE_PERCUSSION = ((6,), (6, 14))
+ANSWER_VELOCITY = 64
 
 
 @dataclass(frozen=True)
@@ -60,25 +68,26 @@ def shift_of(style: Style, tonic: int) -> int:
     return (tonic - style.reference_tonic + 6) % 12 - 6
 
 
-def motif_of(style: Style, seed: int, switched: bool = False) -> int:
-    count = len(style.music.motifs)
+def motif_of(style: Style, seed: int, colour: str, switched: bool = False) -> int:
+    count = len(style.music[colour].motifs)
     first = int(stream(style, seed, "motif").random() * count)
     return (first + 1) % count if switched else first
 
 
-def music(style: Style, tonic: int, motif: int, bars: int) -> dict[str, tuple[Note, ...]]:
+def music(style: Style, colour: str, tonic: int, motif: int, bars: int) -> dict[str, tuple[Note, ...]]:
     """Every harmony track over this many bars: the eight written bars again and again."""
+    of = style.music[colour]
     shift = shift_of(style, tonic)
     written: dict[str, list[tuple[int, int, int, int]]] = {}
-    for name, chords in style.music.beds.items():
-        if name == "atmosphere":  # One drone under everything.
-            written[name] = [(0, 0, 16 * BARS, pitch) for chord in chords for pitch in chord]
+    for name, chords in of.beds.items():
+        if len(chords) == 1:  # One chord under everything, as a drone.
+            written[name] = [(0, 0, 16 * BARS, pitch) for pitch in chords[0]]
         else:
             written[name] = [
                 (2 * number, 0, 32, pitch) for number, chord in enumerate(chords) for pitch in chord
             ]
-    written[style.music.motif_track] = list(style.music.motifs[motif])
-    for name, notes in style.music.accents.items():
+    written[of.motif_track] = list(of.motifs[motif])
+    for name, notes in of.accents.items():
         written[name] = list(notes)
 
     result = {}
@@ -124,10 +133,9 @@ def _part(style: Style, seed: int, entry: Entry, start: int, take: int) -> Part:
     """`take` counts how often this section has been played: a verse gets other rolls every time."""
     section = style.sections[entry.section]
     switched = section.other_groove
+    as_hook = entry.section == "hook" or section.like_hook
     blocks = [
-        generate(
-            style, seed, switched=switched, block=0 if entry.section == "hook" else 2 * take + number + 1
-        )
+        generate(style, seed, switched=switched, block=0 if as_hook else 2 * take + number + 1)
         for number in range((section.bars + BARS - 1) // BARS)
     ]
     tracks: dict[str, list[Note]] = {}
@@ -136,7 +144,18 @@ def _part(style: Style, seed: int, entry: Entry, start: int, take: int) -> Part:
             moved = [replace(note, tick=note.tick + number * BARS * BAR) for note in notes]
             tracks.setdefault(name, []).extend(moved)
     total = section.bars * BAR
-    tracks |= music(style, blocks[0].tonic, motif_of(style, seed, switched), section.bars)
+    groove = style.grooves[blocks[0].groove]
+    motif = motif_of(style, seed, groove.colour, switched)
+    tracks |= music(style, groove.colour, blocks[0].tonic, motif, section.bars)
+    if section.voice_room:
+        track = style.music[groove.colour].motif_track
+        tracks[track] = list(_answers(tracks.get(track, []), section.answer_bars))
+    if section.percussion_from_bar:
+        tracks["percussion"] = [
+            Note(bar * BAR + step * STEP, STEP // 2, velocity=60, lane=groove.percussion_lane)
+            for bar in range(section.percussion_from_bar, section.bars)
+            for step in VERSE_PERCUSSION[bar % 2]
+        ]
     kept = {
         name: tuple(note for note in sorted(tracks[name]) if note.tick < total)
         for name in section.tracks
@@ -155,6 +174,11 @@ def _part(style: Style, seed: int, entry: Entry, start: int, take: int) -> Part:
         for name in gap.tracks:
             if name in kept:
                 kept[name] = _cut(kept[name], start_tick, start_tick + gap.steps * STEP)
+    if "roll" in entry.end:  # After the drop: the snare alone carries into the hook.
+        last = section.bars - 1
+        rolled = [note for step, roll in BUILD for note in roll_notes(last, step, roll, "snare")]
+        before = _cut(kept.get("snare", ()), last * BAR + 8 * STEP, total)
+        kept["snare"] = tuple(sorted(before + tuple(rolled)))
     return Part(
         entry.section,
         section,
@@ -162,6 +186,24 @@ def _part(style: Style, seed: int, entry: Entry, start: int, take: int) -> Part:
         start,
         blocks[0],
         {name: notes for name, notes in kept.items() if notes},
+    )
+
+
+def _answers(notes: list[Note], bars: tuple[int, ...]) -> tuple[Note, ...]:
+    """The first bar of the motif that has notes, quietly, in the given bars and nowhere else."""
+    if not notes or not bars:
+        return ()
+    first = min(note.tick for note in notes) // BAR
+    phrase = [note for note in notes if note.tick // BAR == first]
+    return tuple(
+        replace(
+            note,
+            tick=note.tick + (bar - first) * BAR,
+            length=min(note.length, BAR - note.tick % BAR),
+            velocity=ANSWER_VELOCITY,
+        )
+        for bar in bars
+        for note in phrase
     )
 
 
@@ -174,7 +216,8 @@ def compose(style: Style, seed: int) -> Song:
         start += style.sections[entry.section].bars
     hook = generate(style, seed)
     pad = style.pads[int(stream(style, seed, "pad").random() * len(style.pads))] if style.pads else ""
-    return Song(hook, pad, motif_of(style, seed), tuple(parts))
+    motif = motif_of(style, seed, style.grooves[hook.groove].colour)
+    return Song(hook, pad, motif, tuple(parts))
 
 
 def drums_of(beat: Beat) -> dict[str, tuple[Note, ...]]:

@@ -38,13 +38,13 @@ class Beat:
 
 
 def stream(style: Style, seed: int, name: str) -> Random:
-    return Random(f"{style.id}:{seed}:{name}")
+    return Random(f"{style.streams}:{seed}:{name}")
 
 
 def groove_of(style: Style, seed: int, switched: bool = False) -> str:
     """Seeds that follow each other never share a groove: the grooves are dealt like a shuffled deck."""
     deck = list(style.grooves)
-    Random(f"{style.id}:deck").shuffle(deck)
+    Random(f"{style.streams}:deck").shuffle(deck)
     return deck[(seed + (len(deck) // 2 if switched else 0)) % len(deck)]
 
 
@@ -239,7 +239,10 @@ def _bass(
                 starts[step] = (target, True)
 
         first = _at(2 * pair, 0)
-        ordered = sorted(starts)
+        ordered: list[int] = []
+        for step in sorted(starts):
+            if starts[step][1] or not ordered or step - ordered[-1] >= bass.min_steps:
+                ordered.append(step)
         before = 0  # The end of the note before, in steps.
         pitch_before = root
         for number, step in enumerate(ordered):

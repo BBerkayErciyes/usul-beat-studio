@@ -1,0 +1,24 @@
+# Atmospheric Dark Trap with more layers: low strings on the chord roots, a dark choir behind the pad, and bowed
+# metal in the hooks. It extends dark-atmos-draft and has the same rhythm for the same seed. The three support
+# layers that were turned down in round 2 (answering melody, octave, pluck) are not among them.
+format_version: 1
+id: dark-atmos-rich-draft
+name: Atmospheric Dark Trap, rich
+extends: dark-atmos-draft
+
+music:
+  main:
+    beds:
+      strings: [[41], [49], [46], [48]]
+      choir: [[53, 60], [53, 61], [53, 58], [52, 60]]
+    accents:
+      groan: [[3, 3, 13, 48], [7, 3, 13, 48]]
+
+mix:
+  lufs: { strings: -25, choir: -29, groan: -29 }
+
+sections:
+  intro: { tracks: [hats, pad, atmosphere, melody, strings] }
+  hook: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, choir, groan] }
+  verse: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings] }
+  outro: { tracks: [kick, snare, hats, "808", pad, atmosphere, melody, strings, choir] }

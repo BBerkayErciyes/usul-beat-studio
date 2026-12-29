@@ -22,11 +22,14 @@ from usul_worker.engine.sounds import sound
 TAIL_BARS = 2
 MASTER_LUFS = -10.0  # Of a loop and of the hook of a song. Intro and verse stay quieter.
 HEADROOM_DB = -4.0
-MUSIC = ("pad", "atmosphere", "melody", "brass", "groan")
+MOTIFS = ("melody", "brass", "strings", "piano")
+MUSIC = ("pad", "atmosphere", "choir", "groan", "growl", *MOTIFS)
+BREATHING = ("pad", "atmosphere", "choir")
 PADS = {"pad-warm": layers.warm_pad, "pad-choir": layers.choir_pad}
 OPENED_HZ, CLOSED_HZ = 9000, 260
 # Peaks of the transition sounds against the peak of the hook.
-RISER, REVERSE, IMPACT, CRASH = 0.2, 0.2, 0.5, 0.22
+RISER, REVERSE, SWELL, IMPACT, BOOM, CRASH = 0.2, 0.2, 0.24, 0.5, 0.24, 0.22
+BREATH_HZ = (900, 3800)
 
 
 def _kit(beat: Beat) -> Mapping[str, str]:
@@ -57,6 +60,10 @@ def _layer(track: str, style: Style, beat: Beat, pad: str) -> Layer:
         "melody": layers.bell_melody,
         "brass": layers.brass_motif,
         "groan": layers.metal_groan,
+        "strings": layers.string_motif,
+        "growl": layers.low_growl,
+        "piano": layers.dark_piano,
+        "choir": layers.dark_choir,
     }[track]
 
 
@@ -108,6 +115,14 @@ def _bus(part: Part, stems: Mapping[str, np.ndarray], gains: Mapping[str, float]
         audio = stem * gains[track]
         if part.section.voice_room and track in MUSIC:
             audio = dsp.filtered(audio, dsp.peak(2200, -6, 0.6)) * dsp.db(-2)
+            if track in MOTIFS:  # The answers are meant to be behind the voice.
+                audio = dsp.filtered(audio, dsp.low_pass(1800))
+        if part.section.breathe_bars and track in BREATHING:
+            turns = part.section.bars // part.section.breathe_bars
+            phase = 2 * np.pi * turns * np.arange(length) / max(end, 1)
+            low, high = BREATH_HZ
+            cutoff = low * (high / low) ** ((1 - np.cos(phase)) / 2)
+            audio = dsp.swept(audio, cutoff, lambda f: dsp.low_pass(f, 0.9))
         (backing if track in MUSIC else drums)[:] += audio
 
     if part.section.filter:
@@ -128,22 +143,44 @@ def _bus(part: Part, stems: Mapping[str, np.ndarray], gains: Mapping[str, float]
     return bus, backing
 
 
-def _transitions(style: Style, song: Song, total: int, per_tick: float, reference: float) -> np.ndarray:
+def _swell(style: Style, stems: Mapping[str, np.ndarray], gains: Mapping[str, float], per_tick: float):
+    """The first notes of the part to come, as their own reverberation played backwards."""
+    opening = _frames(0.25, per_tick)
+    first = sum(
+        (stem[:opening] * gains[track] for track, stem in stems.items() if track in MUSIC),
+        start=np.zeros((opening, 2)),
+    )
+    if not np.abs(first).max():
+        return None
+    hall = dsp.impulse(style.hall_seconds, predelay=0.0, name="hall")
+    tail = dsp.reverb(np.pad(first, ((0, len(hall)), (0, 0))), hall)[: _frames(1, per_tick)][::-1]
+    return tail * dsp.ramps(len(tail), 0.02, 0.01)[:, None] / np.abs(tail).max()
+
+
+def _transitions(
+    style: Style, song: Song, total: int, per_tick: float, reference: float, swells: list
+) -> np.ndarray:
     result = np.zeros((total, 2))
     cymbal = sound("crash")
     riser = synth.riser(_frames(2, per_tick) / SR, 48 + song.beat.tonic)
+    impact = synth.impact(bottom_hz=synth.hz(26 + (song.beat.tonic - 2) % 12))  # In the key, D1 to C#2.
     crash = dsp.filtered_once(cymbal, dsp.low_pass(6000), tail=0.1)
-    for part in song.parts:
+    for part, swell in zip(song.parts, swells, strict=True):
         start = _frames(part.start_bar, per_tick)
         end = _frames(part.start_bar + part.section.bars, per_tick)
         # A placed sound must not wrap to the other end of the song.
         for name, audio, at, level in (
             ("riser", riser, end - len(riser), RISER),
             ("reverse", cymbal[::-1], end - len(cymbal), REVERSE),
+            ("swell", swell, end - (0 if swell is None else len(swell)), SWELL),
         ):
-            if name in part.entry.end:
+            if name in part.entry.end and audio is not None:
                 dsp.add(result, max(at, 0), audio[max(-at, 0) :] * (level * reference))
-        for name, audio, level in (("impact", synth.impact(), IMPACT), ("crash", crash, CRASH)):
+        for name, audio, level in (
+            ("impact", impact, IMPACT),
+            ("boom", impact, BOOM),
+            ("crash", crash, CRASH),
+        ):
             if name in part.entry.start:
                 dsp.add(result, start, audio[: total - start] * (level * reference / np.abs(audio).max()))
     hall = dsp.impulse(style.hall_seconds, predelay=0.03, name="hall")
@@ -187,7 +224,13 @@ def render_song(style: Style, song: Song) -> Audio:
     assert hook is not None
 
     reference = float(np.abs(premix[hook]).max())
-    premix += _transitions(style, song, total, per_tick, reference)
+    swells = [
+        None
+        if index + 1 == len(song.parts)
+        else _swell(style, raw[index + 1], gains[song.parts[index + 1].section.other_groove], per_tick)
+        for index in range(len(song.parts))
+    ]
+    premix += _transitions(style, song, total, per_tick, reference, swells)
     gain = dsp.db(HEADROOM_DB) / reference
     premix *= gain
     backing *= gain

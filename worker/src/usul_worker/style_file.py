@@ -13,9 +13,7 @@ STYLES_DIR = REPO_ROOT / "styles"
 
 
 def load_style(style_id: str, directory: Path = STYLES_DIR) -> Style:
-    data = yaml.safe_load((directory / f"{style_id}.yaml").read_text(encoding="utf-8"))
-    # The keys 808 of sounds and patches are numbers in YAML.
-    data = json.loads(json.dumps(data))
+    data = _read(style_id, directory)
     schema = json.loads((directory / "schema" / "style.v1.schema.json").read_text(encoding="utf-8"))
     jsonschema.validate(data, schema)
     return parse_style(data, style_id)
@@ -31,6 +29,7 @@ def _bass(data: dict) -> Bass:
         follow_chance=data["follow_chance"],
         between_chance=data["between_chance"],
         max_steps=data.get("max_steps", 0),
+        min_steps=data.get("min_steps", 1),
         pitches=data["pitches"],
         slide_at=tuple(data["slide_at"]),
         slide_chance=data["slide_chance"],
@@ -60,7 +59,38 @@ def _groove(data: dict) -> Groove:
         percussion=_tuples(data["percussion"]["cells"]),
         bass=_bass(data["bass"]),
         sounds={kind: tuple(ids) for kind, ids in data["sounds"].items()},
+        colour=data.get("colour", "main"),
     )
+
+
+def _music(data: dict) -> Music:
+    return Music(
+        beds={name: _tuples(chords) for name, chords in data["beds"].items()},
+        motif_track=data["motif_track"],
+        motifs=_tuples(data["motifs"]),
+        accents={name: _tuples(notes) for name, notes in data["accents"].items()},
+    )
+
+
+def _merged(base: dict, change: dict) -> dict:
+    """Mappings are merged key by key, everything else is replaced."""
+    result = dict(base)
+    for key, value in change.items():
+        both = isinstance(value, dict) and isinstance(result.get(key), dict)
+        result[key] = _merged(result[key], value) if both else value
+    return result
+
+
+def _read(style_id: str, directory: Path) -> dict:
+    """The file, on top of the one it extends. A variant keeps the random streams of its base."""
+    data = yaml.safe_load((directory / f"{style_id}.yaml").read_text(encoding="utf-8"))
+    # The keys 808 of sounds and patches are numbers in YAML.
+    data = json.loads(json.dumps(data))
+    base = data.pop("extends", None)
+    if base is None:
+        return data
+    parent = _read(base, directory)
+    return _merged(parent | {"streams": parent.get("streams", base)}, data)
 
 
 def parse_style(data: dict, style_id: str) -> Style:
@@ -77,10 +107,14 @@ def parse_style(data: dict, style_id: str) -> Style:
     unnamed = {entry["section"] for entry in data["arrangement"]} - set(data["sections"])
     if unnamed:
         raise ValueError(f"the arrangement names sections that do not exist: {sorted(unnamed)}")
-    music = data["music"]
+    music = {name: _music(each) for name, each in data["music"].items()}
+    uncoloured = {groove.colour for groove in grooves.values()} - set(music)
+    if uncoloured:
+        raise ValueError(f"grooves name music that does not exist: {sorted(uncoloured)}")
     return Style(
         id=data["id"],
         name=data["name"],
+        streams=data.get("streams", data["id"]),
         tempo=(data["tempo"]["min"], data["tempo"]["max"]),
         mode=data["harmony"]["mode"],
         reference_tonic=data["harmony"]["reference_tonic"],
@@ -89,12 +123,7 @@ def parse_style(data: dict, style_id: str) -> Style:
         grooves=grooves,
         bass_patches=patches,
         pads=tuple(data["pads"]),
-        music=Music(
-            beds={name: _tuples(chords) for name, chords in music["beds"].items()},
-            motif_track=music["motif_track"],
-            motifs=_tuples(music["motifs"]),
-            accents={name: _tuples(notes) for name, notes in music["accents"].items()},
-        ),
+        music=music,
         sections={
             name: Section(
                 bars=each["bars"],
@@ -104,6 +133,10 @@ def parse_style(data: dict, style_id: str) -> Style:
                 hats_from_bar=each.get("hats_from_bar", 0),
                 drums_until_bar=each.get("drums_until_bar", 0),
                 other_groove=each.get("other_groove", False),
+                like_hook=each.get("like_hook", False),
+                answer_bars=tuple(each.get("answer_bars", [])),
+                percussion_from_bar=each.get("percussion_from_bar", 0),
+                breathe_bars=each.get("breathe_bars", 0),
                 gaps=tuple(
                     Gap(gap["bar"], gap["step"], gap["steps"], tuple(gap["tracks"]))
                     for gap in each.get("gaps", [])

@@ -24,6 +24,7 @@ class Bass:
     follow_chance: float
     between_chance: float
     max_steps: int  # A note is cut off after this many steps. 0: it holds until the next one.
+    min_steps: int  # A note that would start sooner after the one before is left out.
     pitches: Mapping[str, float]  # root, fifth, octave, step: weights.
     slide_at: tuple[int, ...]  # Steps within the two bars of a chord.
     slide_chance: float
@@ -48,6 +49,7 @@ class Groove:
     percussion: tuple[Cell, ...]
     bass: Bass
     sounds: Mapping[str, tuple[str, ...]]  # kick, snare, hat, 808: the ids to choose from.
+    colour: str  # Which of the style's harmonies and motifs goes with it.
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,13 +72,19 @@ class Section:
     drums_until_bar: int = 0  # 0: to the end.
     other_groove: bool = False  # A beat switch: another groove with other sounds and another motif.
     gaps: tuple[Gap, ...] = ()
+    like_hook: bool = False  # Plays the drums and 808 of the hook, not a variation of them.
+    # Movement in a verse: bars in which the motif answers quietly, the bar from which soft percussion plays,
+    # and the number of bars in which the pads open and close once.
+    answer_bars: tuple[int, ...] = ()
+    percussion_from_bar: int = 0
+    breathe_bars: int = 0
 
 
 @dataclass(frozen=True)
 class Entry:
     section: str
-    start: tuple[str, ...] = ()  # impact, crash
-    end: tuple[str, ...] = ()  # riser, reverse, drop, fill, sweep, stop
+    start: tuple[str, ...] = ()  # impact, boom, crash
+    end: tuple[str, ...] = ()  # riser, reverse, swell, drop, roll, fill, sweep, stop
 
 
 @dataclass(frozen=True)
@@ -93,6 +101,7 @@ class Music:
 class Style:
     id: str
     name: str
+    streams: str  # The id the random streams are named after: a variant of a style keeps its rhythm.
     tempo: tuple[int, int]
     mode: str
     reference_tonic: int  # The pitch class the music was written in.
@@ -101,7 +110,7 @@ class Style:
     grooves: Mapping[str, Groove]
     bass_patches: Mapping[str, Mapping[str, float]]
     pads: tuple[str, ...]  # Pad sounds to choose from.
-    music: Music
+    music: Mapping[str, Music]  # By colour.
     sections: Mapping[str, Section]
     arrangement: tuple[Entry, ...]
     hall_seconds: float

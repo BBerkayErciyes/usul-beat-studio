@@ -581,6 +581,27 @@ says nothing about harmony or about the full mix.
 
 The old computed hats were part of the cause: three of the four were nearly the same sound.
 
+### Approved sound and the polish after it
+
+Heard on 2026-12-29: all six songs of the song test 5 of 5, eleven of twelve loops 5 of 5, all usable for rap. Tag
+`rap-approved-1`.
+
+From now on an approved seed sounds the same: `tests/test_approved.py` holds the six songs and twelve loops, as notes
+and as audio. New ideas are new variants. What was asked to change is listed in `tests/data/approved_changes.json`,
+and the hooks of the dark songs may not be in it. **The changes below have not been heard.**
+
+- Transitions: the snare builds up to a hook over the drop-out, the first notes of the next part swell in backwards,
+  the impact is in the key, a soft boom opens a verse.
+- Verses: soft percussion from bar 9, the motif answers in two bars, pads and drones open and close.
+- Hard songs differ by colour, which comes with the groove: brass and metal (direction A), low strings and growl (B),
+  low piano and choir (C). The rhythm of the loops is not touched by this.
+- Hard outro: the drums and 808 of the hook, a crash and a soft boom in place of the loud boom.
+- Hard loop 2, a glitch near second 15: no 64th rolls with the long hat, no 808 notes a step apart, no double kick.
+  The cause was found in the notes, not by ear.
+- Hard loop 5, sharp clicks: a lower and softer rim, a rounder kick.
+- A new variant `dark-atmos-rich-draft`: low strings, a choir behind the pad, bowed metal. It extends the dark style
+  and keeps its rhythm.
+
 ## 8. Risks and answers
 
 ### What will probably sound bad

@@ -241,17 +241,18 @@ pads: [pad-warm, pad-choir]
 
 # Hand-written for this project. [bar, step, steps, MIDI note] over eight bars, in F harmonic minor.
 music:
-  beds:
-    pad: [[53, 60, 67, 68], [53, 61, 68, 72], [53, 61, 68, 70], [52, 60, 67, 70]]
-    atmosphere: [[41, 48]]
-  motif_track: melody # The bell: short phrases with rests.
-  motifs:
-    - [[0, 0, 3, 72], [0, 3, 3, 68], [0, 6, 5, 65], [2, 0, 3, 68], [2, 3, 6, 65], [4, 0, 3, 73], [4, 3, 3, 70], [4, 6, 5, 65], [6, 0, 3, 72], [6, 3, 3, 67], [6, 6, 6, 64]]
-    - [[0, 10, 2, 77], [0, 12, 4, 72], [2, 10, 2, 77], [2, 12, 4, 73], [4, 10, 2, 73], [4, 12, 4, 70], [6, 10, 2, 76], [6, 12, 4, 72], [7, 0, 8, 67]]
-    - [[0, 0, 6, 72], [0, 6, 8, 68], [2, 0, 6, 73], [2, 6, 8, 68], [4, 0, 6, 70], [4, 6, 8, 65], [6, 0, 6, 67], [6, 6, 8, 64]]
-    - [[0, 0, 2, 72], [0, 3, 2, 72], [0, 6, 4, 68], [2, 0, 2, 73], [2, 3, 2, 73], [2, 6, 4, 68], [4, 0, 2, 70], [4, 3, 2, 70], [4, 6, 4, 65], [6, 0, 2, 67], [6, 3, 2, 67], [6, 6, 4, 64], [7, 12, 4, 72]]
-    - [[1, 0, 4, 65], [1, 4, 4, 68], [1, 8, 8, 72], [3, 0, 4, 65], [3, 4, 4, 68], [3, 8, 8, 73], [5, 0, 4, 65], [5, 4, 4, 70], [5, 8, 8, 73], [7, 0, 4, 64], [7, 4, 4, 67], [7, 8, 8, 72]]
-  accents: {}
+  main:
+    beds:
+      pad: [[53, 60, 67, 68], [53, 61, 68, 72], [53, 61, 68, 70], [52, 60, 67, 70]]
+      atmosphere: [[41, 48]]
+    motif_track: melody # The bell: short phrases with rests.
+    motifs:
+      - [[0, 0, 3, 72], [0, 3, 3, 68], [0, 6, 5, 65], [2, 0, 3, 68], [2, 3, 6, 65], [4, 0, 3, 73], [4, 3, 3, 70], [4, 6, 5, 65], [6, 0, 3, 72], [6, 3, 3, 67], [6, 6, 6, 64]]
+      - [[0, 10, 2, 77], [0, 12, 4, 72], [2, 10, 2, 77], [2, 12, 4, 73], [4, 10, 2, 73], [4, 12, 4, 70], [6, 10, 2, 76], [6, 12, 4, 72], [7, 0, 8, 67]]
+      - [[0, 0, 6, 72], [0, 6, 8, 68], [2, 0, 6, 73], [2, 6, 8, 68], [4, 0, 6, 70], [4, 6, 8, 65], [6, 0, 6, 67], [6, 6, 8, 64]]
+      - [[0, 0, 2, 72], [0, 3, 2, 72], [0, 6, 4, 68], [2, 0, 2, 73], [2, 3, 2, 73], [2, 6, 4, 68], [4, 0, 2, 70], [4, 3, 2, 70], [4, 6, 4, 65], [6, 0, 2, 67], [6, 3, 2, 67], [6, 6, 4, 64], [7, 12, 4, 72]]
+      - [[1, 0, 4, 65], [1, 4, 4, 68], [1, 8, 8, 72], [3, 0, 4, 65], [3, 4, 4, 68], [3, 8, 8, 73], [5, 0, 4, 65], [5, 4, 4, 70], [5, 8, 8, 73], [7, 0, 4, 64], [7, 4, 4, 67], [7, 8, 8, 72]]
+    accents: {}
 
 # Loudness of each stem in the hook before the master, in LUFS. It sets the balance.
 mix:
@@ -263,18 +264,21 @@ sections:
   hook: { bars: 8, tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody] }
   verse:
     bars: 16
-    tracks: [kick, snare, hats, "808", pad, atmosphere]
+    tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody]
     voice_room: true
+    answer_bars: [7, 15] # The bell comes back for one bar, quietly.
+    percussion_from_bar: 8
+    breathe_bars: 4
     gaps:
       - { bar: 7, step: 8, steps: 8, tracks: [kick, "808"] }
       - { bar: 11, step: 0, steps: 16, tracks: [hats] }
   outro: { bars: 8, tracks: [kick, snare, hats, "808", pad, atmosphere, melody], drums_until_bar: 4, filter: closes }
 
 arrangement:
-  - { section: intro, end: [riser, reverse] }
+  - { section: intro, end: [riser, reverse, swell] }
   - { section: hook, start: [impact, crash], end: [fill] }
-  - { section: verse, end: [sweep, riser, drop] }
+  - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
   - { section: hook, start: [impact, crash], end: [fill, reverse] }
-  - { section: verse, end: [sweep, riser, drop] }
+  - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
   - { section: hook, start: [impact, crash], end: [fill, reverse] }
   - { section: outro, start: [crash] }
