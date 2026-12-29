@@ -169,12 +169,8 @@
       </resource>
       <!-- The shared files stay the single source of truth. The build only packs them. -->
       <resource>
-        <directory>../usul/templates</directory>
-        <targetPath>usul/templates</targetPath>
-      </resource>
-      <resource>
-        <directory>../sound</directory>
-        <targetPath>sound</targetPath>
+        <directory>../styles</directory>
+        <targetPath>styles</targetPath>
       </resource>
       <resource>
         <directory>../contracts/schemas</directory>

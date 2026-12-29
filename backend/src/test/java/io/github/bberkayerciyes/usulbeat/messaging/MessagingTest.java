@@ -21,6 +21,7 @@ import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 
 class MessagingTest extends BackendTest {
 
@@ -29,31 +30,43 @@ class MessagingTest extends BackendTest {
   @Autowired private ApplicationContext context;
 
   @Test
-  void requestFitsTheContractAndCarriesTheTempoInQuarterNotes() throws Exception {
+  void requestFitsTheContract() throws Exception {
     UUID id =
         createJob(
             """
-            {"usulId": "roman-9-8-2223", "tempo": {"bpm": 221, "unit": "eighth"},
-             "density": 0.7, "variation": 0.1, "groove": 1, "seed": 4294967295}
+            {"styleId": "hard-weight-draft", "bpm": 172, "key": "F#", "length": "3min",
+             "seed": 4294967295}
             """);
+    var payload = payloadThatFits(id);
+    assertThat(payload.get("styleId").asString()).isEqualTo("hard-weight-draft");
+    assertThat(payload.get("bpm").asInt()).isEqualTo(172);
+    assertThat(payload.get("key").asString()).isEqualTo("F#");
+    assertThat(payload.get("length").asString()).isEqualTo("3min");
+    assertThat(payload.get("seed").asLong()).isEqualTo(4294967295L);
+    assertThat(payload.get("modelVersion").asString()).isEqualTo("song-v1");
+  }
+
+  @Test
+  void requestAsksWithNullForWhatTheSeedChooses() throws Exception {
+    var payload = payloadThatFits(createJob("{\"styleId\": \"dark-atmos-draft\"}"));
+    assertThat(payload.get("bpm").isNull()).isTrue();
+    assertThat(payload.get("key").isNull()).isTrue();
+  }
+
+  private JsonNode payloadThatFits(UUID id) throws Exception {
     Message message = receiveRequest();
     String body = new String(message.getBody(), java.nio.charset.StandardCharsets.UTF_8);
     String schema =
-        Files.readString(Path.of("../contracts/schemas/beat.job.requested.v4.schema.json"));
+        Files.readString(Path.of("../contracts/schemas/beat.job.requested.v5.schema.json"));
     assertThat(
             SchemaRegistry.withDialect(Dialects.getDraft202012())
                 .getSchema(schema, InputFormat.JSON)
                 .validate(body, InputFormat.JSON))
         .isEmpty();
-
-    var payload = json.readTree(body).get("payload");
-    assertThat(payload.get("bpm").asDouble()).isEqualTo(110.5);
-    assertThat(payload.get("bars").asInt()).isEqualTo(8);
-    assertThat(payload.get("density").asDouble()).isEqualTo(0.7);
-    assertThat(payload.get("seed").asLong()).isEqualTo(4294967295L);
     assertThat(message.getMessageProperties().getCorrelationId()).isEqualTo(id.toString());
     assertThat(message.getMessageProperties().getMessageId())
         .isEqualTo(json.readTree(body).get("messageId").asString());
+    return json.readTree(body).get("payload");
   }
 
   @Test
@@ -75,7 +88,7 @@ class MessagingTest extends BackendTest {
   void rowLockedByAnotherInstanceIsSkipped() {
     transaction.executeWithoutResult(status -> {
       // Not committed, so no publisher can take it. SKIP LOCKED must not wait for it either.
-      insertOutboxRow("beat.job.requested.v4");
+      insertOutboxRow("beat.job.requested.v5");
       CompletableFuture.runAsync(publisher::publishPending).orTimeout(3, TimeUnit.SECONDS).join();
       assertThat(unsent()).isEqualTo(1);
     });
@@ -86,7 +99,7 @@ class MessagingTest extends BackendTest {
   @Test
   void parallelPublishersDoNotSendTwice() {
     for (int i = 0; i < 40; i++) {
-      insertOutboxRow("beat.job.requested.v4");
+      insertOutboxRow("beat.job.requested.v5");
     }
     var second = context.getAutowireCapableBeanFactory().createBean(OutboxPublisher.class);
     var runs =
@@ -135,37 +148,18 @@ class MessagingTest extends BackendTest {
         MessageBuilder.withBody(new byte[] {0, (byte) 0xff, 1}).build());
     // Artifact keys of another job.
     var foreign = UUID.randomUUID();
+    Map<String, Object> file = Map.of("contentType", "audio/midi", "sizeBytes", 1, "sha256", SHA);
+    Map<String, Object> artifacts = new java.util.HashMap<>();
+    artifacts.put("midi", keyed(file, "jobs/" + foreign + "/beat.mid", "audio/midi"));
+    artifacts.put("wav", keyed(file, "jobs/" + foreign + "/beat.wav", "audio/wav"));
+    artifacts.put("loop", keyed(file, "jobs/" + foreign + "/loop.wav", "audio/wav"));
+    artifacts.put("stems", keyed(file, "jobs/" + foreign + "/stems.zip", "application/zip"));
     send(
-        "beat.job.completed.v1",
+        "beat.job.completed.v2",
         UUID.randomUUID(),
         id,
         Map.of(
-            "seed",
-            7,
-            "modelVersion",
-            "rule-v1",
-            "artifacts",
-            Map.of(
-                "midi",
-                    Map.of(
-                        "key",
-                        "jobs/" + foreign + "/beat.mid",
-                        "contentType",
-                        "audio/midi",
-                        "sizeBytes",
-                        1,
-                        "sha256",
-                        SHA),
-                "wav",
-                    Map.of(
-                        "key",
-                        "jobs/" + foreign + "/beat.wav",
-                        "contentType",
-                        "audio/wav",
-                        "sizeBytes",
-                        1,
-                        "sha256",
-                        SHA))));
+            "seed", 7, "modelVersion", "song-v1", "bpm", 144, "key", "F", "artifacts", artifacts));
     await()
         .atMost(Duration.ofSeconds(10))
         .untilAsserted(() -> assertThat(deadLetterReasons()).containsOnly("rejected").hasSize(3));
@@ -214,6 +208,13 @@ class MessagingTest extends BackendTest {
     assertThat(job(id).toString()).contains("STORAGE_FAILED").doesNotContain("seaweedfs");
     assertThat(jdbc.sql("SELECT error_detail FROM job").query(String.class).single())
         .contains("seaweedfs");
+  }
+
+  private static Map<String, Object> keyed(Map<String, Object> file, String key, String type) {
+    var keyed = new java.util.HashMap<>(file);
+    keyed.put("key", key);
+    keyed.put("contentType", type);
+    return keyed;
   }
 
   private com.rabbitmq.client.GetResponse awaitDelivery(com.rabbitmq.client.Channel channel)

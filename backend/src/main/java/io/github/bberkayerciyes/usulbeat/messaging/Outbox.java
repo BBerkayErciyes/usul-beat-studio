@@ -16,8 +16,6 @@ import tools.jackson.databind.node.NullNode;
 @Component
 public class Outbox {
 
-  static final int BARS = 8;
-
   private final JdbcClient jdbc;
   private final JsonMapper json;
 
@@ -27,17 +25,16 @@ public class Outbox {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public void add(BeatRequest request) {
-    add(request.jobId(), MessageTypes.REQUESTED, settings(request));
-  }
-
-  @Transactional(propagation = Propagation.MANDATORY)
-  public void add(RenderRequest request) {
-    Map<String, Object> payload = settings(request.origin());
-    payload.put("parentJobId", request.parentJobId().toString());
-    payload.put("events", request.edit().events());
-    payload.put("mix", request.edit().mix());
-    add(request.origin().jobId(), MessageTypes.RENDER_REQUESTED, payload);
+  public void add(SongRequest request) {
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("styleId", request.styleId());
+    // The mapper leaves out null, but the contract asks for it.
+    payload.put("bpm", request.bpm() == null ? NullNode.getInstance() : request.bpm());
+    payload.put("key", request.key() == null ? NullNode.getInstance() : request.key());
+    payload.put("length", request.length());
+    payload.put("seed", request.seed());
+    payload.put("modelVersion", request.modelVersion());
+    add(request.jobId(), MessageTypes.REQUESTED, payload);
   }
 
   private void add(UUID jobId, String type, Map<String, Object> payload) {
@@ -45,24 +42,6 @@ public class Outbox {
     jdbc.sql("INSERT INTO outbox (message_id, job_id, type, body) VALUES (?, ?, ?, ?)")
         .params(messageId, jobId, type, body(messageId, jobId, type, payload))
         .update();
-  }
-
-  private static Map<String, Object> settings(BeatRequest request) {
-    Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("usulId", request.usulId());
-    payload.put("bpm", request.bpm());
-    payload.put("bars", BARS);
-    payload.put("density", request.density());
-    payload.put("variation", request.variation());
-    payload.put("groove", request.groove());
-    payload.put("seed", request.seed());
-    payload.put("modelVersion", request.modelVersion());
-    payload.put("kit", request.kit());
-    // The mapper leaves out null, but the contract asks for it.
-    payload.put(
-        "mixPreset", request.mixPreset() == null ? NullNode.getInstance() : request.mixPreset());
-    payload.put("drums", request.drums() == null ? NullNode.getInstance() : request.drums());
-    return payload;
   }
 
   private String body(UUID messageId, UUID jobId, String type, Map<String, Object> payload) {

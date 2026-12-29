@@ -72,11 +72,17 @@ class WorkerEventReader {
       case MessageTypes.PROGRESSED ->
           new WorkerEvent.Progressed(
               jobId, payload.get("state").asString(), payload.get("attempt").asInt());
-      case MessageTypes.COMPLETED ->
-          new WorkerEvent.Completed(
-              jobId,
-              file(jobId, payload.get("artifacts").get("midi")),
-              file(jobId, payload.get("artifacts").get("wav")));
+      case MessageTypes.COMPLETED -> {
+        JsonNode files = payload.get("artifacts");
+        yield new WorkerEvent.Completed(
+            jobId,
+            payload.get("bpm").asInt(),
+            payload.get("key").asString(),
+            file(jobId, files.get("midi")),
+            file(jobId, files.get("wav")),
+            files.get("loop").isNull() ? null : file(jobId, files.get("loop")),
+            file(jobId, files.get("stems")));
+      }
       default ->
           new WorkerEvent.Failed(
               jobId, payload.get("errorCode").asString(), payload.get("message").asString());

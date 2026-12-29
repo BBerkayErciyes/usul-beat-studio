@@ -1,8 +1,10 @@
 import io
 import json
+import re
 import zipfile
 from dataclasses import replace
 from hashlib import sha256
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -10,6 +12,7 @@ from job_requests import song_body
 from mido import MidiFile
 from test_contracts import validator
 
+from usul_worker import job
 from usul_worker.job import JobError, JobProcessor
 from usul_worker.messages import StoredFile, StoredSong, read_request
 from usul_worker.song_job import SongFiles, make_song
@@ -119,7 +122,7 @@ def test_a_job_that_is_done_only_reports_again(events):
 @pytest.mark.parametrize(
     ("changes", "code"),
     [
-        ({"styleId": "waltz"}, "UNKNOWN_STYLE"),
+        ({"styleId": "waltz"}, "INVALID_REQUEST"),
         ({"bpm": 100}, "INVALID_REQUEST"),
         ({"modelVersion": "rule-v1"}, "INVALID_REQUEST"),
     ],
@@ -146,3 +149,11 @@ def test_errors_while_rendering(events, raised, code, transient):
         JobProcessor(MemoryStore(), events.append, broken).process(read_request(song_body()), 1)
     assert (error.value.code, error.value.transient) == (code, transient)
     assert "disk" not in str(error.value)
+
+
+def test_every_reason_the_worker_gives_is_in_the_contract():
+    """The backend refuses a message with a code that the frozen schema does not know."""
+    source = "".join(path.read_text(encoding="utf-8") for path in Path(job.__file__).parent.glob("*.py"))
+    codes = set(re.findall(r'JobError\(\s*"([A-Z_]+)"', source))
+    schema = validator("beat.job.failed.v1").schema
+    assert codes and codes <= set(schema["properties"]["payload"]["properties"]["errorCode"]["enum"])

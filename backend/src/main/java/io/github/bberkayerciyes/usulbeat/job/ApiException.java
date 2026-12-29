@@ -50,35 +50,16 @@ class ApiException extends ErrorResponseException {
     return exception;
   }
 
-  static ApiException editNotFound() {
-    return new ApiException(
-        HttpStatus.NOT_FOUND, "EDIT_NOT_FOUND", "This beat was generated, not edited.");
-  }
-
-  static ApiException kitNotFound() {
-    return new ApiException(HttpStatus.NOT_FOUND, "KIT_NOT_FOUND", "There is no kit with this id.");
-  }
-
-  static ApiException beatNotReady(JobState state) {
-    return new ApiException(
-        HttpStatus.CONFLICT,
-        "BEAT_NOT_READY",
-        "The beat is %s. Only COMPLETED beats can be edited.".formatted(state));
-  }
-
-  static ApiException modelVersionChanged(String version) {
-    return new ApiException(
-        HttpStatus.CONFLICT,
-        "MODEL_VERSION_CHANGED",
-        "The beat was made by %s, which is not in use any more. An edit would change its sound."
-            .formatted(version));
-  }
-
   static ApiException artifactNotReady(JobState state) {
     return new ApiException(
         HttpStatus.CONFLICT,
         "ARTIFACT_NOT_READY",
         "The job is %s. Artifacts exist only for COMPLETED jobs.".formatted(state));
+  }
+
+  static ApiException noSuchArtifact() {
+    return new ApiException(
+        HttpStatus.NOT_FOUND, "ARTIFACT_NOT_FOUND", "This job has no file of that kind.");
   }
 
   static ApiException rangeNotSatisfiable(long size) {

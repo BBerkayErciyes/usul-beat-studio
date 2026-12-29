@@ -3,6 +3,7 @@ package io.github.bberkayerciyes.usulbeat;
 import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -43,7 +44,7 @@ public abstract class BackendTest {
   protected static final String SHA = "ab".repeat(32);
   protected static final String VALID =
       """
-      {"usulId": "roman-9-8-2223", "tempo": {"bpm": 110, "unit": "quarter"}, "seed": 7}
+      {"styleId": "dark-atmos-draft", "bpm": 144, "key": "F", "seed": 7}
       """;
 
   @Autowired protected RestTestClient client;
@@ -51,6 +52,8 @@ public abstract class BackendTest {
   @Autowired protected RabbitTemplate rabbit;
   @Autowired protected JsonMapper json;
   @Autowired private AmqpAdmin admin;
+
+  private final JsonMapper nullsKept = JsonMapper.builder().build();
 
   @BeforeEach
   void startEmpty() {
@@ -106,20 +109,25 @@ public abstract class BackendTest {
         Map.of("state", state, "attempt", attempt));
   }
 
+  /** A finished song: no second loop. */
   protected void sendCompleted(UUID messageId, UUID jobId, long midiSize, long wavSize) {
+    sendCompleted(messageId, jobId, midiSize, wavSize, null);
+  }
+
+  protected void sendCompleted(
+      UUID messageId, UUID jobId, long midiSize, long wavSize, Long loopSize) {
+    Map<String, Object> artifacts = new HashMap<>();
+    artifacts.put("midi", artifact(jobId, "beat.mid", "audio/midi", midiSize));
+    artifacts.put("wav", artifact(jobId, "beat.wav", "audio/wav", wavSize));
+    artifacts.put(
+        "loop", loopSize == null ? null : artifact(jobId, "loop.wav", "audio/wav", loopSize));
+    artifacts.put("stems", artifact(jobId, "stems.zip", "application/zip", 10));
     send(
-        "beat.job.completed.v1",
+        "beat.job.completed.v2",
         messageId,
         jobId,
         Map.of(
-            "seed",
-            7,
-            "modelVersion",
-            "rule-v1",
-            "artifacts",
-            Map.of(
-                "midi", artifact(jobId, "beat.mid", "audio/midi", midiSize),
-                "wav", artifact(jobId, "beat.wav", "audio/wav", wavSize))));
+            "seed", 7, "modelVersion", "song-v1", "bpm", 144, "key", "F", "artifacts", artifacts));
   }
 
   protected void sendFailed(UUID jobId, String code, String text) {
@@ -131,8 +139,9 @@ public abstract class BackendTest {
   }
 
   protected void send(String type, UUID messageId, UUID jobId, Map<String, ?> payload) {
+    // The mapper leaves out null values, and a loop that does not exist must be sent as null.
     byte[] body =
-        json.writeValueAsBytes(
+        nullsKept.writeValueAsBytes(
             Map.of(
                 "messageId",
                 messageId.toString(),

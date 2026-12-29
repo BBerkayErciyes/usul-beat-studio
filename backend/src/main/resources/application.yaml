@@ -69,10 +69,10 @@ springdoc:
 
 usul:
   jobs:
-    model-version: rule-v1
+    model-version: song-v1
     max-active: "${JOB_MAX_ACTIVE:20}"
     queued-timeout: "${JOB_QUEUED_TIMEOUT:30m}"
-    running-timeout: "${JOB_RUNNING_TIMEOUT:10m}"
+    running-timeout: "${JOB_RUNNING_TIMEOUT:20m}"
     watchdog-interval: 30s
     metrics-interval: 5s
     stream-heartbeat: 15s

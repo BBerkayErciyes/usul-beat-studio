@@ -62,7 +62,7 @@ class JobProcessor:
         if request.model_version != SONG_VERSION:
             raise JobError("INVALID_REQUEST", f"this worker is {SONG_VERSION}, not the requested version")
         if request.style_id not in OFFERED:
-            raise JobError("UNKNOWN_STYLE", "no style with this id")
+            raise JobError("INVALID_REQUEST", "there is no style with this id")
         try:
             style = load_style(request.style_id)
             check(request, style)

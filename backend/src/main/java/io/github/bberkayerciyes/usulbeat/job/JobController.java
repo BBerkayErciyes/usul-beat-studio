@@ -1,6 +1,5 @@
 package io.github.bberkayerciyes.usulbeat.job;
 
-import io.github.bberkayerciyes.usulbeat.messaging.BeatEdit;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -43,55 +42,19 @@ class JobController {
 
   @PostMapping
   @Operation(
-      summary = "Create a beat",
+      summary = "Make a song or a loop",
       description =
           "Returns at once. Follow the job with its event stream. A repeated Idempotency-Key with"
               + " the same request returns the first job.")
   @ApiResponse(responseCode = "202", description = "Accepted. Location is the job.")
-  @ApiResponse(
-      responseCode = "400",
-      description = "Invalid request, unknown usul, tempo, kit or drums")
+  @ApiResponse(responseCode = "400", description = "Invalid request, unknown style or tempo")
   @ApiResponse(responseCode = "422", description = "Idempotency-Key used with another request")
   @ApiResponse(responseCode = "429", description = "Too many active jobs")
   ResponseEntity<JobView> create(
       @Valid @RequestBody CreateJobRequest request,
       @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
     checkKey(idempotencyKey);
-    return accepted(
-        service.create(
-            request.parameters(), request.kit(), request.drums(), request.seed(), idempotencyKey));
-  }
-
-  @PostMapping("/{id}/edits")
-  @Operation(
-      summary = "Save an edited version of a beat as a new beat",
-      description =
-          "The original does not change. The new job renders the given events, nothing is"
-              + " generated. Without a kit it keeps the one of the original. Repeats and limits work as for a new beat.")
-  @ApiResponse(responseCode = "202", description = "Accepted. Location is the new job.")
-  @ApiResponse(responseCode = "400", description = "Events, sound controls or kit are not valid")
-  @ApiResponse(responseCode = "404", description = "There is no beat with this id")
-  @ApiResponse(
-      responseCode = "409",
-      description = "The beat is not completed, or another model version made it")
-  @ApiResponse(responseCode = "422", description = "Idempotency-Key used with another request")
-  @ApiResponse(responseCode = "429", description = "Too many active jobs")
-  ResponseEntity<JobView> edit(
-      @PathVariable UUID id,
-      @Valid @RequestBody BeatEdit request,
-      @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
-    checkKey(idempotencyKey);
-    return accepted(service.edit(id, request, idempotencyKey));
-  }
-
-  @GetMapping("/{id}/edit")
-  @Operation(
-      summary = "Get the events and sound controls that were saved for an edited beat",
-      description = "Exists for a failed job too, so it can be sent again.")
-  @ApiResponse(responseCode = "200", description = "What was sent")
-  @ApiResponse(responseCode = "404", description = "No such beat, or it was generated")
-  BeatEdit savedEdit(@PathVariable UUID id) {
-    return service.savedEdit(id);
+    return accepted(service.create(request.settings(), request.seed(), idempotencyKey));
   }
 
   private static void checkKey(String idempotencyKey) {
@@ -103,13 +66,15 @@ class JobController {
   }
 
   private ResponseEntity<JobView> accepted(Job job) {
-    return ResponseEntity.accepted().location(URI.create(PATH + "/" + job.id())).body(view(job));
+    return ResponseEntity.accepted()
+        .location(URI.create(PATH + "/" + job.id()))
+        .body(JobView.of(job));
   }
 
   @GetMapping("/{id}")
   @Operation(summary = "Get a job")
   JobView get(@PathVariable UUID id) {
-    return view(service.get(id));
+    return JobView.of(service.get(id));
   }
 
   @GetMapping
@@ -123,7 +88,7 @@ class JobController {
           "INVALID_PAGE", "page starts at 0 and size is 1 to " + MAX_PAGE_SIZE + ".");
     }
     long total = service.count(state);
-    List<JobView> items = service.list(state, page, size).stream().map(this::view).toList();
+    List<JobView> items = service.list(state, page, size).stream().map(JobView::of).toList();
     return new JobPage(items, page, size, total, (total + size - 1) / size);
   }
 
@@ -148,9 +113,5 @@ class JobController {
         // Proxies such as nginx would otherwise hold events back.
         .header("X-Accel-Buffering", "no")
         .body(streams.open(id));
-  }
-
-  private JobView view(Job job) {
-    return service.view(job);
   }
 }

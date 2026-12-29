@@ -9,17 +9,23 @@ import org.springframework.stereotype.Component;
 
 enum ArtifactType {
   @JsonProperty("midi")
-  MIDI("mid", "audio/midi"),
+  MIDI("beat.mid", "audio/midi"),
+  /** The song, or the loop if the job was a loop. */
   @JsonProperty("wav")
-  WAV("wav", "audio/wav"),
+  WAV("beat.wav", "audio/wav"),
+  /** The loop next to a song. */
+  @JsonProperty("loop")
+  LOOP("loop.wav", "audio/wav"),
+  @JsonProperty("stems")
+  STEMS("stems.zip", "application/zip"),
   @JsonProperty("metadata")
-  METADATA("json", "application/json");
+  METADATA("beat.json", "application/json");
 
-  private final String extension;
+  private final String stored;
   private final MediaType contentType;
 
-  ArtifactType(String extension, String contentType) {
-    this.extension = extension;
+  ArtifactType(String stored, String contentType) {
+    this.stored = stored;
     this.contentType = MediaType.parseMediaType(contentType);
   }
 
@@ -37,21 +43,44 @@ enum ArtifactType {
 
   /** Follows from the job id only, so a repeated job writes the same object. */
   String key(UUID jobId) {
-    return "jobs/" + jobId + "/beat." + extension;
+    return "jobs/" + jobId + "/" + stored;
   }
 
-  /** The name that the worker's command line gives the same beat. */
+  /** Metadata always exists. A loop job has no second loop, and usul beats have neither. */
+  boolean isOf(Job job) {
+    return switch (this) {
+      case MIDI, WAV, METADATA -> true;
+      case LOOP -> job.files().loop() != null;
+      case STEMS -> job.files().stems() != null;
+    };
+  }
+
   String fileName(Job job) {
-    JobParameters parameters = job.parameters();
-    // The seed names a generated beat, but many edits can start from it.
-    String edit = job.parentId() == null ? "" : "-edit-" + job.id().toString().substring(0, 8);
-    return "%s-%d-%s-seed%d%s.%s"
+    String extension = stored.substring(stored.lastIndexOf('.') + 1);
+    String part =
+        switch (this) {
+          case LOOP -> "-loop";
+          case STEMS -> "-stems";
+          default -> "";
+        };
+    if (job.usul() != null) {
+      return "%s-%d-%s-seed%d.%s"
+          .formatted(
+              job.usul().usulId(),
+              job.usul().bpm(),
+              job.usul().tempoUnit().toLowerCase(Locale.ROOT),
+              job.seed(),
+              extension);
+    }
+    SongSettings song = job.song();
+    return "%s-%dbpm-%s-seed%d-%s%s.%s"
         .formatted(
-            parameters.usulId(),
-            parameters.tempo().bpm(),
-            parameters.tempo().unit().label(),
+            song.styleId(),
+            song.bpm(),
+            song.key().replace("#", "sharp"),
             job.seed(),
-            edit,
+            song.length().value(),
+            part,
             extension);
   }
 

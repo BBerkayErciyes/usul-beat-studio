@@ -2,9 +2,6 @@ package io.github.bberkayerciyes.usulbeat.job;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.bberkayerciyes.usulbeat.catalog.Sound;
-import io.github.bberkayerciyes.usulbeat.catalog.Tempo;
-import io.github.bberkayerciyes.usulbeat.catalog.TempoUnit;
 import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent;
 import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent.StoredFile;
 import java.time.Instant;
@@ -20,7 +17,8 @@ class JobTransitionsTest {
   private static final Instant CREATED = Instant.parse("2026-01-15T10:00:00Z");
   private static final Instant NOW = CREATED.plusSeconds(10);
   private static final StoredFile FILE = new StoredFile(1, "ab");
-  private static final WorkerEvent COMPLETED = new WorkerEvent.Completed(ID, FILE, FILE);
+  private static final WorkerEvent COMPLETED =
+      new WorkerEvent.Completed(ID, 144, "F", FILE, FILE, null, FILE);
   private static final WorkerEvent FAILED = new WorkerEvent.Failed(ID, "STORAGE_FAILED", "text");
 
   @ParameterizedTest
@@ -57,7 +55,9 @@ class JobTransitionsTest {
     Job job = job(state, 1);
     Job completed = JobTransitions.apply(job, COMPLETED, NOW).orElseThrow();
     assertThat(completed.state()).isEqualTo(JobState.COMPLETED);
-    assertThat(completed.midi()).isEqualTo(FILE);
+    assertThat(completed.files()).isEqualTo(new Job.Files(FILE, FILE, null, FILE));
+    assertThat(completed.song().bpm()).isEqualTo(144);
+    assertThat(completed.song().key()).isEqualTo("F");
     assertThat(completed.finishedAt()).isEqualTo(NOW);
 
     Job failed = JobTransitions.apply(job, FAILED, NOW).orElseThrow();
@@ -99,16 +99,15 @@ class JobTransitionsTest {
   }
 
   private static Job job(JobState state, int attempt) {
-    var parameters =
-        new JobParameters("roman-9-8-2223", new Tempo(110, TempoUnit.QUARTER), 0.5, 0.4, 0.5);
-    Job queued =
-        Job.queued(
-            ID, parameters, new Sound("darbuka-deep", null), null, 7, "rule-v1", null, CREATED);
+    var song = new SongSettings("dark-atmos-draft", null, null, SongLength.TWO_MINUTES);
+    Job queued = Job.queued(ID, song, 7, "song-v1", CREATED);
     return switch (state) {
       case QUEUED -> queued;
       case GENERATING, RENDERING -> queued.progressedTo(state, attempt, CREATED);
       case COMPLETED ->
-          queued.progressedTo(JobState.RENDERING, attempt, CREATED).completedWith(FILE, FILE, NOW);
+          queued
+              .progressedTo(JobState.RENDERING, attempt, CREATED)
+              .completedWith(144, "F", new Job.Files(FILE, FILE, null, FILE), NOW);
       case FAILED ->
           queued.progressedTo(JobState.RENDERING, attempt, CREATED).failedWith("X", "x", NOW);
     };

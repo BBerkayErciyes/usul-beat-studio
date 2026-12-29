@@ -8,23 +8,19 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/usuls")
-@Tag(name = "usuls")
-class UsulController {
+@RequestMapping("/api/v1/styles")
+@Tag(name = "styles")
+class StyleController {
 
-  private final UsulCatalog catalog;
+  private final StyleCatalog catalog;
 
-  UsulController(UsulCatalog catalog) {
+  StyleController(StyleCatalog catalog) {
     this.catalog = catalog;
   }
 
   @GetMapping
-  @Operation(
-      summary = "List the playable usul templates",
-      description =
-          "The patterns come from published sources. verifiedByMusician says whether a musician has"
-              + " checked the template.")
-  Collection<Usul> list() {
+  @Operation(summary = "List the styles, with their tempo range")
+  Collection<Style> list() {
     return catalog.all();
   }
 }

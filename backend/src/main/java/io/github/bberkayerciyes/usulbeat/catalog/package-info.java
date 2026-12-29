@@ -1,4 +1,4 @@
-/** Usul templates that a job can use. */
+/** The styles that a job can use. */
 @ApplicationModule(allowedDependencies = {})
 package io.github.bberkayerciyes.usulbeat.catalog;
 

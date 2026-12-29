@@ -21,9 +21,9 @@ class WatchdogTest extends BackendTest {
     awaitState(running, "GENERATING");
     awaitState(fresh, "GENERATING");
 
-    // Older than the limit for a running job (10 minutes), but not for a queued one (30 minutes).
-    age(queued, 11);
-    age(running, 11);
+    // Older than the limit for a running job (20 minutes), but not for a queued one (30 minutes).
+    age(queued, 21);
+    age(running, 21);
     events.failStuckJobs();
     assertThat(job(queued).get("state").asString()).isEqualTo("QUEUED");
     assertThat(job(fresh).get("state").asString()).isEqualTo("GENERATING");
