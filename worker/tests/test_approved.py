@@ -22,9 +22,21 @@ import pytest
 from approved_items import digest_of_loop, digest_of_song, song_of
 
 from usul_worker.beat.arrange import LENGTHS, compose
+from usul_worker.beat.choice import with_choices
+from usul_worker.beat.writing import written_for
 from usul_worker.engine.dsp import SR
-from usul_worker.song_render import render_loop, render_song
+from usul_worker.song_render import render_hook_loop, render_loop, render_song
 from usul_worker.style_file import load_style
+
+# The seeds of the four written styles on the listening page of the tag rap-approved-4. All other seeds of these
+# styles may change. Their texture was crackle, which was turned down, so it is not compared.
+HEARD = {
+    "drill-draft": (1, 2, 3),
+    "boom-bap-draft": (1, 2),
+    "melodic-trap-draft": (1, 2, 3, 4),
+    "memphis-phonk-draft": (1, 2, 3),
+}
+TEXTURE = ("groan", "vinyl", "haze")
 
 DATA = Path(__file__).with_name("data")
 APPROVED = DATA / "approved.json"
@@ -110,3 +122,20 @@ def test_every_seed_of_an_approved_style_gives_the_same_notes(style, length):
 def test_the_audio_of_an_approved_song_is_the_same(style, seed):
     loaded = load_style(STYLES[style])
     check(f"song {style}-{seed}", "audio", cells(render_song(loaded, song_of(loaded, seed)).mix).tolist())
+
+
+@pytest.mark.parametrize("style_id", HEARD)
+def test_the_notes_of_a_heard_seed_are_the_same(style_id):
+    loaded = load_style(style_id)
+    for seed in HEARD[style_id]:
+        of = written_for(loaded, seed)
+        songs = [digest_of_song(of, compose(loaded, seed, length), TEXTURE) for length in LENGTHS]
+        check(f"heard {style_id}-{seed}", "notes", hashlib.sha256(repr(songs).encode()).hexdigest())
+
+
+@pytest.mark.skipif(not os.environ.get("APPROVED_SONGS"), reason="renders for a minute, set APPROVED_SONGS=1")
+@pytest.mark.parametrize(("style_id", "seed"), [(name, seed) for name in HEARD for seed in HEARD[name]])
+def test_the_audio_of_a_heard_seed_is_the_same(style_id, seed):
+    loaded = load_style(style_id)
+    song = with_choices(compose(loaded, seed, "loop"), loaded, {"texture": "off"})
+    check(f"heard {style_id}-{seed}", "audio", cells(render_hook_loop(loaded, song)).tolist())
