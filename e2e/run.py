@@ -80,7 +80,9 @@ class Stack:
         self, path: str, body: dict | None = None, headers: dict | None = None, method: str | None = None
     ):
         data = None if body is None else json.dumps(body).encode()
-        request = Request(self.api + path, data, {"Content-Type": "application/json"} | (headers or {}))
+        request = Request(
+            self.api + path, data, {"Content-Type": "application/json"} | (headers or {}), method=method
+        )
         with urlopen(request, timeout=60) as response:
             return response.status, response.headers, response.read()
 
@@ -314,7 +316,9 @@ def duplicate(stack: Stack) -> str:
     stack.publish(job["id"], REQUESTED, body)
 
     def done() -> int:
-        return sum("Done: completed" in line for line in stack.worker_log(job["id"]))
+        return sum(
+            line.endswith(": completed") and "Done after" in line for line in stack.worker_log(job["id"])
+        )
 
     wait_until(lambda: done() == 2, "both deliveries are handled")
     wait_until(lambda: stack.queue_length("usul.backend.events") == 0, "events are handled")

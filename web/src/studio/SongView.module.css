@@ -3,7 +3,8 @@
   align-content: start;
   gap: 22px;
   min-width: 0;
-  padding: 24px 24px 32px;
+  /* Below the languages. */
+  padding: 64px 24px 32px;
   background: var(--brass);
 }
 
