@@ -12,6 +12,9 @@ from usul_worker.beat.rap import BARS, DRUMS, RHYTHM, Beat, generate, roll_notes
 from usul_worker.beat.song import BAR, STEP, Loop, Note
 from usul_worker.beat.style import Entry, Gap, Roll, Section, Style
 
+# The lengths a song can have: a loop of the hook, or a full song of about this many minutes.
+LENGTHS = ("loop", "2min", "3min", "4min")
+
 # The roll that leads out of a section.
 FILL = Roll(every=40, steps=4, velocity=(60, 116), tune=(-3, 4))
 # The snare that builds up to a hook: 16th notes, then 32nds, louder and higher.
@@ -129,13 +132,16 @@ def _gaps(section: Section, entry: Entry) -> tuple[Gap, ...]:
     return gaps
 
 
-def _part(style: Style, seed: int, entry: Entry, start: int, take: int) -> Part:
+def _part(
+    style: Style, seed: int, entry: Entry, start: int, take: int, bpm: int | None, tonic: int | None
+) -> Part:
     """`take` counts how often this section has been played: a verse gets other rolls every time."""
     section = style.sections[entry.section]
     switched = section.other_groove
     as_hook = entry.section == "hook" or section.like_hook
+    first = section.beats_from + 2 * take + 1
     blocks = [
-        generate(style, seed, switched=switched, block=0 if as_hook else 2 * take + number + 1)
+        generate(style, seed, switched=switched, block=0 if as_hook else first + number, bpm=bpm, tonic=tonic)
         for number in range((section.bars + BARS - 1) // BARS)
     ]
     tracks: dict[str, list[Note]] = {}
@@ -207,14 +213,23 @@ def _answers(notes: list[Note], bars: tuple[int, ...]) -> tuple[Note, ...]:
     )
 
 
-def compose(style: Style, seed: int) -> Song:
+def compose(
+    style: Style, seed: int, length: str = "2min", *, bpm: int | None = None, tonic: int | None = None
+) -> Song:
+    """A loop is the hook alone, without what leads into or out of it. `bpm` and `tonic` replace what the
+    seed would give and leave the rhythm as it is.
+    """
+    if length == "loop":
+        arrangement: tuple[Entry, ...] = (Entry("hook"),)
+    else:
+        arrangement = style.arrangement if length == "2min" else style.longer[length]
     parts, start, takes = [], 0, {}
-    for entry in style.arrangement:
+    for entry in arrangement:
         take = takes.get(entry.section, 0)
         takes[entry.section] = take + 1
-        parts.append(_part(style, seed, entry, start, take))
+        parts.append(_part(style, seed, entry, start, take, bpm, tonic))
         start += style.sections[entry.section].bars
-    hook = generate(style, seed)
+    hook = generate(style, seed, bpm=bpm, tonic=tonic)
     pad = style.pads[int(stream(style, seed, "pad").random() * len(style.pads))] if style.pads else ""
     motif = motif_of(style, seed, style.grooves[hook.groove].colour)
     return Song(hook, pad, motif, tuple(parts))

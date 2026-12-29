@@ -22,3 +22,8 @@ sections:
   hook: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, choir, groan] }
   verse: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings] }
   outro: { tracks: [kick, snare, hats, "808", pad, atmosphere, melody, strings, choir] }
+  verse_b: { tracks: [kick, snare, hats, percussion, "808", atmosphere, melody, strings] }
+  verse_c: { tracks: [kick, snare, hats, "808", pad, atmosphere, melody, strings] }
+  hook_open: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, choir, groan] }
+  hook_bare: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, groan] }
+  break: { tracks: [hats, pad, atmosphere, melody, strings, choir] }
