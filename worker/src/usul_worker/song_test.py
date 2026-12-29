@@ -1,7 +1,7 @@
 """`usul-beat song-test`: full songs of both styles and rhythm loops to judge how much seeds differ."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +17,8 @@ from usul_worker.style_file import load_style
 from usul_worker.wav import encode_wav
 
 STYLES = {"dark": "dark-atmos-draft", "hard": "hard-weight-draft"}
-SONG_SEEDS = (1, 2, 3)
+# Seed 4 of hard plays the groove of direction A as it was heard.
+SONG_SEEDS = {"dark": (1, 2, 3), "hard": (1, 2, 4)}
 LOOP_SEEDS = (1, 2, 3, 4, 5, 6)
 LOOP_ROUNDS = 2
 
@@ -66,7 +67,7 @@ def _match(audio: dict[str, np.ndarray], parts: dict[str, slice]) -> None:
 def write_song_test(
     directory: Path,
     styles: Sequence[str] = tuple(STYLES),
-    song_seeds: Sequence[int] = SONG_SEEDS,
+    song_seeds: Mapping[str, Sequence[int]] = SONG_SEEDS,
     loop_seeds: Sequence[int] = LOOP_SEEDS,
 ) -> str:
     """Writes the files and returns the measurements."""
@@ -77,7 +78,7 @@ def write_song_test(
     lines = []
     for short in styles:
         style = load_style(STYLES[short])
-        for seed in song_seeds:
+        for seed in song_seeds[short]:
             name = f"{short}-song-{seed}"
             song = compose(style, seed)
             rendered = render_song(style, song)
