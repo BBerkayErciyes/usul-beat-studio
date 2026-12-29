@@ -85,8 +85,22 @@ def lfo(length: int, periods: int, low: float, high: float, start: float = 0.0) 
 # 808
 
 
-def bass(notes: Sequence[Note], length: int, per_tick: float, *, drive: float, top_hz: float) -> np.ndarray:
-    """One voice. A slide note continues the phrase before it: same oscillator, no new attack."""
+def bass(
+    notes: Sequence[Note],
+    length: int,
+    per_tick: float,
+    *,
+    drive: float,
+    top_hz: float,
+    decay: float = 0.9,
+    sustain: float = 0.55,
+    drop: float = 0.9,
+    glide_seconds: float = 0.09,
+) -> np.ndarray:
+    """One voice. A slide note continues the phrase before it: same oscillator, no new attack.
+
+    The level falls with `decay` seconds towards `sustain`. `drop` is how far above its note the pitch starts.
+    """
     phrases: list[list[Note]] = []
     for note in sorted(notes):
         if note.slide and phrases:
@@ -106,16 +120,16 @@ def bass(notes: Sequence[Note], length: int, per_tick: float, *, drive: float, t
         pitch = np.full(total, float(phrase[0].pitch))
         for before, note in pairwise(phrase):
             at = span(note, per_tick)[0] - start
-            glide = min(dsp.frames(0.09), total - at)
+            glide = min(dsp.frames(glide_seconds), total - at)
             pitch[at:] = note.pitch
             pitch[at : at + glide] = before.pitch + (note.pitch - before.pitch) * (
                 (1 - np.cos(np.linspace(0, np.pi, glide))) / 2
             )
         time = times(total)
         # A short drop from above gives the start its edge.
-        phase = 2 * np.pi * cycles(hz(pitch) * (1 + 0.9 * np.exp(-time / 0.007)))
+        phase = 2 * np.pi * cycles(hz(pitch) * (1 + drop * np.exp(-time / 0.007)))
         tone = np.sin(phase) + 0.1 * np.sin(2 * phase)
-        envelope = dsp.ramps(total, 0.004, release / SR) * (0.55 + 0.45 * np.exp(-time / 0.9))
+        envelope = dsp.ramps(total, 0.004, release / SR) * (sustain + (1 - sustain) * np.exp(-time / decay))
         dsp.add(result, start, tone * envelope * level(phrase[0]) ** 0.5)
 
     bias = 0.12
@@ -372,6 +386,21 @@ def impact(seconds: float = 1.6) -> np.ndarray:
     return dsp.stereo(np.tanh(2.5 * boom) * dsp.ramps(total, 0.002, 0.2))
 
 
+def riser(seconds: float, pitch: int) -> np.ndarray:
+    """Saws that climb an octave and open up, to lead into a section. No noise."""
+    total = dsp.frames(seconds)
+    part = np.arange(total) / total
+    result = np.zeros((total, 2))
+    for cent, pan, start in ((-12, -0.8, 0.0), (0, 0.0, 0.3), (13, 0.8, 0.6)):
+        frequency = hz(pitch + cent / 100) * 2 ** (part**2)
+        result += dsp.stereo(wave("saw", frequency, start), pan)
+    dull = dsp.filtered_once(result, dsp.low_pass(350), tail=0)
+    bright = dsp.filtered_once(result, dsp.low_pass(3200), tail=0)
+    result = dull + (bright - dull) * (part**3)[:, None]
+    result *= (part**2 * dsp.ramps(total, 0, 0.02))[:, None]
+    return result / np.abs(result).max()
+
+
 # Synthesized drums
 
 # Hz at the end, Hz of the drop above it, seconds of the drop and of the decay, saturation, click level.
@@ -380,6 +409,9 @@ KICKS = {
     "kick-deep": (46, 120, 0.030, 0.17, 1.5, 0.07),
     "kick-punch": (60, 190, 0.014, 0.10, 2.2, 0.20),
     "kick-long": (50, 100, 0.022, 0.24, 1.8, 0.10),
+    "kick-knock": (84, 260, 0.008, 0.045, 2.6, 0.40),
+    "kick-boom": (40, 75, 0.045, 0.40, 1.3, 0.0),
+    "kick-crunch": (56, 170, 0.020, 0.13, 6.0, 0.28),
 }
 # Hz of the body, Hz of its drop, its decay, level of the rattle, its band, its decay.
 SNARES = {
@@ -387,6 +419,7 @@ SNARES = {
     "snare-low": (160, 50, 0.080, 0.50, 900, 7000, 0.11),
     "snare-tight": (215, 70, 0.040, 0.60, 1800, 9500, 0.055),
     "snare-crisp": (195, 60, 0.050, 0.80, 2500, 11000, 0.10),
+    "snare-fat": (128, 45, 0.140, 0.90, 400, 4200, 0.19),
 }
 # Seconds, decay, high pass, low pass or 0, factor on the frequencies of the six oscillators.
 HATS = {
@@ -396,6 +429,8 @@ HATS = {
     "hat-grain": (0.10, 0.025, 7000, 0, 1.35),
     "hat-dark": (0.09, 0.022, 7000, 9500, 1.0),
     "hat-open-modular": (0.35, 0.12, 7000, 0, 1.0),
+    "hat-tick": (0.025, 0.004, 10000, 0, 1.9),
+    "hat-wash": (0.28, 0.085, 4000, 8000, 0.7),
 }
 
 
@@ -429,6 +464,18 @@ def synth_drum(sound: str) -> np.ndarray:
         band = dsp.band_pass(900, 1.2) if sound == "clank" else dsp.high_pass(2500)
         mono = np.tanh(2 * dsp.filtered_once(metallic, band, tail=0))
         mono = mono * np.exp(-time / (0.07 if sound == "clank" else 0.007))
+    elif sound == "rim":  # A stick on the rim: two short high tones and a click.
+        total = dsp.frames(0.08)
+        time = times(total)
+        mono = np.sin(2 * np.pi * 810 * time) * np.exp(-time / 0.016)
+        mono += 0.7 * np.sin(2 * np.pi * 1720 * time) * np.exp(-time / 0.008)
+        click = dsp.filtered_once(_noise(sound, total) * np.exp(-time / 0.0008), dsp.high_pass(2000), tail=0)
+        mono = np.tanh(1.5 * (mono + 0.3 * click))
+    elif sound == "wood":  # A wood block.
+        total = dsp.frames(0.12)
+        time = times(total)
+        mono = np.sin(2 * np.pi * 1180 * time) * np.exp(-time / 0.022)
+        mono += 0.45 * np.sin(2 * np.pi * 2870 * time) * np.exp(-time / 0.009)
     elif kind == "kick":
         bottom, drop, drop_time, decay, drive, clicking = KICKS[sound]
         total = dsp.frames(max(0.45, 3.5 * decay))

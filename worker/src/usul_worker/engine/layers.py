@@ -121,9 +121,13 @@ def percussion(kit: Mapping[str, str], *, send: float = 0.25) -> Layer:
 # 808
 
 
-def bass(drive: float, top_hz: float) -> Layer:
+def bass(drive: float, top_hz: float, **shape: float) -> Layer:
+    """`shape`: decay, sustain, drop and glide_seconds of `synth.bass`."""
+
     def play(studio: Studio) -> np.ndarray:
-        voice = synth.bass(studio.notes("808"), studio.length, studio.per_tick, drive=drive, top_hz=top_hz)
+        voice = synth.bass(
+            studio.notes("808"), studio.length, studio.per_tick, drive=drive, top_hz=top_hz, **shape
+        )
         return studio.ducked(dsp.stereo(voice), "kick", **BASS_DUCK)
 
     return play
@@ -139,6 +143,11 @@ def _bed(studio: Studio, dry: np.ndarray, low_hz: float, send: float) -> np.ndar
 
 def warm_pad(studio: Studio) -> np.ndarray:
     return _bed(studio, synth.pad_warm(studio.notes("pad"), studio.length, studio.per_tick), 200, 0.45)
+
+
+def choir_pad(studio: Studio) -> np.ndarray:
+    """The dark choir of the sound test as a pad."""
+    return _bed(studio, synth.choir(studio.notes("pad"), studio.length, studio.per_tick), 200, 0.6)
 
 
 def drone(studio: Studio) -> np.ndarray:

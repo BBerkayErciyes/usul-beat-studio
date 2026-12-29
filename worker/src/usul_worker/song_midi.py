@@ -15,13 +15,23 @@ from usul_worker.beat.song import GRID, Loop, Note
 
 PERCUSSION = 9
 DRUM_TRACKS = ("kick", "snare", "hats", "percussion")
-DRUM_NOTES = {"kick": 36, "snap": 37, "snare": 38, "clap": 39, "closed_hat": 42, "open_hat": 46, "clank": 56}
+DRUM_NOTES = {
+    "kick": 36,
+    "snap": 37,
+    "snare": 38,
+    "clap": 39,
+    "closed_hat": 42,
+    "open_hat": 46,
+    "clank": 56,
+    "rim": 37,
+    "wood": 76,
+}
 # Track name: channel, General MIDI program counted from 0.
 INSTRUMENTS = {
     "808": (0, 38),
     "pad": (1, 89),
     "atmosphere": (2, 95),
-    "melody": (3, 0),
+    "melody": (3, 10),
     "counter": (4, 73),
     "octave": (5, 0),
     "pluck": (6, 24),
