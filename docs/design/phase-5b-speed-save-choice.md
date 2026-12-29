@@ -65,10 +65,11 @@ from the click to the state in the page. One run each, so differences of a few s
 | Loop of a 2 minute song can be played | with the song, 125 s | 5 s |
 | 2 minute song | 125 s, with stems | 37 s |
 | The same song with another kick | 125 s | 19 s, its loop 3 s |
+| 4 minute song, rich style, seed 2137474740 | 380 s, with stems | 137 s, its loop 8 s |
 | Stems, when asked for | in every song | 33 s |
 | Only a loop | 9 s, with stems | 4 s (hard style) |
 
-Before this change, songs of 2 minutes that were made in daily use took 144 to 245 s, and one of 4 minutes 380 s.
+Before this change, songs of 2 minutes that were made in daily use took 144 to 245 s. The rich style has more layers since then.
 
 - Every instrument was rendered twice, once for the song and once for the stems. Now it is one piece that both read.
 - Four processes are the default. Six were slower (47 s against 36 s for the engine alone): memory is the limit, not cores.

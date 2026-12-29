@@ -25,8 +25,8 @@ Run the full system, needs only Docker:
 docker compose --profile app up -d --build --wait
 ```
 
-The studio is then at http://127.0.0.1:15173. A loop takes some seconds, a song of 2 minutes about 3 minutes and one of
-4 minutes about 5 minutes on a laptop, most of it for the stems.
+The studio is then at http://127.0.0.1:15173. On a laptop the loop of a song can be played after 5 to 10
+seconds, a song of 2 minutes takes about 40 seconds and one of 4 minutes about 2 minutes. Changing one layer is faster.
 
 ## How it is made
 
