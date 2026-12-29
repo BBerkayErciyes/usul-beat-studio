@@ -54,3 +54,24 @@ Ten layers: kick, snare and clap, hats, 808, pad, atmosphere, melody, counter me
 ## Not in this step
 
 Volumes, editing notes, accounts, saving stems, saving in the static demo. The demo gets the layer choices.
+
+## Results
+
+Measured on 2026-12-29 through the running studio on the same laptop (16 threads, Docker with 7.4 GB), dark style, seed 3,
+from the click to the state in the page. One run each, so differences of a few seconds mean nothing.
+
+| | Before | After |
+| --- | --- | --- |
+| Loop of a 2 minute song can be played | with the song, 125 s | 5 s |
+| 2 minute song | 125 s, with stems | 37 s |
+| The same song with another kick | 125 s | 19 s, its loop 3 s |
+| Stems, when asked for | in every song | 33 s |
+| Only a loop | 9 s, with stems | 4 s (hard style) |
+
+Before this change, songs of 2 minutes that were made in daily use took 144 to 245 s, and one of 4 minutes 380 s.
+
+- Every instrument was rendered twice, once for the song and once for the stems. Now it is one piece that both read.
+- Four processes are the default. Six were slower (47 s against 36 s for the engine alone): memory is the limit, not cores.
+- The samples are the same bit for bit as with the engine before, on the same platform. `tests/test_team.py` compares the
+  processes with a single one, `tests/test_approved.py` holds the approved songs.
+- The pieces of one song take about 370 MB, so the cache of 2 GB holds about five songs.

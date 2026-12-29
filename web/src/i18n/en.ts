@@ -159,7 +159,6 @@ export const en = {
   noRecent: 'Your songs will be listed here.',
   open: 'Open',
   reuse: 'Use these settings',
-  reuseOf: (song: string) => `Use the settings of ${song}`,
   earlierBeat: 'Beat of the earlier usul studio',
   code: (code: string) => `Code: ${code}`,
 

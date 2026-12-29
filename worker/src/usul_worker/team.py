@@ -4,6 +4,7 @@ The folder is a cache: its files can be deleted at any time and cost only the ti
 named after the code and the sounds that made them, so a change of the engine never finds old audio.
 """
 
+import contextlib
 import hashlib
 import logging
 import multiprocessing
@@ -72,7 +73,8 @@ class PieceStore:
             draft.replace(path)
         except OSError as error:
             LOG.warning("A piece could not be kept: %s", type(error).__name__)
-            draft.unlink(missing_ok=True)
+            with contextlib.suppress(OSError):
+                draft.unlink(missing_ok=True)
 
     def trim(self, limit: int) -> None:
         """Deletes the pieces that were not used for the longest time until `limit` bytes are left."""

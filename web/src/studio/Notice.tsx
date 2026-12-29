@@ -8,7 +8,7 @@ export function Notice({ message, children }: { message: Message; children?: Rea
   const t = useTexts()
   return (
     <div className={styles.notice} role="alert">
-      <h3>{message.title}</h3>
+      <h2>{message.title}</h2>
       <p>{message.text}</p>
       {message.code && <p className={styles.code}>{t.code(message.code)}</p>}
       {children && <div className={styles.actions}>{children}</div>}

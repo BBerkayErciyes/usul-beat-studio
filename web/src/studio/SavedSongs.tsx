@@ -86,7 +86,7 @@ function Item({ song, library, catalog, player, onReuse }: Props & { song: Saved
           </a>
         ))}
         {form && (
-          <button type="button" className="link" aria-label={t.reuseOf(label)} onClick={() => onReuse(form)}>
+          <button type="button" className="link" aria-label={`${t.settings}: ${label}`} onClick={() => onReuse(form)}>
             {t.settings}
           </button>
         )}

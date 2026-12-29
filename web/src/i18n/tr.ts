@@ -160,7 +160,6 @@ export const tr: Texts = {
   noRecent: 'Şarkıların burada listelenecek.',
   open: 'Aç',
   reuse: 'Bu ayarları kullan',
-  reuseOf: (song) => `${song} ayarlarını kullan`,
   earlierBeat: 'Eski usul stüdyosundan beat',
   code: (code) => `Kod: ${code}`,
 
