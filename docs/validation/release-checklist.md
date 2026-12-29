@@ -168,5 +168,5 @@ Yayın listesinden ayrı: rap stüdyosunun sonraki fazları buna bağlı. `cd wo
 açılır (depoda değil). Cevapları oradaki düğmeyle kopyala.
 
 - 1. tur (2026-12-28): dark olur, hard olmaz. Ayrıntı: docs/design/rap-beat-maker.md.
-- 2. tur sonucu: ______
-- Faz 2, dark ritim üreticisi: `uv run usul-beat rhythm` 8 beat yazar, sayfa onları da gösterir. Sonuç: ______
+- 2. tur (2026-12-29): dark ana döngü iyi, hiçbir yerde gürültü yok. Hard'da üç yön de çok iyi, seçilen A.
+- Faz 2, dark ritim üreticisi: `uv run usul-beat rhythm` 8 beat yazar, sayfa onları da gösterir. Sonuç (2026-12-29): ritim onaylandı (7 seed "çok iyi", 1 "iyi"), ama 8 seed birbirine çok benziyor.

@@ -402,12 +402,15 @@ patches, 4 pad and 6 lead patches.
 
 Every phase ends with audio files to listen to. The next one starts after approval.
 
+Order changed on 2026-12-29: song structure (phase 4) is built before chords and melody (phase 3). The numbers keep
+their meaning, the rows are in the order of work.
+
 | Phase | Content | Layers that arrive | You listen to |
 | --- | --- | --- | --- |
 | 1. Sound test | engine core; one hand-written 8 bar loop per style; CC0 drums, synth 808 with slides, hat rolls, pad, atmosphere, main and counter melody, texture, transitions; reverb, delay, sidechain, limiter; render time in a real browser | a first version of every layer | per style: a loop with all layers, its stems and MIDI; variants that change one thing each: sampled or synthesized drums, 808 saturation, pad, melody sound |
 | 2. Rhythm generator | style file v1, drum cells, rolls, 808 follow, keys, seed streams, variety test for rhythm and sound | drums and 808 final | 8 seeds per style |
-| 3. Harmony | progressions, pads, motif and counter melody, voice room | pad, atmosphere, main and counter melody | 8 seeds per style, one with your rough vocal |
 | 4. Song | sections, arrangement, transitions, beat switch, textures, full song export | texture, transitions | 4 full songs per style |
+| 3. Harmony | progressions, pads, motif and counter melody, voice room | pad, atmosphere, main and counter melody | 8 seeds per style, one with your rough vocal |
 | 5. Studio | contracts, backend, worker, create, play, download with stems, demo; the usul path is removed | | songs made in the studio, compared with phase 4 files |
 | 6. Editor | section editing, grid and piano roll, mute, solo, new take | | a beat you edited yourself |
 | 7. Darbuka | toggle, thinning, tuning, mix, full and half rate | darbuka | 4 songs per style with and without |
@@ -484,7 +487,7 @@ Heard on 2026-12-28.
 
 ### Round 2
 
-Built on 2026-12-29. **Nobody has listened to it.**
+Built on 2026-12-29. Heard the same day, see below.
 
 - Both styles use computed drums. The texture layer is off. Stems without drums or cymbals carry no noise: the air
   noise of the atmosphere, the breath counter melody and the noise risers are gone, and a test looks for flat spectra.
@@ -499,7 +502,7 @@ Built on 2026-12-29. **Nobody has listened to it.**
 
 ### Phase 2, what was built (dark only)
 
-Built on 2026-12-29. **Nobody has listened to it.** Hard waits until its sound is approved.
+Built on 2026-12-29. Heard the same day, see below.
 
 - `styles/dark-atmos-draft.yaml` with `styles/schema/style.v1.schema.json`. Format 1 holds what phase 2 uses: tempo,
   harmonic minor, the chord roots, kick cells, turns, snare pickups, hi-hat pulses and rolls, 808 rules, sound pools
@@ -528,6 +531,21 @@ The user was away. Each took the option that is easiest to undo.
 | Melody of the 8 seeds, before phase 3 | The hand-written one in every seed, plus a version with drums and 808 only |
 | Variety criterion without chords and motifs | At least 3 of key, tempo, rhythm, sounds |
 | Variety of pads and leads | None: only the chosen pad and piano are used |
+
+### Round 2 and the dark seeds, what the user said
+
+Heard on 2026-12-29.
+
+- Dark rhythm alone: 7 of 8 seeds "very good", one "good". **The rhythm is approved.**
+- All 8 seeds sound alike, like faster versions of each other. The variety test passes, so it measures the wrong thing.
+- With all layers the seeds sound like background or game music. The support layers (answering melody, octave, pluck)
+  add nothing and keep that character. The bell melody is preferred to the piano.
+- Dark main loop: good, no noise anywhere.
+- Hard: all three directions are very good, **A is chosen.**
+- Both styles: a long version needs transitions instead of the same loop all the way.
+
+Decided: the bell plays the dark melody, sparse, in short phrases with rests. The piano and the three support layers
+leave. Hard gets a rhythm generator in direction A. Full songs come next.
 
 ## 8. Risks and answers
 
