@@ -75,7 +75,7 @@ def test_the_midi_file_holds_the_whole_song():
 @pytest.fixture(scope="module")
 def rendered():
     song = compose(load_style("hard-weight-draft"), 1)
-    return song, render_song(load_style("hard-weight-draft"), song)
+    return song, render_song(load_style("hard-weight-draft"), song, backing=True)
 
 
 def test_a_song_is_clean(rendered):

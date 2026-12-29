@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import usul_worker
+from usul_worker.beat.choice import LAYERS
 from usul_worker.engine.sounds import SOUNDS
 from usul_worker.song_job import SONG_VERSION
 from usul_worker.style_file import OFFERED, load_style, style_data
@@ -26,6 +27,7 @@ MODULES = [
     "engine",
     "filters.py",
     "loudness.py",
+    "pieces.py",
     "pitch.py",
     "song_job.py",
     "song_midi.py",
@@ -77,6 +79,7 @@ def page_data() -> dict[str, Any]:
                 "name": style.name,
                 "tempo": {"min": style.tempo[0], "max": style.tempo[1]},
                 "mode": style.mode,
+                "layers": [{"id": layer, "sounds": list(style.choices.get(layer, ()))} for layer in LAYERS],
             }
             for style in styles
         ],

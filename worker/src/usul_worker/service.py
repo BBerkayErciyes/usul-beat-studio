@@ -10,6 +10,7 @@ import signal
 import sys
 import threading
 import time
+from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
 
@@ -19,10 +20,19 @@ from prometheus_client import start_http_server
 
 from usul_worker import metrics
 from usul_worker.config import Settings
+from usul_worker.engine import dsp
 from usul_worker.job import JobError, JobProcessor, Maker, SongStore
-from usul_worker.messages import Event, InvalidMessageError, failed, read_request
-from usul_worker.song_job import SONG_VERSION, make_song
+from usul_worker.messages import (
+    Event,
+    InvalidMessageError,
+    StemsRequest,
+    failed,
+    read_request,
+    stems_finished,
+)
+from usul_worker.song_job import SONG_VERSION, SongMaker
 from usul_worker.storage import S3Store
+from usul_worker.team import Team
 
 LOG = logging.getLogger(__name__)
 
@@ -102,10 +112,17 @@ class Current:
 
 
 class Service:
-    def __init__(self, settings: Settings, store: SongStore, maker: Maker = make_song) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        store: SongStore,
+        maker: Maker,
+        after_job: Callable[[], None] = lambda: None,
+    ) -> None:
         self._settings = settings
         self._store = store
         self._maker = maker
+        self._after_job = after_job
         self._stop = threading.Event()
         self._current: Current | None = None
 
@@ -217,11 +234,19 @@ class Service:
             channel.basic_reject(tag, requeue=False)
             return "rejected"
 
-        _job_id.set(request.job_id)
-        LOG.info("Attempt %d: %s, %s, seed %d", attempt, request.style_id, request.length, request.seed)
+        wants_stems = isinstance(request, StemsRequest)
+        song = request.song if isinstance(request, StemsRequest) else request
+        _job_id.set(song.job_id)
+        what = "stems of " if wants_stems else ""
+        LOG.info("Attempt %d: %s%s, %s, seed %d", attempt, what, song.style_id, song.length, song.seed)
+        started = time.monotonic()
         try:
             try:
-                JobProcessor(self._store, publisher.publish, self._maker).process(request, attempt)
+                processor = JobProcessor(self._store, publisher.publish, self._maker)
+                if isinstance(request, StemsRequest):
+                    processor.process_stems(request)
+                else:
+                    processor.process(request, attempt)
                 outcome = "completed"
             except JobError as error:
                 LOG.warning(
@@ -231,14 +256,19 @@ class Service:
                     # basic.reject counts towards the delivery limit, and the queue delays the message.
                     channel.basic_reject(tag, requeue=True)
                     return "retried"
-                publisher.publish(failed(request.job_id, error.code, str(error), attempt))
+                publisher.publish(
+                    stems_finished(request, None, error.code)
+                    if isinstance(request, StemsRequest)
+                    else failed(request.job_id, error.code, str(error), attempt)
+                )
                 outcome = "failed"
         except PublishError as error:
             LOG.warning("%s, the message goes back to the queue", error)
             channel.basic_reject(tag, requeue=True)
             return "retried"
         channel.basic_ack(tag)
-        LOG.info("Done: %s", outcome)
+        LOG.info("Done after %.1f s: %s", time.monotonic() - started, outcome)
+        self._after_job()
         return outcome
 
 
@@ -263,11 +293,15 @@ def configure_logging() -> None:
 def main() -> None:
     configure_logging()
     settings = Settings()
-    service = Service(settings, S3Store(settings))
+    dsp.threads = 3
+    team = Team(settings.worker_pieces_dir, settings.worker_processes, settings.worker_pieces_mb * 1_000_000)
+    service = Service(settings, S3Store(settings), SongMaker(team), team.trim)
     signal.signal(signal.SIGTERM, service.stop)
     signal.signal(signal.SIGINT, service.stop)
     start_http_server(settings.worker_metrics_port, settings.worker_metrics_host)
+    team.start()
     service.run()
+    team.close()
 
 
 if __name__ == "__main__":

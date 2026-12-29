@@ -239,6 +239,19 @@ patches:
 
 pads: [pad-warm, pad-choir]
 
+# What a user can choose for each layer instead of what the seed gives. A choice changes no other layer.
+choices:
+  kick: [kick-round, kick-deep, kick-punch, kick-long, kick-knock, kick-boom, kick-crunch, kick-slam]
+  snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, clap-1, clap-wide]
+  hats: [hat-short, hat-silk, hat-thin, hat-grain, hat-dark, hat-tick, hat-wash]
+  "808": [warm-hard, round, gritty, dark, growl, sub-clean, pluck, knock]
+  pad: [pad-warm, pad-choir]
+  atmosphere: [drone, growl]
+  melody: [bell, piano, brass, strings, chant, toll]
+  counter: [glass, pluck]
+  texture: [groan, vinyl]
+  transitions: [swells, impacts]
+
 # Hand-written for this project. [bar, step, steps, MIDI note] over eight bars, in F harmonic minor.
 music:
   main:
@@ -260,7 +273,7 @@ music:
 # Loudness of each stem in the hook before the master, in LUFS. It sets the balance.
 mix:
   hall_seconds: 3.4
-  lufs: { kick: -16, snare: -17.5, hats: -27, percussion: -30, "808": -15, pad: -24, atmosphere: -31, melody: -21, strings: -26, horns: -27 }
+  lufs: { kick: -16, snare: -17.5, hats: -27, percussion: -30, "808": -15, pad: -24, atmosphere: -31, melody: -21, strings: -26, horns: -27, brass: -21, piano: -20, chant: -21, toll: -21, counter: -27, pluck: -27, growl: -28, groan: -27, vinyl: -38 }
 
 sections:
   intro: { bars: 8, tracks: [hats, pad, atmosphere, melody], hats_from_bar: 4, filter: opens }

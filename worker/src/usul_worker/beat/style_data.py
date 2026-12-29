@@ -137,6 +137,7 @@ def parse_style(data: dict, style_id: str) -> Style:
         longer={length: _entries(each) for length, each in data.get("longer", {}).items()},
         hall_seconds=data["mix"]["hall_seconds"],
         lufs=data["mix"]["lufs"],
+        choices={layer: tuple(ids) for layer, ids in data.get("choices", {}).items()},
         forms={
             name: {length: _entries(entries) for length, entries in form.items()}
             for name, form in forms.items()

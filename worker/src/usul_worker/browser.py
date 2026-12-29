@@ -7,6 +7,7 @@ numpy and mido. YAML and the style schema are not needed: the styles are checked
 import json
 from pathlib import Path
 
+from usul_worker.beat.choice import AUTO
 from usul_worker.beat.style_data import parse_style
 from usul_worker.engine import sounds
 from usul_worker.song_job import KEYS, SONG_VERSION, SongRequest, make_song
@@ -35,6 +36,7 @@ class Generator:
             length=payload["length"],
             seed=payload["seed"],
             model_version=payload["modelVersion"],
+            layers={layer: sound for layer, sound in payload["layers"].items() if sound != AUTO},
         )
-        files = make_song(request, style, None)
+        files = make_song(request, style)
         return files.midi, files.wav, files.loop, files.metadata.decode(), files.bpm, files.key

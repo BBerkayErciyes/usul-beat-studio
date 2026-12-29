@@ -70,7 +70,7 @@ def test_the_stems_of_a_loop_add_up_to_it():
     # What the master gets: all instruments together, with what rings on brought back to the start.
     prepared = song_render._prepared(style, song)
     length = round(song.bars * 240 / song.beat.bpm * SR)
-    premix = song_render._wrapped(song_render._laid(song, prepared)[0], length)
+    premix = song_render._wrapped(song_render._laid(song, prepared), length)
     premix *= song_render.dsp.db(song_render.HEADROOM_DB) / np.abs(premix).max()
     total = sum(stems.values())
     assert len(total) == len(render_hook_loop(style, song)) == length

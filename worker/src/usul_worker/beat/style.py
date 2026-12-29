@@ -132,6 +132,8 @@ class Style:
     lufs: Mapping[str, float]  # Loudness of each stem in the hook: the balance.
     # Other arrangements, by name and length. A colour of the music asks for one.
     forms: Mapping[str, Mapping[str, tuple[Entry, ...]]] = field(default_factory=dict)
+    # The sounds that can be chosen for each layer, see beat/choice.py.
+    choices: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     def arrangement_of(self, colour: str, length: str) -> tuple[Entry, ...]:
         form = self.music[colour].form

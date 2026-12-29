@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/beat.stems.finished.v1.schema.json",
+  "title": "Stems finished",
+  "description": "Worker to backend. Terminal for one request of stems.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageId",
+    "type",
+    "occurredAt",
+    "jobId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per logical message. A redelivery keeps the same id."
+    },
+    "type": {
+      "const": "beat.stems.finished.v1"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "jobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stems",
+        "errorCode"
+      ],
+      "properties": {
+        "stems": {
+          "description": "null if the stems could not be made.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "contentType",
+                "sizeBytes",
+                "sha256"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/stems\\.zip$",
+                  "description": "Object key derived from the job id only, so a redelivery overwrites the same object."
+                },
+                "contentType": {
+                  "const": "application/zip"
+                },
+                "sizeBytes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          ]
+        },
+        "errorCode": {
+          "description": "null if the stems were made.",
+          "enum": [
+            null,
+            "INVALID_REQUEST",
+            "UNKNOWN_USUL",
+            "GENERATION_FAILED",
+            "RENDERING_FAILED",
+            "STORAGE_FAILED",
+            "INTERNAL_ERROR"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "stems": {
+              "type": "null"
+            },
+            "errorCode": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "properties": {
+            "stems": {
+              "type": "object"
+            },
+            "errorCode": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

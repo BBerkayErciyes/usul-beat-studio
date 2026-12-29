@@ -31,6 +31,11 @@ class ContractExamplesTest {
           "beat.job.progressed.v1",
           "beat.job.completed.v1",
           "beat.job.completed.v2",
+          "beat.job.requested.v6",
+          "beat.job.previewed.v1",
+          "beat.job.completed.v3",
+          "beat.stems.requested.v1",
+          "beat.stems.finished.v1",
           "beat.job.failed.v1",
           "beat.render.requested.v1",
           "beat.render.requested.v2",
@@ -38,7 +43,7 @@ class ContractExamplesTest {
 
   /** Not a message. The worker writes it and checks its files against the schema. */
   private static final List<String> FILES =
-      List.of("beat.file.v2", "beat.file.v3", "beat.file.v4", "beat.file.v5");
+      List.of("beat.file.v2", "beat.file.v3", "beat.file.v4", "beat.file.v5", "beat.file.v6");
 
   // Draft 2020-12 does not check "format" unless this is enabled.
   private static final SchemaRegistry REGISTRY =

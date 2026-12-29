@@ -1,0 +1,211 @@
+"""What was chosen for the layers of a song: off, or another sound.
+
+Works on a finished song, so a choice never moves a random stream: the other layers stay note for note. Layers
+that a style does not write are written here from its harmony. Standard library only.
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import replace
+
+from usul_worker.beat.arrange import Part, Song, cut, gaps_of, shift_of
+from usul_worker.beat.song import BAR, STEP, Note
+from usul_worker.beat.style import Style
+
+LAYERS = (
+    "kick",
+    "snare",
+    "hats",
+    "808",
+    "pad",
+    "atmosphere",
+    "melody",
+    "counter",
+    "texture",
+    "transitions",
+)
+AUTO, OFF = "auto", "off"
+
+# The tracks of a layer. The track of the motifs is the melody, whatever it is called.
+_TRACKS = {
+    "kick": ("kick",),
+    "snare": ("snare", "percussion"),
+    "hats": ("hats",),
+    "808": ("808",),
+    "pad": ("pad", "choir", "strings", "horns"),
+    "atmosphere": ("atmosphere", "growl"),
+    "melody": ("melody", "brass", "piano", "chant", "toll", "pulse"),
+    "counter": ("counter", "pluck"),
+    "texture": ("groan", "vinyl"),
+    "transitions": (),
+}
+_KINDS = {"kick": "kick", "snare": "snare", "hats": "hat", "808": "808"}
+# The track that plays a melody sound, and the middle of the range in which it sounds as intended.
+_MELODIES = {
+    "bell": ("melody", 70),
+    "piano": ("piano", 46),
+    "brass": ("brass", 52),
+    "strings": ("strings", 50),
+    "chant": ("chant", 55),
+    "toll": ("toll", 53),
+}
+_COUNTERS = {"glass": ("counter", 76), "pluck": ("pluck", 72)}
+_ANSWERING = ("hook", "break", "switch")  # Sections with room for a second melody, by the start of the name.
+_SWELLS, _HITS = ("riser", "reverse", "swell"), ("impact", "boom", "crash")
+
+Tracks = dict[str, tuple[Note, ...]]
+
+
+def with_choices(song: Song, style: Style, chosen: Mapping[str, str]) -> Song:
+    """`chosen` has the layers that are not on auto. An id that the style does not offer is a ValueError."""
+    chosen = {layer: sound for layer, sound in chosen.items() if sound != AUTO}
+    for layer, sound in chosen.items():
+        if sound != OFF and sound not in style.choices.get(layer, ()):
+            raise ValueError(f"this style has no sound {sound} for the layer {layer}")
+    if not chosen:
+        return song
+
+    sounds = {_KINDS[layer]: sound for layer, sound in chosen.items() if layer in _KINDS and sound != OFF}
+    octaves = _octaves(song, style, chosen.get("melody", AUTO))
+    parts = []
+    for part in song.parts:
+        beat = replace(part.beat, sounds={**part.beat.sounds, **sounds})
+        tracks = _tracks(replace(part, beat=beat), song, style, chosen, octaves)
+        section, entry = part.section, part.entry
+        if "transitions" in chosen:
+            kept = {"swells": _SWELLS, "impacts": _HITS}.get(chosen["transitions"], ())
+            # What the notes do at the end of a part stays: drop, roll and fill belong to the drums.
+            ends = tuple(
+                name
+                for name in entry.end
+                if name in kept
+                or name in ("drop", "roll", "fill")
+                or (chosen["transitions"] != OFF and name in ("sweep", "stop"))
+            )
+            entry = replace(entry, start=tuple(name for name in entry.start if name in kept), end=ends)
+            if "crash" not in kept:
+                section = replace(section, crash_bars=())
+        parts.append(replace(part, beat=beat, section=section, entry=entry, tracks=tracks))
+    pad = chosen["pad"] if chosen.get("pad", OFF) != OFF else song.pad
+    result = replace(
+        song, beat=replace(song.beat, sounds={**song.beat.sounds, **sounds}), pad=pad, parts=tuple(parts)
+    )
+    if not next(part for part in result.parts if part.name == "hook").tracks:
+        raise ValueError("nothing is left to play")
+    return result
+
+
+def _motif_track(style: Style, part: Part) -> str:
+    return style.music[style.grooves[part.beat.groove].colour].motif_track
+
+
+def _octaves(song: Song, style: Style, sound: str) -> int:
+    """Half steps that bring the motif into the range of its new instrument. The same for the whole song."""
+    if sound not in _MELODIES:
+        return 0
+    pitches = [note.pitch for part in song.parts for note in part.tracks.get(_motif_track(style, part), ())]
+    return _nearest_octave(pitches, _MELODIES[sound][1])
+
+
+def _nearest_octave(pitches: list[int], middle: int) -> int:
+    return 12 * round((middle - sum(pitches) / len(pitches)) / 12) if pitches else 0
+
+
+def _tracks(part: Part, song: Song, style: Style, chosen: Mapping[str, str], octaves: int) -> Tracks:
+    motif = _motif_track(style, part)
+    tracks = dict(part.tracks)
+    melody = tracks.pop(motif, ())
+    playing = bool(melody) or any(name in tracks for name in (*_TRACKS["pad"], *_TRACKS["atmosphere"]))
+
+    def drop(*names: str) -> None:
+        for name in names:
+            tracks.pop(name, None)
+
+    for layer, sound in chosen.items():
+        if sound == OFF:
+            drop(*_TRACKS[layer])
+
+    def written(name: str, write: Callable[[], list[Note]]) -> None:
+        """Adds a track that the style does not have here, with the pauses of the section."""
+        if name not in tracks and playing and (notes := _with_pauses(part, motif, write())):
+            tracks[name] = notes
+
+    pad, bed = chosen.get("pad", OFF), chosen.get("atmosphere", OFF)
+    if pad != OFF and "pad" not in tracks:
+        drop(*_TRACKS["pad"])
+        written("pad", lambda: _chords(part, style))
+    if bed != OFF:
+        name, other = ("atmosphere", "growl") if bed == "drone" else ("growl", "atmosphere")
+        drop(other)
+        # The sound of its own for a drone, a low tone every fourth bar for a growl.
+        written(name, lambda: _tones(part, 36, 0, 128) if bed == "drone" else _tones(part, 24, 32, 24, 4))
+    texture = chosen.get("texture", OFF)
+    if texture != OFF:
+        name, other = ("groan", "vinyl") if texture == "groan" else ("vinyl", "groan")
+        drop(other)
+        written(name, lambda: _tones(part, 45, 48, 13, 4) if name == "groan" else _tones(part, 45, 0, 128))
+
+    choice = chosen.get("melody", AUTO)
+    if choice == AUTO and melody:
+        tracks[motif] = melody
+    elif choice != OFF and melody:
+        name = _MELODIES[choice][0]
+        moved = tuple(replace(note, pitch=note.pitch + octaves) for note in melody)
+        # The instrument may already play something else here, such as strings under a bell.
+        tracks[name] = tuple(sorted(tracks.get(name, ()) + moved))
+    counter = chosen.get("counter", OFF)
+    if counter != OFF and part.name.startswith(_ANSWERING) and playing:
+        name, middle = _COUNTERS[counter]
+        written(name, lambda: _answer(part, style, melody, middle))
+    # In the order in which the style lists them, so that sums do not depend on the choice.
+    order = [name for name in part.tracks if name in tracks]
+    return {name: tracks[name] for name in (*order, *(name for name in tracks if name not in order))}
+
+
+def _with_pauses(part: Part, motif: str, notes: list[Note]) -> tuple[Note, ...]:
+    """A written layer is silent where the motif of the style is."""
+    result = tuple(sorted(notes))
+    for gap in gaps_of(part.section, part.entry):
+        if motif in gap.tracks:
+            start = gap.bar * BAR + gap.step * STEP
+            result = cut(result, start, start + gap.steps * STEP)
+    return result
+
+
+def _tones(part: Part, lowest: int, step: int, steps: int, every: int = 8) -> list[Note]:
+    """The tonic, from `lowest` up, once in every so many bars."""
+    pitch = lowest + (part.beat.tonic - lowest) % 12
+    end = part.section.bars * BAR
+    starts = range(step * STEP, end, every * BAR)
+    return [Note(start, min(steps * STEP, end - start), pitch, 100) for start in starts]
+
+
+def _chord(part: Part, style: Style, number: int) -> tuple[int, ...]:
+    """Two bars of harmony: the chord that the style has written, or its root and fifth."""
+    of = style.music[style.grooves[part.beat.groove].colour]
+    chords = of.beds.get("pad", ())
+    if chords:
+        shift = shift_of(style, part.beat.tonic)
+        return tuple(pitch + shift for pitch in chords[number % len(chords)])
+    root = 48 + (part.beat.tonic + style.chord_roots[number % len(style.chord_roots)]) % 12
+    return (root, root + 7, root + 12)
+
+
+def _chords(part: Part, style: Style) -> list[Note]:
+    return [
+        Note(2 * number * BAR, 2 * BAR, pitch, 100)
+        for number in range((part.section.bars + 1) // 2)
+        for pitch in _chord(part, style, number)
+    ]
+
+
+def _answer(part: Part, style: Style, melody: tuple[Note, ...], middle: int) -> list[Note]:
+    """Two notes of each chord, in the bar of the two in which the melody has less to say."""
+    notes = []
+    for number in range(part.section.bars // 2):
+        busy = [sum(note.tick // BAR == 2 * number + bar for note in melody) for bar in (0, 1)]
+        bar = 2 * number + (1 if busy[1] <= busy[0] else 0)
+        high, low = sorted(_chord(part, style, number))[:-3:-1]
+        octave = _nearest_octave([high, low], middle)
+        for step, steps, pitch in ((4, 4, high), (8, 6, low)):
+            notes.append(Note(bar * BAR + step * STEP, steps * STEP, pitch + octave, 84))
+    return notes

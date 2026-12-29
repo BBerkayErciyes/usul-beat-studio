@@ -37,7 +37,7 @@ def tool():
 )
 def test_the_browser_makes_the_files_of_the_worker(tool, style_id, changes):
     body = song_body(styleId=style_id, **changes)
-    worker = make_song(read_request(body), load_style(style_id), None)
+    worker = make_song(read_request(body), load_style(style_id))
     midi, wav, loop, metadata, bpm, key = Generator(json.dumps(tool.generator_data())).make(body.decode())
     assert (midi, wav, loop, metadata.encode()) == (worker.midi, worker.wav, worker.loop, worker.metadata)
     assert (bpm, key) == (worker.bpm, worker.key)
