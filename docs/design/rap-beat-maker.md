@@ -362,7 +362,7 @@ render of 7 tracks, reverb, delay, filters and a limiter, written without care f
   0.2 s each per 8 bars.
 - The first attempt failed on the 64 bars: one intermediate array did not fit in the 32-bit address space. So the engine
   works in sections, in float32, and keeps finished stems, not whole-song temporaries.
-- This ran in Node, not in a browser. Phase 1 measures a real browser. Phones are likely several times slower and are
+- This ran in Node, not in a browser. The real browser was measured in phase 1, see section 7. Phones are likely several times slower and are
   not measured.
 - **Size:** numpy adds a 3.0 MB wheel to the 9.0 MB of today. With all sounds the demo would pass its old limit of 15 MB.
   Decided: the demo need not carry all layers, and sound quality is never lowered for its size. It may offer fewer layers
@@ -417,6 +417,86 @@ Every phase ends with audio files to listen to. The next one starts after approv
 command (`usul-beat sound-test`) writes files to `output/sound-test/`. If two rounds of work on the sound do not reach a
 loop you would rap on, stop and decide about the sound source before anything else is built.
 
+### Phase 1, what was built
+
+Built on 2026-12-29. Nobody has listened to the files yet, so the gate above is open.
+
+- `worker/src/usul_worker/engine/`: the engine, numpy only. `sound_test_loops.py`: the two loops, written by hand.
+  `sound_test.py`: patches, levels and variants. All values are start values.
+- 20 CC0 sounds, 6.15 MB, in `worker/sounds/draft/`, made by `tools/build_sound_set.py`.
+- `usul-beat sound-test` writes per style: the loop, four variants, the background layers alone, stems, MIDI and
+  `measurements.txt`. The files are not in git.
+- The 808 is synthesized. Vocal chops and a half rate or full rate darbuka are not part of it.
+
+Measured on the 12 listening files: all -10.4 LUFS, true peak at most -1.0 dBTP, no sample at full scale, no step at
+the loop point, 808 within 1 cent of the written note, side signal below 120 Hz more than 40 dB under the mid signal.
+In the first 80 ms of a kick the 808 is 7 to 9 dB under it below 120 Hz. These numbers find faults. They do not say
+that anything sounds good.
+
+Render time in headless Chromium 161 on the development PC, 8 bars, all layers, one thread:
+
+| | Dark (13.3 s of audio) | Hard (11.3 s) |
+| --- | --- | --- |
+| Stems | 10.6 s | 7.5 s |
+| Loudness search and master | 5.0 s | 4.2 s |
+| One stem again, after an edit | 1.6 s | 1.1 s |
+| Master alone | 0.9 s | 0.8 s |
+
+Python was ready in 1.7 s, the memory of the Python runtime reached 406 MB. A full song is about eight times as long,
+so the section cache of section 5 is needed, and the loudness search must not repeat the whole master five times.
+Phones were not measured.
+
+### Render speed
+
+Measured on 2026-12-29 on the development PC, the round 2 takes, one thread. Before and after on the same day, with
+the same code paths timed. Browser: headless Chromium 161, Pyodide 314.0.8, numpy 2.4.6.
+
+| 8 bars, all layers | Browser before | Browser after | CPython before | CPython after |
+| --- | --- | --- | --- | --- |
+| Dark, 12 stems (13.3 s of audio) | 26.4 s | 8.7 s | 24 to 25 s | 8.5 s |
+| Hard A, 8 stems (11.3 s of audio) | 14.5 s | 4.0 s | 14 s | 4.1 s |
+| Dark: loudness search and master | 6.8 s | 1.9 s | 6.7 s | 2.1 s |
+| Dark: melody stem again, after an edit | 2.1 s | 0.6 s | 1.9 s | 0.6 s |
+| Memory of the Python runtime | 406 MB | 487 MB | | |
+
+Where the time went: drum hits synthesized again for every note; filter curves, filter kernels and room spectra
+computed again on every call; the loop extension built with a modulo per frame; a delay of six filter runs; a drive
+search that ran the whole master five times; a floating modulo in the oscillator. The drive is now searched without
+oversampling and true peak and corrected once with the whole master.
+
+The sound is the same within rounding and the drive value: against a render of the old code, every file differs by
+-49 dB or less, most by -77 dB. `test_sound_fingerprint.py` compares band energies over time with a reference
+recorded from the old code.
+
+The 2.4 s of section 5 came from a stand-in with 7 simple tracks, most of whose time was one pad. It was not a
+realistic estimate for these layers. What is left is mainly Fourier transforms; the next large step would be
+rendering stems in several workers at once, which belongs to the editor (phase 6) and is not built.
+
+### Round 1, what the user said
+
+Heard on 2026-12-28.
+
+- Dark: the user would rap on it. The computed drums are better than the recorded ones. The harder 808, the main pad
+  and the piano melody are better than their alternatives. The melody sounds lonely.
+- Both: the crackle of the texture is annoying.
+- Hard: not good enough, it sounds like video game background music.
+- The licence of the Versilian library as a whole is accepted (ADR 0016).
+
+### Round 2
+
+Built on 2026-12-29. **Nobody has listened to it.**
+
+- Both styles use computed drums. The texture layer is off. Stems without drums or cymbals carry no noise: the air
+  noise of the atmosphere, the breath counter melody and the noise risers are gone, and a test looks for flat spectra.
+- Dark: the piano plays the melody, the 808 is the harder one. Three support layers are new: an answering melody, the
+  melody an octave down, a soft pluck. Variants add them one at a time, one has the bell instead of the piano.
+- Why hard sounded like a game, from its instruments, not from a listening test: square waves in lead, pad and blips,
+  a lead reduced to 40 amplitude steps, a melody above C5 in short notes, falling FM "zaps", a pad cut into eighth
+  notes, and everything playing all the time. All of it was removed.
+- Hard now has three directions, each its own loop. A: weight (sliding 808, a two note brass motif, bowed metal).
+  B: machine (broken kick, clipped 808, struck metal, low strings, tape stops). C: void (one kick, long 808, low piano
+  with reverse reverb, a dark choir-like pad). The choir is filtered saws, not a voice.
+
 ## 8. Risks and answers
 
 ### What will probably sound bad
@@ -451,3 +531,4 @@ Given on 2026-12-28.
 | Vocal chops | None |
 | Public browser demo with all layers? | Not needed. Sound quality is never lowered for its size |
 | Darbuka in half rate | May be tried in phase 7 |
+| Is the Versilian library as a whole enough as a licence statement? | Yes (2026-12-29) |

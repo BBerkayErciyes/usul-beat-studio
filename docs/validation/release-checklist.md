@@ -160,3 +160,12 @@ olarak indir."
 - **F1. İlk dinleme seti, 20 dk.** `output/listening-set-rule-v1`, cevaplar aynı klasördeki `scores.md` içine. Dosyalar eski sentez
   kitle yapıldı, yalnızca kalıbı ve zamanlamayı değerlendir.
 - **F2. Suno karşılaştırması, 40 dk.** [suno-listening-test.md](suno-listening-test.md)
+
+## G. Rap stüdyosu, ses testi (25 dk)
+
+Yayın listesinden ayrı: rap stüdyosunun sonraki fazları buna bağlı. `cd worker; uv run usul-beat sound-test`, sonra
+`uv run python tools/build_listening_page.py ../output/sound-test-2`. `output/sound-test-2/index.html` çift tıklayınca
+açılır (depoda değil). Cevapları oradaki düğmeyle kopyala.
+
+- 1. tur (2026-12-28): dark olur, hard olmaz. Ayrıntı: docs/design/rap-beat-maker.md.
+- 2. tur sonucu: ______

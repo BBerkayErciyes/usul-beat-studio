@@ -9,6 +9,7 @@ uv run usul-worker                # the service, needs docker compose up, a runn
 uv run usul-beat listening-set
 uv run usul-beat generate --usul roman-9-8-2223 --tempo 110 --tempo-unit quarter --seed 1
 uv run usul-beat player-files
+uv run usul-beat sound-test       # rap loops and variants, see docs/design/rap-beat-maker.md
 uv run pytest                     # needs Docker for test_service.py
 uv run ruff check .
 uv run ruff format --check .
@@ -21,6 +22,10 @@ overwrite a score sheet that has been filled in.
 
 `player-files` writes a blind comparison of 9/8 patterns with an answer sheet, and click tracks for recordings,
 to `output/player-files/`. Send the two numbered folders. Do not send the answer key.
+
+`sound-test` writes the second round of the rap sound test to `output/sound-test-2/`: a dark loop with variants,
+three hard directions, stems, MIDI and measurements. It takes a few minutes and about 150 MB.
+`uv run python tools/build_listening_page.py ../output/sound-test-2` adds the page for listening.
 
 `generate` writes `<name>.mid`, `<name>.wav` and `<name>.json` to `output/beats/`.
 

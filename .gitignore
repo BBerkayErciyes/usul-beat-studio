@@ -30,8 +30,9 @@
 *.sf2
 *.sf3
 *.sfz
-# The processed recordings that the application needs, see docs/adr/0006
+# The processed recordings and CC0 sounds that the application needs, see docs/adr/0006 and 0016
 !/worker/recorded/*/*.wav
+!/worker/sounds/draft/*.wav
 
 # Java
 target/
