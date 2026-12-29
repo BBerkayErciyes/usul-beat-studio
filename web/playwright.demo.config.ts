@@ -29,7 +29,15 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${PORT}${PATH}`, trace: 'retain-on-failure' },
   // Chromium runs everything. Firefox and WebKit run the core set, which keeps the time of CI short.
   projects: [
-    { name: 'demo', testMatch: 'demo.spec.ts' },
+    {
+      name: 'demo',
+      testMatch: 'demo.spec.ts',
+      // A microphone that beeps, for the test of the recording.
+      use: {
+        permissions: ['microphone'],
+        launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+      },
+    },
     { name: 'phone', testMatch: 'demo.spec.ts', grep: /@phone/, use: devices['Pixel 7'] },
     {
       name: 'firefox',

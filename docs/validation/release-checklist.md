@@ -184,4 +184,5 @@ http://127.0.0.1:15173. A, B ve C bölümleri eski usul stüdyosunu anlatır (et
 2. Aynı seed ile "4 dk". Tekrar eden bölümler sıkıyor mu? Sonuç: ______
 3. "Atmospheric Dark Trap, rich" ile bir şarkı. Sade Dark'tan iyi mi? Sonuç: ______
 4. Stem ZIP'i bir DAW'a at: parçalar birlikte doğru çalıyor mu? Sonuç: ______
-
+5. Vokal: kulaklıkla bir bölüm kaydet, "Çal" ile dinle. Vokal beat'e oturuyor mu, "Başlangıç" kaç saniye kaydırılınca oturdu?
+   Miksi indir ve aynı mı diye dinle. Sonuç: ______

@@ -22,6 +22,7 @@ function setUp() {
     position: () => null,
     stop: vi.fn(),
     play: vi.fn(async () => {}),
+    setVocal: vi.fn(),
   }
   const client = createQueryClient()
   const view = (current: Job) => (
