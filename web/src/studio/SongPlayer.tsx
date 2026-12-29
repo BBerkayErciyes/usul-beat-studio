@@ -28,9 +28,8 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
   const hasLoop = fileUrl(job, 'loop') !== undefined
   const hasWav = fileUrl(job, 'wav') !== undefined
   const hasBoth = hasLoop && hasWav
-  // Who has started with the loop goes on with it when the song is ready.
-  const [chosen, setChosen] = useState<Version>(hasWav ? 'song' : 'loop')
-  const version: Version = hasBoth ? chosen : 'loop'
+  const [chosen, setChosen] = useState<Version | null>(null)
+  const version: Version = hasBoth ? (chosen ?? 'song') : 'loop'
   const type = hasLoop && version === 'loop' ? 'loop' : 'wav'
   const sound = useSound(job, type)
   const info = useSongInfo(job).data
@@ -44,6 +43,8 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
   function play(fraction: number, data = sound.data) {
     if (!data) return
     setFailure(null)
+    // Who has started with the loop goes on with it when the song is ready.
+    setChosen(version)
     player.play(`${job.id}:${type}`, data, fraction, version === 'loop').catch(setFailure)
   }
 
