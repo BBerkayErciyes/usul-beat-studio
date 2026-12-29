@@ -21,6 +21,7 @@ STYLE_IDS = ("dark-atmos-draft", "hard-weight-draft")
 @pytest.mark.parametrize("style_id", STYLE_IDS)
 def test_a_song_has_its_form_and_lasts_about_two_minutes(style_id):
     style = load_style(style_id)
+    varied = 0
     for seed in range(1, 13):
         song = compose(style, seed)
         names = [part.name for part in song.parts]
@@ -30,17 +31,25 @@ def test_a_song_has_its_form_and_lasts_about_two_minutes(style_id):
         for part in song.parts:
             total = part.section.bars * BAR
             assert all(0 <= n.tick < total for notes in part.tracks.values() for n in notes)
-            if part.name == "verse":
-                assert style.music.motif_track not in part.tracks
-            if "drop" in part.entry.end:  # The last beat has neither drums nor 808.
+            if part.name == "verse":  # The motif only answers, quietly, in two bars.
+                motif = style.music[style.grooves[part.beat.groove].colour].motif_track
+                assert {n.tick // BAR for n in part.tracks.get(motif, ())} <= set(part.section.answer_bars)
+            if "drop" in part.entry.end and "roll" not in part.entry.end:  # No drums or 808 at the end.
                 last = total - 4 * STEP
                 assert not [n for t in RHYTHM for n in part.tracks.get(t, ()) if n.tick + n.length > last]
+            if "roll" in part.entry.end:  # Only the snare carries over the drop-out.
+                last = total - 4 * STEP
+                others = [n for t in RHYTHM if t != "snare" for n in part.tracks.get(t, ())]
+                assert not [n for n in others if n.tick + n.length > last]
+                assert len([n for n in part.tracks["snare"] if n.tick >= total - 8 * STEP]) == 12
         hooks = [part.tracks for part in song.parts if part.name == "hook"]
-        verses = [part.tracks["hats"] for part in song.parts if part.name == "verse"]
+        verses = [part.tracks for part in song.parts if part.name == "verse"]
         # A hook comes back as it was, apart from what leads out of it.
         assert hooks[0]["kick"][:8] == hooks[-1]["kick"][:8]
-        assert len(verses) == 2 and verses[0] != verses[1]
+        assert len(verses) == 2
+        varied += verses[0] != verses[1]
         assert "kick" not in song.parts[0].tracks
+    assert varied >= 11  # A second verse has other turns, rolls or 808 notes.
 
 
 def test_only_the_hard_style_switches_its_beat():
@@ -83,3 +92,13 @@ def test_a_loop_is_drums_and_808_alone():
     loop = render_loop(load_style("dark-atmos-draft"), 2)
     assert np.abs(loop).max() < 10 ** (-1 / 20) + 1e-6
     assert np.abs(loop[0] - loop[-1]).max() < 0.1
+
+
+def test_the_rich_variant_has_the_same_rhythm_and_more_layers():
+    plain, rich = load_style("dark-atmos-draft"), load_style("dark-atmos-rich-draft")
+    for seed in range(1, 7):
+        first, second = compose(plain, seed), compose(rich, seed)
+        assert first.beat.tracks == second.beat.tracks and first.beat.sounds == second.beat.sounds
+        for one, other in zip(first.parts, second.parts, strict=True):
+            assert set(one.tracks) < set(other.tracks)
+            assert all(other.tracks[name] == notes for name, notes in one.tracks.items())

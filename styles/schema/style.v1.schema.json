@@ -157,68 +157,9 @@
     },
     "music": {
       "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "beds",
-        "motif_track",
-        "motifs",
-        "accents"
-      ],
-      "properties": {
-        "beds": {
-          "type": "object",
-          "propertyNames": {
-            "enum": [
-              "pad",
-              "atmosphere"
-            ]
-          },
-          "additionalProperties": {
-            "type": "array",
-            "items": {
-              "type": "array",
-              "items": {
-                "type": "integer",
-                "minimum": 24,
-                "maximum": 96
-              },
-              "minItems": 1
-            },
-            "minItems": 1
-          }
-        },
-        "motif_track": {
-          "enum": [
-            "melody",
-            "brass"
-          ]
-        },
-        "motifs": {
-          "type": "array",
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/note"
-            },
-            "minItems": 1
-          },
-          "minItems": 1
-        },
-        "accents": {
-          "type": "object",
-          "propertyNames": {
-            "enum": [
-              "groan"
-            ]
-          },
-          "additionalProperties": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/note"
-            },
-            "minItems": 1
-          }
-        }
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/music"
       }
     },
     "sections": {
@@ -245,6 +186,7 @@
             "items": {
               "enum": [
                 "impact",
+                "boom",
                 "crash"
               ]
             },
@@ -256,7 +198,9 @@
               "enum": [
                 "riser",
                 "reverse",
+                "swell",
                 "drop",
+                "roll",
                 "fill",
                 "sweep",
                 "stop"
@@ -290,6 +234,9 @@
           }
         }
       }
+    },
+    "streams": {
+      "type": "string"
     }
   },
   "$defs": {
@@ -496,6 +443,11 @@
         },
         "slide_to": {
           "$ref": "#/$defs/weights"
+        },
+        "min_steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
         }
       }
     },
@@ -667,6 +619,9 @@
               "$ref": "#/$defs/sounds"
             }
           }
+        },
+        "colour": {
+          "type": "string"
         }
       }
     },
@@ -696,7 +651,11 @@
               "atmosphere",
               "melody",
               "brass",
-              "groan"
+              "strings",
+              "piano",
+              "choir",
+              "groan",
+              "growl"
             ]
           },
           "minItems": 1,
@@ -760,7 +719,11 @@
                     "atmosphere",
                     "melody",
                     "brass",
-                    "groan"
+                    "strings",
+                    "piano",
+                    "choir",
+                    "groan",
+                    "growl"
                   ]
                 },
                 "minItems": 1
@@ -768,6 +731,96 @@
             }
           },
           "minItems": 0
+        },
+        "like_hook": {
+          "type": "boolean"
+        },
+        "answer_bars": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "uniqueItems": true
+        },
+        "percussion_from_bar": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "breathe_bars": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "music": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "beds",
+        "motif_track",
+        "motifs",
+        "accents"
+      ],
+      "properties": {
+        "beds": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "pad",
+              "atmosphere",
+              "choir",
+              "strings"
+            ]
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 24,
+                "maximum": 96
+              },
+              "minItems": 1
+            },
+            "minItems": 1
+          }
+        },
+        "motif_track": {
+          "enum": [
+            "melody",
+            "brass",
+            "strings",
+            "piano"
+          ]
+        },
+        "motifs": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/note"
+            },
+            "minItems": 1
+          },
+          "minItems": 1
+        },
+        "accents": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "groan",
+              "growl"
+            ]
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/note"
+            },
+            "minItems": 1
+          }
         }
       }
     }
