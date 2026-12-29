@@ -108,10 +108,11 @@ The kick (fact 3) needs an answer in either case:
 
 - **a.** Play the new kick at once and exchange the tracks that make room for it when they are ready. For some rounds an old gap can be
   heard where no kick is any more. Nothing in the engine changes.
-- **b.** Take the ducking out of the pieces and apply it while mixing. All kick edits get fast. But pads are ducked before their reverb, so
-  the sound would change, and the approved songs forbid that. It is possible only for tracks where ducking is the last step.
+- **b.** Take the ducking out of the pieces and apply it while mixing. In the code of today it is the last step of every track that
+  makes room for the kick (`layers.py`), so the result should be the same samples, and all kick edits get fast. Only the hats, which make
+  room for the snare, are ducked before their room. The pieces are kept as 32 bit floats, so the last bit can differ.
 
-Recommended: b where the approved tests stay green without a change (the 808 is the most important one), a for the rest.
+Recommended: b, as its own change before the editor, if the approved audio tests stay green without touching them. Otherwise a.
 
 The preview plays 8 bars without the master, with the stored gains and a fixed drive. The saved song is mastered as always. So the preview
 can be a little louder or quieter than the result, and the page says so.
@@ -143,5 +144,5 @@ The largest risk is step 3: Python in the browser on a phone. If it is too slow 
 ## 8. Questions for Berkay
 
 1. Is "every hook" the right default, or "this part"?
-2. Is a kick that is heard at once, with the other tracks 1 to 4 seconds later, acceptable?
+2. If the kick cannot be made fast (section 5): is it acceptable that the other tracks follow 1 to 4 seconds later?
 3. Is clicking or playing more important? It decides whether step 6 comes before step 5.
