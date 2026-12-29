@@ -14,6 +14,12 @@ seed, turned off or given another sound.
 | Atmospheric Dark Trap | 136 to 152 BPM | bell melody in short phrases, harmonic minor |
 | Atmospheric Dark Trap, rich | 136 to 152 BPM | the same rhythm with more layers |
 | Hard Experimental Trap | 164 to 176 BPM | brass, strings or piano by seed, phrygian |
+| Drill | 138 to 146 BPM | broken kick, late second backbeat, sliding 808 |
+| Boom Bap | 84 to 96 BPM | swing, recorded snares, a bass line instead of an 808, seventh chords |
+| Melodic Trap | 124 to 146 BPM | half time, long 808, guitar, harp, kalimba and soft leads |
+| Memphis Phonk | 116 to 132 BPM | claps on 2 and 4, short distorted 808, cowbell |
+
+In the last four the seed also writes the chords, the scale and the melodies, and picks the instruments.
 
 A song is about 2, 3 or 4 minutes. Longer ones use the same material with more verses and hooks, and change layers,
 drum details and transitions between the repeats. Tempo and key can be left to the seed. The same settings and seed give
@@ -72,7 +78,7 @@ CI runs all of the tests.
 ## Limits
 
 - **Judged by one listener.** The first songs and loops were approved by ear; the later changes, the longer lengths and
-  the rich variant have not been heard yet.
+  the four newest styles have not been heard yet.
 - **No editor.** The sounds of a song can be changed, its notes cannot. The
   [design](docs/design/rap-beat-maker.md#7-phases) plans one.
 - **No authentication.** All ports are published on 127.0.0.1 only. Do not make them reachable from other machines.
@@ -135,8 +141,8 @@ The end to end tests also open the studio in a browser. Once before the first ru
 | Sounds | Source | License |
 | --- | --- | --- |
 | Drum and percussion one-shots | [Sonic Pi](https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples) (from Freesound), Versilian Community Sample Library | CC0 1.0 |
-| Claps and grand piano | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 1.0 |
-| 808, bell and the other instruments | Synthesized by this project | |
+| Claps, grand piano, kalimba, vibraphone, harp, marimba, electric piano, lute, felt piano, snares and hi-hats | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 1.0 |
+| 808, basses, bell, leads and the other instruments | Synthesized by this project | |
 
 Checksums and what was read: [data/manifest.yaml](data/manifest.yaml). Libraries and their licenses:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

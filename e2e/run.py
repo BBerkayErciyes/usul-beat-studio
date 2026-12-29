@@ -192,7 +192,7 @@ def midi_of_this_computer(job: dict) -> str:
 def happy(stack: Stack) -> str:
     """POST, SSE until COMPLETED, downloads, and the same MIDI from the code outside the container."""
     styles = [style["id"] for style in json.loads(stack.request("/styles")[2])]
-    expect(len(styles) == 3, f"three styles, not {styles}")
+    expect(len(styles) == 7, f"seven styles, not {styles}")
     requests = [
         {"seed": 42, "bpm": 144, "key": "F#"},
         # Tempo and key left to the seed. A seed below QUICK_SEEDS, so that it is rendered.
