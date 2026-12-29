@@ -52,7 +52,7 @@ test('makes a full song, and switches between it and its loop', async ({ page })
   await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible()
 
   const parts = page.getByRole('group', { name: 'Parts of the song' })
-  await expect(parts.getByRole('button')).toHaveCount(7)
+  await expect(parts.getByRole('button')).toHaveCount(8)
   await parts.getByRole('button').nth(1).click()
   await expect(stop(page)).toBeVisible()
   await expect(page.getByText(/^0:\d\d \/ [12]:\d\d$/)).toBeVisible()
