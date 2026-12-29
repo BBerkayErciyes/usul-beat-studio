@@ -96,7 +96,7 @@ stateDiagram-v2
 
 ## Reproducibility
 
-Each job stores the style id, tempo, key, length, seed and model version (`song-v1`, which covers rules, style files and
+Each job stores the style id, tempo, key, length, seed and model version (`song-v2`, which covers rules, style files and
 sounds). The same input gives the same MIDI bytes. For WAV this holds only with the same renderer version and platform,
 because of floating point differences. Approved songs are held by `worker/tests/test_approved.py`.
 

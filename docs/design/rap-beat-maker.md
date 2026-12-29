@@ -602,6 +602,30 @@ and the hooks of the dark songs may not be in it. **The changes below have not b
 - A new variant `dark-atmos-rich-draft`: low strings, a choir behind the pad, bowed metal. It extends the dark style
   and keeps its rhythm.
 
+### After the studio and the polish were heard
+
+Heard on 2026-12-29, tag `rap-approved-2`: transitions and verses are good. Three faults were left, songs stay the same for
+too long, the rich variant cannot be told from the normal one, hard songs are only somewhat different. **What follows has
+not been heard.** The generator is `song-v2`.
+
+The faults were looked for in the audio this time: sudden rises per band in the file and in each stem, then the note there.
+
+| Heard | Cause | Change | The same cause elsewhere |
+| --- | --- | --- | --- |
+| Hard song 1, a click at the outro | a pickup on the rim, alone after the last clap, a moment before the drums stop | the last bar before the drums stop has no roll and no pickup | every outro with pickups; the rule is for all songs |
+| Hard loop 2, stutter near 6 s and 16 s | three kicks a step apart duck one 808 note three times (5.7 s); a ghost clap a step before a kick (4.9 s, again at 16.6 s) | in the groove `broken`, kicks are two steps apart and there are no ghosts | hard song 2 has this groove. Dark 3 and hard loop 6 have runs of kicks into the first beat, and dark 2, 3, 4 and hard loop 6 a ghost before a kick: heard as they are and rated 5 of 5, so they stay |
+| Hard loop 5, clicks | the soft rim of the last round as backbeat. A short tone brought to the loudness of a snare gets a very high peak | a covered snare, 4 dB down, 11 dB less between 300 and 1500 Hz; the metal hits 6 dB down | the rim was also a snare of the hard groove `stomp`, replaced. Dark loops 4 and 6 have a rim as backbeat, rated 5 of 5, so it stays |
+
+- **Repeats.** The first intro, hook and verse are as before. The second hook stops for almost two beats, comes back with a
+  cymbal, another motif and more layers. The last hook has all layers and half a bar without the low end. The second verse
+  has two bars without drums. Every song has a break of four bars; longer ones also one of eight and one of drums alone.
+- **Hard colours.** Five instead of three: brass, strings with short bowed notes in a dry room, piano with choir and a low
+  bell in a large hall, a chanting choir, the bell alone. A colour brings its hall and its order of parts, of which there
+  are three. New instruments are computed: horns, short strings, chant, bell.
+- **Rich.** Strings that move inside each chord, an open choir an octave up, low horns that swell. Before, it was one held
+  string note under the pad.
+- The kick and the 808 of the hard hooks and all loops but 2 and 5 are unchanged, which the tests check.
+
 ### Studio, what was built
 
 Phase 5 was built on 2026-12-29, see [its plan and result](phase-5-studio.md). The usul studio is removed from the

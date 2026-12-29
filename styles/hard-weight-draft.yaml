@@ -253,7 +253,7 @@ music:
   strings: # Direction B: a low string cluster that moves by half steps, a slow scrape and short bowed notes. Dry.
     form: chase
     hall_seconds: 1.4
-    levels: { strings: 2, growl: 2 }
+    levels: { strings: 3, growl: 3, pulse: 3 }
     beds:
       atmosphere: [[42]]
     motif_track: strings
@@ -268,7 +268,7 @@ music:
   piano: # Direction C: low piano notes announced by their own reverberation, a dark choir and a low bell. A large hall.
     form: slow-burn
     hall_seconds: 4.0
-    levels: { piano: 2, choir: 4, toll: -3 }
+    levels: { piano: 4, choir: 7, toll: 0 }
     beds:
       choir: [[54, 61]]
     motif_track: piano

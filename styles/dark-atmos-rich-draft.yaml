@@ -22,7 +22,7 @@ music:
 
 mix:
   hall_seconds: 4.2
-  lufs: { strings: -20, choir: -22, horns: -22, groan: -26 }
+  lufs: { strings: -17.5, choir: -19, horns: -20, groan: -24 }
 
 sections:
   intro: { tracks: [hats, pad, atmosphere, melody, strings, choir] }

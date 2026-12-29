@@ -1,10 +1,10 @@
 """What was approved by ear keeps its sound.
 
 Six songs and twelve rhythm loops were approved on 2026-12-29, their polish with it (tag rap-approved-2).
-`data/approved.json` holds what the code of that tag gives and is not written again. A change that was asked for
-is listed in `data/approved_changes.json` with the new values: only the items in CHANGEABLE may appear there. The
-first intro, hook and verse of a dark song may not change. The instruments of the hard songs were to move
-further apart, there the kick and the 808 may not change. New ideas are new variants.
+`data/approved.json` holds what the code of that tag gives and is not written again. A change that was asked
+for is listed in `data/approved_changes.json` with the new values: only the items in CHANGEABLE may appear
+there. The first intro, hook and verse of a dark song may not change. The instruments of the hard songs were
+to move further apart, there the kick and the 808 may not change. New ideas are new variants.
 
 Every item is held twice: a digest of everything that decides the sound (notes, sounds, patches, levels,
 transitions), and the energy in 8 bands over half second slices of the audio, which catches a change of the
