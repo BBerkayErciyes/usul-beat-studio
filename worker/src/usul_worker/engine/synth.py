@@ -331,6 +331,70 @@ def choir(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
     )
 
 
+def horns(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """Low horns that swell slowly: the brass without its attack."""
+    voices = _voices(
+        notes, length, per_tick, shape="saw", cents=(-8, -2, 3, 9), attack=0.8, release=0.9, name="horns"
+    )
+    dark = dsp.filtered(voices, dsp.low_pass(700), dsp.peak(330, 4))
+    return np.tanh(1.6 * dark)
+
+
+def spiccato(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """Low strings, bowed short: a soft bite, then gone."""
+    rng = dsp.random("spiccato")
+    result = np.zeros((length, 2))
+    total = dsp.frames(0.32)
+    time = times(total)
+    envelope = dsp.ramps(total, 0.012, 0.1) * np.exp(-time / 0.11)
+    for note in notes:
+        start, _ = span(note, per_tick)
+        for cent, pan in ((-12, -0.7), (-3, 0.3), (5, -0.3), (13, 0.7)):
+            voice = wave("saw", np.full(total, hz(note.pitch + cent / 100)), rng.random())
+            dsp.add(result, start, dsp.stereo(voice * envelope * level(note) / 2, pan))
+    return dsp.filtered(result, dsp.low_pass(1300), dsp.peak(300, 3))
+
+
+def chant(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """The dark choir in short, heavy syllables. Filtered saws, no recorded voice."""
+    voices = _voices(
+        notes, length, per_tick, shape="saw", cents=(-16, -6, 4, 15), attack=0.05, release=0.22, name="chant"
+    )
+    vowel = (
+        dsp.filtered(voices, dsp.band_pass(480, 3))
+        + 0.55 * dsp.filtered(voices, dsp.band_pass(930, 5))
+        + 0.4 * dsp.filtered(voices, dsp.low_pass(260))
+    )
+    return np.tanh(1.8 * vowel)
+
+
+# Ratio to the note, level, seconds until it has died away to a third.
+TOLL = (
+    (0.5, 0.6, 2.2),
+    (1.0, 1.0, 1.6),
+    (1.19, 0.5, 1.1),
+    (1.5, 0.35, 0.9),
+    (2.0, 0.4, 0.7),
+    (2.74, 0.18, 0.4),
+)
+
+
+def toll(notes: Sequence[Note], length: int, per_tick: float) -> np.ndarray:
+    """A large, low bell, struck with something soft."""
+    result = np.zeros((length, 2))
+    total = dsp.frames(3.2)
+    time = times(total)
+    ends = dsp.ramps(total, 0.012, 0.8)
+    for note in notes:
+        start, _ = span(note, per_tick)
+        for number, (ratio, strength, decay) in enumerate(TOLL):
+            for side, cent in enumerate((-3, 4)):
+                phase = 2 * np.pi * hz(note.pitch + cent / 100) * ratio * time + number
+                tone = np.sin(phase) * strength * np.exp(-time / decay) * ends * level(note)
+                dsp.add(result, start, dsp.stereo(tone, (-0.5, 0.5)[side]))
+    return dsp.filtered(result, dsp.low_pass(1800))
+
+
 def tape_stop(loop: np.ndarray, start: int, total: int) -> np.ndarray:
     """From `start`, the loop is read more and more slowly until it stands still."""
     time = np.arange(total)
@@ -479,6 +543,12 @@ def synth_drum(sound: str) -> np.ndarray:
         click = dsp.filtered_once(_noise(sound, total) * np.exp(-time / 0.002), dsp.low_pass(2500), tail=0)
         mono = dsp.filtered_once(mono + 0.12 * click, dsp.low_pass(2600), tail=0)
         mono *= dsp.ramps(total, 0.003, 0)
+    elif sound == "snare-hush":  # A snare under a cloth: no click and no pitch that stands out.
+        total = dsp.frames(0.45)
+        time = times(total)
+        body = np.sin(2 * np.pi * cycles(150 + 35 * np.exp(-time / 0.03))) * np.exp(-time / 0.10)
+        rattle = dsp.filtered_once(_noise(sound, total), dsp.high_pass(200), dsp.low_pass(1500), tail=0)
+        mono = (body + 0.9 * rattle * np.exp(-time / 0.13)) * dsp.ramps(total, 0.014, 0)
     elif sound == "wood":  # A wood block.
         total = dsp.frames(0.12)
         time = times(total)

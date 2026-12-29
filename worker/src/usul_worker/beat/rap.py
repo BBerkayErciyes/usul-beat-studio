@@ -90,7 +90,25 @@ def generate(
         ),
         "808": _bass(groove, varied("808"), kicks, roots, SCALES[style.mode], tonic),
     }
+    if groove.kick_min_steps > 1:  # After the 808, so that its notes stay where they are.
+        tracks["kick"] = _apart(tracks["kick"], groove.kick_min_steps)
     return Beat(style.id, seed, name, bpm, tonic, style.mode, sounds, tracks)
+
+
+def _apart(kicks: tuple[Note, ...], steps: int) -> tuple[Note, ...]:
+    """Kicks a step apart under one 808 note duck it again and again, which is heard as a stutter. The first
+    beat of a bar always stays, also when the loop comes round.
+    """
+    kept: list[Note] = []
+    for note in kicks:
+        if kept and note.tick - kept[-1].tick < steps * STEP:
+            if note.tick % BAR:
+                continue
+            kept.pop()
+        kept.append(note)
+    if len(kept) > 1 and kept[0].tick + BARS * BAR - kept[-1].tick < steps * STEP:
+        kept.pop()
+    return tuple(kept)
 
 
 def _at(bar: int, step: float) -> int:

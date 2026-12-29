@@ -22,13 +22,14 @@ from usul_worker.engine.sounds import sound
 TAIL_BARS = 2
 MASTER_LUFS = -10.0  # Of a loop and of the hook of a song. Intro and verse stay quieter.
 HEADROOM_DB = -4.0
-MOTIFS = ("melody", "brass", "strings", "piano")
-MUSIC = ("pad", "atmosphere", "choir", "groan", "growl", *MOTIFS)
+MOTIFS = ("melody", "brass", "strings", "piano", "chant", "toll")
+MUSIC = ("pad", "atmosphere", "choir", "groan", "growl", "horns", "pulse", *MOTIFS)
 BREATHING = ("pad", "atmosphere", "choir")
 PADS = {"pad-warm": layers.warm_pad, "pad-choir": layers.choir_pad}
 OPENED_HZ, CLOSED_HZ = 9000, 260
 # Peaks of the transition sounds against the peak of the hook.
 RISER, REVERSE, SWELL, IMPACT, BOOM, CRASH = 0.2, 0.2, 0.24, 0.5, 0.24, 0.22
+INNER_CRASH = 0.14  # After a break inside a section.
 BREATH_HZ = (900, 3800)
 
 
@@ -64,6 +65,10 @@ def _layer(track: str, style: Style, beat: Beat, pad: str) -> Layer:
         "growl": layers.low_growl,
         "piano": layers.dark_piano,
         "choir": layers.dark_choir,
+        "horns": layers.slow_horns,
+        "pulse": layers.string_pulse,
+        "chant": layers.choir_chant,
+        "toll": layers.low_toll,
     }[track]
 
 
@@ -87,7 +92,7 @@ def _raw_stems(style: Style, song: Song, part: Part) -> dict[str, np.ndarray]:
         part.section.bars + TAIL_BARS,
         part.tracks,
     )
-    studio = Studio(loop, style.hall_seconds)
+    studio = Studio(loop, style.hall_of(style.grooves[part.beat.groove].colour))
     stems = {}
     for track in part.tracks:
         stem = _layer(track, style, part.beat, song.pad)(studio)
@@ -183,6 +188,9 @@ def _transitions(
         ):
             if name in part.entry.start:
                 dsp.add(result, start, audio[: total - start] * (level * reference / np.abs(audio).max()))
+        for bar in part.section.crash_bars:
+            at = start + _frames(bar, per_tick)
+            dsp.add(result, at, crash[: total - at] * (INNER_CRASH * reference / np.abs(crash).max()))
     hall = dsp.impulse(style.hall_seconds, predelay=0.03, name="hall")
     result = dsp.filtered(result, dsp.high_pass(35))
     return result + 0.2 * dsp.reverb(result, hall, dsp.high_pass(280), dsp.low_pass(7500))
@@ -217,7 +225,9 @@ def _prepared(style: Style, song: Song) -> _Prepared:
         for track, stem in raw[index].items():
             bank = gains[part.section.other_groove]
             if track not in bank:
-                bank[track] = dsp.db(style.lufs[track] - mix.measured(stem[:end].astype(float)))
+                bank[track] = dsp.db(
+                    style.level_of(part.beat.groove, track) - mix.measured(stem[:end].astype(float))
+                )
     return _Prepared(raw, gains, per_tick, _frames(song.bars + TAIL_BARS, per_tick))
 
 
@@ -318,7 +328,10 @@ def render_loop(style: Style, seed: int) -> np.ndarray:
     beat = generate(style, seed)
     tracks = {name: notes for name, notes in beat.tracks.items() if name in RHYTHM and notes}
     studio = Studio(Loop(f"{beat.style_id}-{seed}", "loop", beat.bpm, 8, tracks), style.hall_seconds)
-    stems = [mix.at_loudness(_layer(track, style, beat, "")(studio), style.lufs[track]) for track in tracks]
+    stems = [
+        mix.at_loudness(_layer(track, style, beat, "")(studio), style.level_of(beat.groove, track))
+        for track in tracks
+    ]
     premix = np.sum(stems, axis=0)
     premix *= dsp.db(HEADROOM_DB) / np.abs(premix).max()
     return mix.master(premix, mix.drive_for(premix, MASTER_LUFS))

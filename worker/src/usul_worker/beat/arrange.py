@@ -8,7 +8,7 @@ renderer.
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from usul_worker.beat.rap import BARS, DRUMS, RHYTHM, Beat, generate, roll_notes, stream
+from usul_worker.beat.rap import BARS, DRUMS, RHYTHM, Beat, generate, groove_of, roll_notes, stream
 from usul_worker.beat.song import BAR, STEP, Loop, Note
 from usul_worker.beat.style import Entry, Gap, Roll, Section, Style
 
@@ -25,6 +25,7 @@ BUILD = (
 # Soft percussion that joins in the second half of a verse: steps of an even and of an odd bar.
 VERSE_PERCUSSION = ((6,), (6, 14))
 ANSWER_VELOCITY = 64
+BACKBEAT_VELOCITY = 120
 
 
 @dataclass(frozen=True)
@@ -77,8 +78,12 @@ def motif_of(style: Style, seed: int, colour: str, switched: bool = False) -> in
     return (first + 1) % count if switched else first
 
 
-def music(style: Style, colour: str, tonic: int, motif: int, bars: int) -> dict[str, tuple[Note, ...]]:
-    """Every harmony track over this many bars: the eight written bars again and again."""
+def music(
+    style: Style, colour: str, tonic: int, motif: int, bars: int, *, turn_from: int = 0, lifted: bool = False
+) -> dict[str, tuple[Note, ...]]:
+    """Every harmony track over this many bars: the eight written bars again and again. From bar `turn_from`
+    on the next motif plays, over the same chords. `lifted` adds the layers that only such sections have.
+    """
     of = style.music[colour]
     shift = shift_of(style, tonic)
     written: dict[str, list[tuple[int, int, int, int]]] = {}
@@ -90,8 +95,13 @@ def music(style: Style, colour: str, tonic: int, motif: int, bars: int) -> dict[
                 (2 * number, 0, 32, pitch) for number, chord in enumerate(chords) for pitch in chord
             ]
     written[of.motif_track] = list(of.motifs[motif])
-    for name, notes in of.accents.items():
-        written[name] = list(notes)
+    for name, notes in (*of.accents.items(), *(of.lift.items() if lifted else ())):
+        written[name] = [*written.get(name, []), *notes]
+    turned = of.motifs[(motif + 1) % len(of.motifs)]
+
+    if turn_from:
+        written[of.motif_track] = [note for note in written[of.motif_track] if note[0] < turn_from]
+        written[of.motif_track] += [note for note in turned if note[0] >= turn_from]
 
     result = {}
     for name, notes in written.items():
@@ -151,8 +161,17 @@ def _part(
             tracks.setdefault(name, []).extend(moved)
     total = section.bars * BAR
     groove = style.grooves[blocks[0].groove]
-    motif = motif_of(style, seed, groove.colour, switched)
-    tracks |= music(style, groove.colour, blocks[0].tonic, motif, section.bars)
+    motif = motif_of(style, seed, groove.colour, switched) + section.motif_turn
+    motif %= len(style.music[groove.colour].motifs)
+    tracks |= music(
+        style,
+        groove.colour,
+        blocks[0].tonic,
+        motif,
+        section.bars,
+        turn_from=section.turn_from_bar,
+        lifted=section.lifted,
+    )
     if section.voice_room:
         track = style.music[groove.colour].motif_track
         tracks[track] = list(_answers(tracks.get(track, []), section.answer_bars))
@@ -175,6 +194,8 @@ def _part(
         if "snare" in kept:
             pickups = roll_notes(last, 14, replace(FILL, every=60, steps=2, tune=(0, 0)), "snare")
             kept["snare"] = tuple(sorted(_cut(kept["snare"], last * BAR + 14 * STEP, total) + tuple(pickups)))
+    if section.drums_until_bar:
+        _end_cleanly(kept, section.drums_until_bar)
     for gap in _gaps(section, entry):
         start_tick = gap.bar * BAR + gap.step * STEP
         for name in gap.tracks:
@@ -193,6 +214,27 @@ def _part(
         blocks[0],
         {name: notes for name, notes in kept.items() if notes},
     )
+
+
+def _end_cleanly(kept: dict[str, tuple[Note, ...]], bar: int) -> None:
+    """Pickups lead into a next bar. When the drums stop there, the last of them is heard as a lone click. So
+    the bar before has no roll, and after its third beat only the backbeat.
+    """
+    start = (bar - 1) * BAR
+    last_beat = start + 12 * STEP
+    for name in RHYTHM:
+        notes = kept.get(name, ())
+        kept[name] = tuple(
+            note
+            for note in notes
+            if (
+                note.tick < last_beat
+                and not (
+                    name == "hats" and note.tick >= start and note.length < STEP and note.lane != "open_hat"
+                )
+            )
+            or (name == "snare" and note.velocity >= BACKBEAT_VELOCITY)
+        )
 
 
 def _answers(notes: list[Note], bars: tuple[int, ...]) -> tuple[Note, ...]:
@@ -222,7 +264,7 @@ def compose(
     if length == "loop":
         arrangement: tuple[Entry, ...] = (Entry("hook"),)
     else:
-        arrangement = style.arrangement if length == "2min" else style.longer[length]
+        arrangement = style.arrangement_of(style.grooves[groove_of(style, seed)].colour, length)
     parts, start, takes = [], 0, {}
     for entry in arrangement:
         take = takes.get(entry.section, 0)

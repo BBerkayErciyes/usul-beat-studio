@@ -44,6 +44,8 @@ def _groove(data: dict) -> Groove:
         bass=_bass(data["bass"]),
         sounds={kind: tuple(ids) for kind, ids in data["sounds"].items()},
         colour=data.get("colour", "main"),
+        kick_min_steps=data.get("kick_min_steps", 1),
+        levels=data.get("levels", {}),
     )
 
 
@@ -53,6 +55,10 @@ def _music(data: dict) -> Music:
         motif_track=data["motif_track"],
         motifs=_tuples(data["motifs"]),
         accents={name: _tuples(notes) for name, notes in data["accents"].items()},
+        lift={name: _tuples(notes) for name, notes in data.get("lift", {}).items()},
+        form=data.get("form", ""),
+        hall_seconds=data.get("hall_seconds", 0),
+        levels=data.get("levels", {}),
     )
 
 
@@ -73,11 +79,19 @@ def parse_style(data: dict, style_id: str) -> Style:
     unknown = {patch for groove in grooves.values() for patch in groove.sounds["808"]} - set(patches)
     if unknown:
         raise ValueError(f"808 patches that are not described: {sorted(unknown)}")
-    arrangements = [data["arrangement"], *data.get("longer", {}).values()]
+    forms = data.get("forms", {})
+    arrangements = [
+        data["arrangement"],
+        *data.get("longer", {}).values(),
+        *(entries for form in forms.values() for entries in form.values()),
+    ]
     unnamed = {entry["section"] for each in arrangements for entry in each} - set(data["sections"])
     if unnamed:
         raise ValueError(f"the arrangement names sections that do not exist: {sorted(unnamed)}")
     music = {name: _music(each) for name, each in data["music"].items()}
+    unformed = {each.form for each in music.values() if each.form} - set(forms)
+    if unformed:
+        raise ValueError(f"music names forms that do not exist: {sorted(unformed)}")
     uncoloured = {groove.colour for groove in grooves.values()} - set(music)
     if uncoloured:
         raise ValueError(f"grooves name music that does not exist: {sorted(uncoloured)}")
@@ -108,6 +122,10 @@ def parse_style(data: dict, style_id: str) -> Style:
                 answer_bars=tuple(each.get("answer_bars", [])),
                 percussion_from_bar=each.get("percussion_from_bar", 0),
                 breathe_bars=each.get("breathe_bars", 0),
+                motif_turn=each.get("motif_turn", 0),
+                turn_from_bar=each.get("turn_from_bar", 0),
+                lifted=each.get("lifted", False),
+                crash_bars=tuple(each.get("crash_bars", [])),
                 gaps=tuple(
                     Gap(gap["bar"], gap["step"], gap["steps"], tuple(gap["tracks"]))
                     for gap in each.get("gaps", [])
@@ -119,4 +137,8 @@ def parse_style(data: dict, style_id: str) -> Style:
         longer={length: _entries(each) for length, each in data.get("longer", {}).items()},
         hall_seconds=data["mix"]["hall_seconds"],
         lufs=data["mix"]["lufs"],
+        forms={
+            name: {length: _entries(entries) for length, entries in form.items()}
+            for name, form in forms.items()
+        },
     )

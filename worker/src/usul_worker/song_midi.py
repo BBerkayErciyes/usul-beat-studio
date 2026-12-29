@@ -39,6 +39,10 @@ INSTRUMENTS = {
     "strings": (8, 48),
     "piano": (10, 0),
     "choir": (11, 52),
+    "horns": (12, 60),
+    "pulse": (13, 45),
+    "chant": (14, 53),
+    "toll": (15, 14),
 }
 BEND_RANGE = 24  # Half steps, set in the file with RPN 0.
 GLIDE_SECONDS = 0.09  # As in the engine.

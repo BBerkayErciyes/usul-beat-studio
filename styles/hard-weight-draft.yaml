@@ -79,13 +79,13 @@ grooves:
       slide_to: { octave: 1 }
     sounds:
       kick: [kick-crunch, kick-knock]
-      snare: [snare-fat, rim]
+      snare: [snare-fat, snare-low] # No rim: a short tone at this loudness is heard as a click.
       hat: [hat-grain, hat-wash]
       808: [crunch, stab]
 
   # Triplet hats over a half time lurch.
   lurch:
-    colour: brass
+    colour: chant
     kick_cells:
       - [[0], [0, 6, 11]]
       - [[0, 11], [0, 3, 9]]
@@ -124,8 +124,9 @@ grooves:
       - [[0, 2, 9, 12], [3, 7, 10]]
       - [[0, 5, 7, 13], [2, 10, 11]]
     kick_turns: [[], [15]]
+    kick_min_steps: 2 # Three kicks a step apart were heard as a stutter, and so was a ghost snare
     backbeat: { cell: [[8], [12]], lanes: [snare] }
-    ghosts: [[], [5]]
+    ghosts: [[], []] # a step before a kick.
     hat_pulses:
       - [0, 4, 8, 12]
       - [0, 3, 6, 8, 11, 14]
@@ -189,7 +190,8 @@ grooves:
 
   # Very little: one kick, one 808 note that glides for two bars, far apart hats, single hits of metal.
   void:
-    colour: strings
+    colour: toll
+    levels: { snare: -4, percussion: -6 }
     kick_cells:
       - [[0], [0, 11]]
       - [[0], [0]]
@@ -217,7 +219,7 @@ grooves:
       slide_to: { step: 0.6, octave: 0.4 }
     sounds:
       kick: [kick-long, kick-deep]
-      snare: [rim-soft, snare-slam]
+      snare: [snare-hush, snare-slam]
       hat: [hat-wash, hat-tick]
       808: [deep-glide, crunch]
 
@@ -232,9 +234,11 @@ patches:
 
 pads: []
 
-# Three colours, from the three directions of the sound test. A groove brings its colour with it.
+# Five colours. Brass, strings and piano come from the three directions of the sound test. A groove brings its colour
+# with it: instruments, motifs, the size of the hall and the form of the song. `lift` plays in lifted sections only.
 music:
   brass: # Direction A: a two note motif and bowed metal.
+    form: switch-first
     beds:
       atmosphere: [[42]]
     motif_track: brass
@@ -244,7 +248,12 @@ music:
       - [[0, 8, 2, 54], [0, 10, 6, 55], [2, 8, 2, 54], [2, 10, 6, 55], [4, 8, 2, 50], [4, 10, 6, 55], [6, 8, 2, 55], [6, 10, 6, 54]]
     accents:
       groan: [[1, 3, 13, 49], [3, 3, 13, 50], [5, 3, 13, 45], [7, 3, 13, 50]]
-  strings: # Direction B: a low string cluster that moves by half steps, and a slow scrape.
+    lift:
+      choir: [[0, 0, 32, 54], [0, 0, 32, 61], [2, 0, 32, 54], [2, 0, 32, 61], [4, 0, 32, 50], [4, 0, 32, 57], [6, 0, 32, 55], [6, 0, 32, 62]]
+  strings: # Direction B: a low string cluster that moves by half steps, a slow scrape and short bowed notes. Dry.
+    form: chase
+    hall_seconds: 1.4
+    levels: { strings: 3, growl: 3, pulse: 3 }
     beds:
       atmosphere: [[42]]
     motif_track: strings
@@ -253,25 +262,62 @@ music:
       - [[0, 0, 16, 54], [1, 0, 16, 55], [2, 0, 16, 54], [3, 0, 16, 52], [4, 0, 16, 50], [5, 0, 16, 52], [6, 0, 32, 55]]
     accents:
       growl: [[2, 8, 24, 30], [6, 8, 24, 30]]
-  piano: # Direction C: low piano notes announced by their own reverberation, a dark choir behind.
+      pulse: [[0, 0, 2, 42], [0, 3, 2, 42], [0, 6, 2, 43], [0, 8, 2, 42], [0, 11, 2, 42], [0, 14, 2, 45], [1, 0, 2, 42], [1, 3, 2, 42], [1, 6, 2, 43], [1, 8, 2, 42], [1, 11, 2, 42], [1, 14, 2, 45], [2, 0, 2, 42], [2, 3, 2, 42], [2, 6, 2, 43], [2, 8, 2, 42], [2, 11, 2, 42], [2, 14, 2, 45], [3, 0, 2, 42], [3, 3, 2, 42], [3, 6, 2, 43], [3, 8, 2, 42], [3, 11, 2, 42], [3, 14, 2, 45], [4, 0, 2, 50], [4, 3, 2, 50], [4, 6, 2, 52], [4, 8, 2, 50], [4, 11, 2, 50], [4, 14, 2, 55], [5, 0, 2, 50], [5, 3, 2, 50], [5, 6, 2, 52], [5, 8, 2, 50], [5, 11, 2, 50], [5, 14, 2, 55], [6, 0, 2, 43], [6, 3, 2, 43], [6, 6, 2, 45], [6, 8, 2, 43], [6, 11, 2, 43], [6, 14, 2, 47], [7, 0, 2, 43], [7, 3, 2, 43], [7, 6, 2, 45], [7, 8, 2, 43], [7, 11, 2, 43], [7, 14, 2, 47]]
+    lift:
+      horns: [[0, 0, 32, 54], [0, 0, 32, 61], [2, 0, 32, 55], [2, 0, 32, 62], [4, 0, 32, 50], [4, 0, 32, 57], [6, 0, 32, 55], [6, 0, 32, 62]]
+  piano: # Direction C: low piano notes announced by their own reverberation, a dark choir and a low bell. A large hall.
+    form: slow-burn
+    hall_seconds: 4.0
+    levels: { piano: 4, choir: 7, toll: 0 }
     beds:
       choir: [[54, 61]]
     motif_track: piano
     motifs:
       - [[0, 0, 6, 49], [0, 6, 4, 45], [0, 10, 6, 43], [2, 0, 16, 42], [4, 0, 6, 49], [4, 6, 4, 45], [4, 10, 6, 43], [6, 0, 16, 42]]
       - [[0, 0, 12, 54], [1, 0, 12, 55], [2, 0, 24, 49], [4, 0, 12, 54], [5, 0, 12, 52], [6, 0, 24, 54]]
-    accents: {}
+    accents:
+      toll: [[0, 0, 16, 42], [4, 0, 16, 50]]
+    lift:
+      choir: [[0, 0, 32, 66], [2, 0, 32, 66], [4, 0, 32, 66], [6, 0, 32, 67]]
+      horns: [[0, 0, 32, 42], [2, 0, 32, 42], [4, 0, 32, 50], [6, 0, 32, 43]]
+  chant: # A dark choir in short, heavy syllables, two voices a fifth apart, over the scrape.
+    form: switch-first
+    hall_seconds: 2.0
+    beds:
+      atmosphere: [[42]]
+    motif_track: chant
+    motifs:
+      - [[0, 0, 3, 54], [0, 0, 3, 61], [0, 6, 2, 54], [0, 12, 4, 55], [0, 12, 4, 62], [2, 0, 3, 54], [2, 0, 3, 61], [2, 6, 2, 54], [2, 12, 4, 52], [2, 12, 4, 59], [4, 0, 3, 50], [4, 0, 3, 57], [4, 6, 2, 50], [4, 12, 4, 52], [4, 12, 4, 59], [6, 0, 3, 55], [6, 0, 3, 62], [6, 6, 10, 54], [6, 6, 10, 61]]
+      - [[0, 0, 8, 54], [0, 0, 8, 61], [1, 0, 2, 55], [1, 4, 2, 54], [2, 0, 8, 54], [2, 0, 8, 61], [3, 0, 2, 52], [3, 4, 2, 54], [4, 0, 8, 50], [4, 0, 8, 57], [5, 0, 2, 52], [5, 4, 2, 50], [6, 0, 8, 55], [6, 0, 8, 62], [7, 0, 2, 57], [7, 4, 2, 55]]
+    accents:
+      growl: [[2, 8, 24, 30], [6, 8, 24, 30]]
+    lift:
+      brass: [[0, 0, 6, 42], [2, 0, 6, 42], [4, 0, 6, 50], [6, 0, 6, 43]]
+  toll: # A large low bell, far apart, and the dark choir. The emptiest one, in the largest hall.
+    form: slow-burn
+    hall_seconds: 4.5
+    beds:
+      atmosphere: [[42]]
+      choir: [[54, 61]]
+    motif_track: toll
+    motifs:
+      - [[0, 0, 16, 54], [2, 0, 16, 55], [4, 0, 16, 50], [6, 0, 16, 55], [7, 0, 16, 52]]
+      - [[0, 0, 12, 54], [0, 12, 4, 49], [2, 0, 16, 52], [4, 0, 12, 54], [4, 12, 4, 50], [6, 0, 16, 55]]
+    accents:
+      groan: [[3, 3, 13, 50], [7, 3, 13, 50]]
+    lift:
+      strings: [[0, 0, 32, 42], [0, 0, 32, 43], [2, 0, 32, 42], [4, 0, 32, 38], [6, 0, 32, 43]]
 
 mix:
   hall_seconds: 2.6
-  lufs: { kick: -14.5, snare: -16.5, hats: -29, percussion: -27, "808": -13.5, atmosphere: -32, brass: -21, groan: -27, strings: -22, growl: -26, piano: -20, choir: -29 }
+  lufs: { kick: -14.5, snare: -16.5, hats: -29, percussion: -27, "808": -13.5, atmosphere: -32, brass: -21, groan: -27, strings: -22, growl: -26, piano: -20, choir: -29, horns: -25, pulse: -22, chant: -20, toll: -21 }
 
 sections:
-  intro: { bars: 8, tracks: [hats, atmosphere, brass, strings, piano, choir, groan, growl], hats_from_bar: 4, filter: opens }
-  hook: { bars: 8, tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl] }
+  intro: { bars: 8, tracks: [hats, atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll], hats_from_bar: 4, filter: opens }
+  hook: { bars: 8, tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll] }
   verse:
     bars: 16
-    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl]
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll]
     voice_room: true
     answer_bars: [7, 15]
     percussion_from_bar: 8
@@ -281,13 +327,54 @@ sections:
       - { bar: 11, step: 0, steps: 16, tracks: [hats] }
   switch:
     bars: 16
-    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl]
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll]
     other_groove: true
-  outro: { bars: 8, tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl], like_hook: true, drums_until_bar: 4, filter: closes }
+  outro: { bars: 8, tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll], like_hook: true, drums_until_bar: 4, filter: closes }
+  # Repeats that are not a copy of the first time.
+  hook_lift: # The second hook: two beats of nothing in the middle, then another motif and more layers.
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll]
+    like_hook: true
+    lifted: true
+    turn_from_bar: 4
+    crash_bars: [4]
+    gaps:
+      - { bar: 3, step: 9, steps: 7, tracks: [kick, snare, hats, percussion, "808", brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll] }
+  hook_last: # The first motif again with all layers, and half a bar without the low end.
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll]
+    like_hook: true
+    lifted: true
+    gaps:
+      - { bar: 5, step: 9, steps: 7, tracks: [kick, "808"] }
+  verse_2: # A verse with two bars of break in the middle.
+    bars: 16
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl, pulse, chant, toll]
+    voice_room: true
+    answer_bars: [7, 9, 15]
+    percussion_from_bar: 8
+    breathe_bars: 4
+    beats_from: 2
+    crash_bars: [10]
+    gaps:
+      - { bar: 7, step: 8, steps: 8, tracks: [kick, "808"] }
+      - { bar: 8, step: 0, steps: 32, tracks: [kick, snare, hats, "808"] }
+  break_short: # Four bars of music alone, opening up, with another motif.
+    bars: 4
+    tracks: [hats, atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll]
+    hats_from_bar: 2
+    motif_turn: 1
+    lifted: true
+    filter: opens
+  intro_short:
+    bars: 4
+    tracks: [hats, atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll]
+    hats_from_bar: 2
+    filter: opens
   # Only the longer songs use these.
   verse_b: # Without the bed under it, percussion early, a bar where the low end stops.
     bars: 16
-    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, growl]
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, growl, pulse, chant, toll]
     voice_room: true
     answer_bars: [3, 11]
     percussion_from_bar: 2
@@ -299,7 +386,7 @@ sections:
       - { bar: 15, step: 0, steps: 8, tracks: [hats] }
   verse_c: # Starts without hats and without percussion.
     bars: 16
-    tracks: [kick, snare, hats, "808", atmosphere, brass, strings, piano, choir, growl]
+    tracks: [kick, snare, hats, "808", atmosphere, brass, strings, piano, choir, growl, pulse, chant, toll]
     voice_room: true
     answer_bars: [7]
     hats_from_bar: 4
@@ -310,30 +397,35 @@ sections:
       - { bar: 13, step: 8, steps: 8, tracks: [kick, snare, "808"] }
   hook_open: # The hook with other turns, rolls and 808 notes.
     bars: 8
-    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl]
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll]
     beats_from: 30
     gaps:
       - { bar: 3, step: 12, steps: 4, tracks: [hats, "808"] }
   hook_bare: # The hook that comes back without the kick for four bars.
     bars: 8
-    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl]
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll]
     like_hook: true
     gaps:
       - { bar: 0, step: 0, steps: 64, tracks: [kick, percussion] }
   break: # No kick, snare or 808: the music alone, opening up.
     bars: 8
-    tracks: [hats, atmosphere, brass, strings, piano, choir, groan, growl]
+    tracks: [hats, atmosphere, brass, strings, piano, choir, groan, growl, horns, pulse, chant, toll]
     hats_from_bar: 4
     filter: opens
+  break_beat: # The opposite: drums and 808 alone.
+    bars: 4
+    tracks: [kick, snare, hats, percussion, "808"]
+    like_hook: true
 
 arrangement:
   - { section: intro, end: [riser, reverse, swell] }
   - { section: hook, start: [impact, crash], end: [fill] }
   - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
-  - { section: hook, start: [impact, crash], end: [stop] }
+  - { section: hook_lift, start: [impact, crash], end: [stop] }
   - { section: switch, start: [impact, crash], end: [fill, riser] }
-  - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
-  - { section: hook, start: [impact, crash], end: [reverse] }
+  - { section: break_short, start: [boom], end: [riser, roll, swell] }
+  - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+  - { section: hook_last, start: [impact, crash], end: [reverse] }
   - { section: outro, start: [crash, boom] }
 
 # Longer songs: the same seed and material, with other layers, drum details and transitions on the repeats.
@@ -342,29 +434,161 @@ longer:
     - { section: intro, end: [riser, reverse, swell] }
     - { section: hook, start: [impact, crash], end: [fill] }
     - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
-    - { section: hook, start: [impact, crash], end: [stop] }
+    - { section: hook_lift, start: [impact, crash], end: [stop] }
     - { section: switch, start: [impact, crash], end: [fill, riser] }
+    - { section: break_short, start: [boom], end: [riser, roll, swell] }
     - { section: verse_b, start: [boom], end: [riser, drop, roll] }
     - { section: hook_bare, start: [boom], end: [fill, reverse] }
     - { section: break, start: [boom], end: [riser, roll, swell] }
-    - { section: verse, start: [crash], end: [sweep, drop, swell] }
+    - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
     - { section: hook_open, start: [impact, crash], end: [stop] }
-    - { section: hook, start: [impact, crash], end: [reverse] }
+    - { section: hook_last, start: [impact, crash], end: [reverse] }
     - { section: outro, start: [crash, boom] }
   4min:
     - { section: intro, end: [riser, reverse, swell] }
     - { section: hook, start: [impact, crash], end: [fill] }
     - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
-    - { section: hook, start: [impact, crash], end: [stop] }
+    - { section: hook_lift, start: [impact, crash], end: [stop] }
     - { section: switch, start: [impact, crash], end: [fill, riser] }
+    - { section: break_short, start: [boom], end: [riser, roll, swell] }
     - { section: verse_b, start: [boom], end: [riser, drop, roll] }
     - { section: hook_bare, start: [boom], end: [fill, reverse] }
     - { section: break, start: [boom], end: [riser, roll, swell] }
-    - { section: verse, start: [crash], end: [sweep, drop, swell] }
+    - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
     - { section: hook_open, start: [impact, crash], end: [stop] }
+    - { section: break_beat, start: [crash], end: [fill, riser] }
     - { section: verse_c, start: [boom], end: [sweep, riser, drop, roll] }
-    - { section: hook_bare, start: [boom], end: [fill, riser] }
+    - { section: hook_bare, start: [boom], end: [fill, reverse] }
     - { section: switch, start: [impact, crash], end: [fill, riser, swell] }
-    - { section: hook_open, start: [impact, crash], end: [fill, reverse] }
-    - { section: hook, start: [impact, crash], end: [reverse] }
+    - { section: hook_last, start: [impact, crash], end: [reverse] }
     - { section: outro, start: [crash, boom] }
+
+# A colour chooses its form. The same order of parts made different songs feel like one.
+forms:
+  switch-first:
+    2min:
+      - { section: intro, end: [riser, reverse, swell] }
+      - { section: hook, start: [impact, crash], end: [fill] }
+      - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook_lift, start: [impact, crash], end: [stop] }
+      - { section: switch, start: [impact, crash], end: [fill, riser] }
+      - { section: break_short, start: [boom], end: [riser, roll, swell] }
+      - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook_last, start: [impact, crash], end: [reverse] }
+      - { section: outro, start: [crash, boom] }
+    3min:
+      - { section: intro, end: [riser, reverse, swell] }
+      - { section: hook, start: [impact, crash], end: [fill] }
+      - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook_lift, start: [impact, crash], end: [stop] }
+      - { section: switch, start: [impact, crash], end: [fill, riser] }
+      - { section: break_short, start: [boom], end: [riser, roll, swell] }
+      - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+      - { section: hook_bare, start: [boom], end: [fill, reverse] }
+      - { section: break, start: [boom], end: [riser, roll, swell] }
+      - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook_open, start: [impact, crash], end: [stop] }
+      - { section: hook_last, start: [impact, crash], end: [reverse] }
+      - { section: outro, start: [crash, boom] }
+    4min:
+      - { section: intro, end: [riser, reverse, swell] }
+      - { section: hook, start: [impact, crash], end: [fill] }
+      - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook_lift, start: [impact, crash], end: [stop] }
+      - { section: switch, start: [impact, crash], end: [fill, riser] }
+      - { section: break_short, start: [boom], end: [riser, roll, swell] }
+      - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+      - { section: hook_bare, start: [boom], end: [fill, reverse] }
+      - { section: break, start: [boom], end: [riser, roll, swell] }
+      - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook_open, start: [impact, crash], end: [stop] }
+      - { section: break_beat, start: [crash], end: [fill, riser] }
+      - { section: verse_c, start: [boom], end: [sweep, riser, drop, roll] }
+      - { section: hook_bare, start: [boom], end: [fill, reverse] }
+      - { section: switch, start: [impact, crash], end: [fill, riser, swell] }
+      - { section: hook_last, start: [impact, crash], end: [reverse] }
+      - { section: outro, start: [crash, boom] }
+  chase:
+    2min:
+      - { section: intro_short, end: [riser, reverse, swell] }
+      - { section: hook, start: [impact, crash], end: [fill] }
+      - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: break_short, start: [boom], end: [riser, roll, swell] }
+      - { section: hook_lift, start: [impact, crash], end: [stop] }
+      - { section: switch, start: [impact, crash], end: [fill, riser] }
+      - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook_last, start: [impact, crash], end: [reverse] }
+      - { section: outro, start: [crash, boom] }
+    3min:
+      - { section: intro_short, end: [riser, reverse, swell] }
+      - { section: hook, start: [impact, crash], end: [fill] }
+      - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: break_short, start: [boom], end: [riser, roll, swell] }
+      - { section: hook_lift, start: [impact, crash], end: [stop] }
+      - { section: switch, start: [impact, crash], end: [fill, riser] }
+      - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+      - { section: hook_bare, start: [boom], end: [fill, reverse] }
+      - { section: break, start: [boom], end: [riser, roll, swell] }
+      - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: break_beat, start: [crash], end: [fill, riser] }
+      - { section: hook_last, start: [impact, crash], end: [reverse] }
+      - { section: outro, start: [crash, boom] }
+    4min:
+      - { section: intro_short, end: [riser, reverse, swell] }
+      - { section: hook, start: [impact, crash], end: [fill] }
+      - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: break_short, start: [boom], end: [riser, roll, swell] }
+      - { section: hook_lift, start: [impact, crash], end: [stop] }
+      - { section: switch, start: [impact, crash], end: [fill, riser] }
+      - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+      - { section: hook_bare, start: [boom], end: [fill, reverse] }
+      - { section: break, start: [boom], end: [riser, roll, swell] }
+      - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook_open, start: [impact, crash], end: [stop] }
+      - { section: break_beat, start: [crash], end: [fill, riser] }
+      - { section: verse_c, start: [boom], end: [sweep, riser, drop, roll] }
+      - { section: hook_bare, start: [boom], end: [fill, reverse] }
+      - { section: switch, start: [impact, crash], end: [fill, riser, swell] }
+      - { section: hook_last, start: [impact, crash], end: [reverse] }
+      - { section: outro, start: [crash, boom] }
+  slow-burn:
+    2min:
+      - { section: intro, end: [riser, reverse, swell] }
+      - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook, start: [impact, crash], end: [stop] }
+      - { section: break_short, start: [boom], end: [riser, roll, swell] }
+      - { section: switch, start: [impact, crash], end: [fill, riser] }
+      - { section: hook_lift, start: [impact, crash], end: [fill] }
+      - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook_last, start: [impact, crash], end: [reverse] }
+      - { section: outro, start: [crash, boom] }
+    3min:
+      - { section: intro, end: [riser, reverse, swell] }
+      - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook, start: [impact, crash], end: [stop] }
+      - { section: break_short, start: [boom], end: [riser, roll, swell] }
+      - { section: switch, start: [impact, crash], end: [fill, riser] }
+      - { section: hook_lift, start: [impact, crash], end: [fill] }
+      - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+      - { section: break, start: [boom], end: [riser, roll, swell] }
+      - { section: hook_open, start: [impact, crash], end: [stop] }
+      - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook_last, start: [impact, crash], end: [reverse] }
+      - { section: outro, start: [crash, boom] }
+    4min:
+      - { section: intro, end: [riser, reverse, swell] }
+      - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook, start: [impact, crash], end: [stop] }
+      - { section: break_short, start: [boom], end: [riser, roll, swell] }
+      - { section: switch, start: [impact, crash], end: [fill, riser] }
+      - { section: hook_lift, start: [impact, crash], end: [fill] }
+      - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+      - { section: break, start: [boom], end: [riser, roll, swell] }
+      - { section: hook_open, start: [impact, crash], end: [stop] }
+      - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+      - { section: hook_bare, start: [boom], end: [fill, reverse] }
+      - { section: break_beat, start: [crash], end: [fill, riser] }
+      - { section: verse_c, start: [boom], end: [sweep, riser, drop, roll] }
+      - { section: switch, start: [impact, crash], end: [fill, riser, swell] }
+      - { section: hook_last, start: [impact, crash], end: [reverse] }
+      - { section: outro, start: [crash, boom] }

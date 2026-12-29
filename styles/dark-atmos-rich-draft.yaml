@@ -1,6 +1,7 @@
-# Atmospheric Dark Trap with more layers: low strings on the chord roots, a dark choir behind the pad, and bowed
-# metal in the hooks. It extends dark-atmos-draft and has the same rhythm for the same seed. The three support
-# layers that were turned down in round 2 (answering melody, octave, pluck) are not among them.
+# Atmospheric Dark Trap with a small orchestra behind the bell: strings that move inside each chord, an open choir an
+# octave above the pad, low horns that swell, and bowed metal. It extends dark-atmos-draft and has the same rhythm for the
+# same seed. The three support layers that were turned down in round 2 (answering melody, octave, pluck) are not here.
+# Its first version had one held string note and a choir under the pad, and nobody could hear it.
 format_version: 1
 id: dark-atmos-rich-draft
 name: Atmospheric Dark Trap, rich
@@ -9,21 +10,31 @@ extends: dark-atmos-draft
 music:
   main:
     beds:
-      strings: [[41], [49], [46], [48]]
-      choir: [[53, 60], [53, 61], [53, 58], [52, 60]]
+      strings: [[41, 48], [49, 56], [46, 53], [48, 55]]
+      choir: [[65, 72], [65, 73], [65, 70], [64, 72]]
     accents:
       groan: [[3, 3, 13, 48], [7, 3, 13, 48]]
+      strings: [[0, 0, 12, 56], [0, 12, 12, 55], [1, 8, 8, 53], [2, 0, 12, 61], [2, 12, 12, 60], [3, 8, 8, 56], [4, 0, 12, 58], [4, 12, 12, 56], [5, 8, 8, 53], [6, 0, 12, 60], [6, 12, 12, 58], [7, 8, 8, 52]]
+      horns: [[0, 0, 32, 53], [0, 0, 32, 60], [2, 0, 32, 49], [2, 0, 32, 56], [4, 0, 32, 46], [4, 0, 32, 53], [6, 0, 32, 48], [6, 0, 32, 55]]
+    lift:
+      horns: []
+      choir: [[0, 0, 32, 77], [2, 0, 32, 77], [4, 0, 32, 77], [6, 0, 32, 76]]
 
 mix:
-  lufs: { strings: -25, choir: -29, groan: -29 }
+  hall_seconds: 4.2
+  lufs: { strings: -17.5, choir: -19, horns: -20, groan: -24 }
 
 sections:
-  intro: { tracks: [hats, pad, atmosphere, melody, strings] }
-  hook: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, choir, groan] }
+  intro: { tracks: [hats, pad, atmosphere, melody, strings, choir] }
+  hook: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, choir, horns, groan] }
+  hook_lift: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, choir, horns, groan] }
+  hook_last: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, choir, horns, groan] }
   verse: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings] }
+  verse_2: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings] }
   outro: { tracks: [kick, snare, hats, "808", pad, atmosphere, melody, strings, choir] }
   verse_b: { tracks: [kick, snare, hats, percussion, "808", atmosphere, melody, strings] }
   verse_c: { tracks: [kick, snare, hats, "808", pad, atmosphere, melody, strings] }
-  hook_open: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, choir, groan] }
-  hook_bare: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, groan] }
-  break: { tracks: [hats, pad, atmosphere, melody, strings, choir] }
+  hook_open: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, choir, horns, groan] }
+  hook_bare: { tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, horns, groan] }
+  break: { tracks: [hats, pad, atmosphere, melody, strings, choir, horns] }
+  break_short: { tracks: [hats, pad, atmosphere, melody, strings, choir, horns] }

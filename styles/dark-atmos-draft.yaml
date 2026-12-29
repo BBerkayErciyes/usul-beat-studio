@@ -254,11 +254,13 @@ music:
       - [[0, 0, 2, 72], [0, 3, 2, 72], [0, 6, 4, 68], [2, 0, 2, 73], [2, 3, 2, 73], [2, 6, 4, 68], [4, 0, 2, 70], [4, 3, 2, 70], [4, 6, 4, 65], [6, 0, 2, 67], [6, 3, 2, 67], [6, 6, 4, 64], [7, 12, 4, 72]]
       - [[1, 0, 4, 65], [1, 4, 4, 68], [1, 8, 8, 72], [3, 0, 4, 65], [3, 4, 4, 68], [3, 8, 8, 73], [5, 0, 4, 65], [5, 4, 4, 70], [5, 8, 8, 73], [7, 0, 4, 64], [7, 4, 4, 67], [7, 8, 8, 72]]
     accents: {}
+    lift: # Only in the second and the last hook, and in the short break.
+      horns: [[0, 0, 32, 53], [2, 0, 32, 49], [4, 0, 32, 46], [6, 0, 32, 48]]
 
 # Loudness of each stem in the hook before the master, in LUFS. It sets the balance.
 mix:
   hall_seconds: 3.4
-  lufs: { kick: -16, snare: -17.5, hats: -27, percussion: -30, "808": -15, pad: -24, atmosphere: -31, melody: -21, strings: -26 }
+  lufs: { kick: -16, snare: -17.5, hats: -27, percussion: -30, "808": -15, pad: -24, atmosphere: -31, melody: -21, strings: -26, horns: -27 }
 
 sections:
   intro: { bars: 8, tracks: [hats, pad, atmosphere, melody], hats_from_bar: 4, filter: opens }
@@ -274,6 +276,42 @@ sections:
       - { bar: 7, step: 8, steps: 8, tracks: [kick, "808"] }
       - { bar: 11, step: 0, steps: 16, tracks: [hats] }
   outro: { bars: 8, tracks: [kick, snare, hats, "808", pad, atmosphere, melody], drums_until_bar: 4, filter: closes }
+  # Repeats that are not a copy of the first time.
+  hook_lift: # The second hook: two beats of nothing in the middle, then another motif and more layers.
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, horns]
+    like_hook: true
+    lifted: true
+    turn_from_bar: 4
+    crash_bars: [4]
+    gaps:
+      - { bar: 3, step: 9, steps: 7, tracks: [kick, snare, hats, percussion, "808", pad, melody, strings, horns, choir, groan] }
+  hook_last: # The first motif again with all layers, and half a bar without the low end.
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings, horns]
+    like_hook: true
+    lifted: true
+    gaps:
+      - { bar: 5, step: 9, steps: 7, tracks: [kick, "808"] }
+  verse_2: # A verse with two bars of break in the middle.
+    bars: 16
+    tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody]
+    voice_room: true
+    answer_bars: [7, 9, 15]
+    percussion_from_bar: 8
+    breathe_bars: 4
+    beats_from: 2
+    crash_bars: [10]
+    gaps:
+      - { bar: 7, step: 8, steps: 8, tracks: [kick, "808"] }
+      - { bar: 8, step: 0, steps: 32, tracks: [kick, snare, hats, "808"] }
+  break_short: # Four bars of music alone, opening up, with another motif.
+    bars: 4
+    tracks: [hats, pad, atmosphere, melody, strings, horns]
+    hats_from_bar: 2
+    motif_turn: 1
+    lifted: true
+    filter: opens
   # Only the longer songs use these.
   verse_b: # Without the bed under it, percussion early, a bar where the low end stops.
     bars: 16
@@ -315,14 +353,19 @@ sections:
     tracks: [hats, pad, atmosphere, melody, strings]
     hats_from_bar: 4
     filter: opens
+  break_beat: # The opposite: drums and 808 alone.
+    bars: 4
+    tracks: [kick, snare, hats, percussion, "808"]
+    like_hook: true
 
 arrangement:
   - { section: intro, end: [riser, reverse, swell] }
   - { section: hook, start: [impact, crash], end: [fill] }
   - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
-  - { section: hook, start: [impact, crash], end: [fill, reverse] }
-  - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
-  - { section: hook, start: [impact, crash], end: [fill, reverse] }
+  - { section: hook_lift, start: [impact, crash], end: [stop] }
+  - { section: break_short, start: [boom], end: [riser, roll, swell] }
+  - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+  - { section: hook_last, start: [impact, crash], end: [fill, reverse] }
   - { section: outro, start: [crash] }
 
 # Longer songs: the same seed and material, with other layers, drum details and transitions on the repeats.
@@ -331,26 +374,28 @@ longer:
     - { section: intro, end: [riser, reverse, swell] }
     - { section: hook, start: [impact, crash], end: [fill] }
     - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
-    - { section: hook, start: [impact, crash], end: [fill, reverse] }
+    - { section: hook_lift, start: [impact, crash], end: [stop] }
+    - { section: break_short, start: [boom], end: [riser, roll, swell] }
     - { section: verse_b, start: [boom], end: [riser, drop, roll] }
     - { section: hook_open, start: [impact, crash], end: [stop] }
     - { section: break, start: [boom], end: [riser, roll, swell] }
-    - { section: verse, start: [crash], end: [sweep, fill, swell] }
-    - { section: hook_bare, start: [boom], end: [riser, drop, reverse] }
-    - { section: hook, start: [impact, crash], end: [fill, reverse] }
+    - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: hook_bare, start: [boom], end: [fill, reverse] }
+    - { section: hook_last, start: [impact, crash], end: [fill, reverse] }
     - { section: outro, start: [crash] }
   4min:
     - { section: intro, end: [riser, reverse, swell] }
     - { section: hook, start: [impact, crash], end: [fill] }
     - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
-    - { section: hook, start: [impact, crash], end: [fill, reverse] }
+    - { section: hook_lift, start: [impact, crash], end: [stop] }
+    - { section: break_short, start: [boom], end: [riser, roll, swell] }
     - { section: verse_b, start: [boom], end: [riser, drop, roll] }
     - { section: hook_open, start: [impact, crash], end: [stop] }
     - { section: break, start: [boom], end: [riser, roll, swell] }
-    - { section: verse, start: [crash], end: [sweep, fill, swell] }
+    - { section: verse_2, start: [boom], end: [sweep, riser, drop, roll, swell] }
     - { section: hook_bare, start: [boom], end: [fill, reverse] }
     - { section: verse_c, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: break_beat, start: [crash], end: [fill, riser] }
     - { section: hook_open, start: [impact, crash], end: [fill, reverse] }
-    - { section: verse_b, start: [crash], end: [riser, drop, roll, swell] }
-    - { section: hook, start: [impact, crash], end: [fill, reverse] }
+    - { section: hook_last, start: [impact, crash], end: [fill, reverse] }
     - { section: outro, start: [crash] }
