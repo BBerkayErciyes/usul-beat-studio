@@ -5,6 +5,7 @@ import os
 import signal
 import time
 
+from prometheus_client import start_http_server
 from usul_worker import service
 from usul_worker.config import Settings
 from usul_worker.song_job import SongFiles, make_song
@@ -36,4 +37,6 @@ if __name__ == "__main__":
     worker = service.Service(settings, S3Store(settings), faulty_make)
     signal.signal(signal.SIGTERM, worker.stop)
     signal.signal(signal.SIGINT, worker.stop)
+    # The healthcheck asks this server.
+    start_http_server(settings.worker_metrics_port, settings.worker_metrics_host)
     worker.run()
