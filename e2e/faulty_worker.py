@@ -6,6 +6,7 @@ import signal
 import time
 
 from prometheus_client import start_http_server
+
 from usul_worker import service
 from usul_worker.config import Settings
 from usul_worker.song_job import SongFiles, make_song
