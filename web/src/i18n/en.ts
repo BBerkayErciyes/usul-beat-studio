@@ -349,6 +349,7 @@ export const en = {
     JOB_NOT_FOUND: { title: 'This song does not exist', text: 'Make a new one, or open one from the history.' },
     ARTIFACT_NOT_READY: { title: 'The file is not ready yet', text: 'Wait until the song is finished.' },
     ARTIFACT_NOT_FOUND: { title: 'This song has no such file', text: 'Choose another one.' },
+    SERVICE_UNAVAILABLE: { title: 'The server is not ready', text: 'Its database does not answer. Try again in a moment.' },
     STORAGE_UNAVAILABLE: { title: 'The files cannot be read at the moment', text: 'Try again in a moment.' },
   } as Readonly<Record<string, { title: string; text: string }>>,
   failures: {
@@ -360,6 +361,7 @@ export const en = {
     INTERNAL_ERROR: { title: 'Something went wrong', text: 'Try again.' },
     WORKER_CRASHED: { title: 'The worker stopped several times', text: 'Try another seed or a shorter length.' },
     MESSAGE_REJECTED: { title: 'The worker refused the request', text: 'Restart all services after an update.' },
+    OUT_OF_MEMORY: { title: 'The browser ran out of memory', text: 'Close other tabs, or make only the loop, then try again.' },
     TIMED_OUT: { title: 'It took too long', text: 'Check that the worker is running, then try again.' },
   } as Readonly<Record<string, { title: string; text: string }>>,
 }

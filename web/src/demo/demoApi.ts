@@ -39,6 +39,8 @@ const now = () => new Date().toISOString()
 export function demoApi({ data, generator, store }: Options): BeatApi {
   const entries = new Map<string, Entry>()
   const idsByKey = new Map<string, string>()
+  /** Of songs whose files were given up. The page ignores a version that is not newer than the one it knows. */
+  const lastVersions = new Map<string, number>()
 
   function change(entry: Entry, changes: Partial<Job>) {
     entry.job = { ...entry.job, ...changes, version: entry.job.version + 1, updatedAt: now() }
@@ -49,7 +51,7 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
   function open(job: Job, request: SongRequest, createdAt: string, isNew: boolean): Entry {
     const entry: Entry = { job, listeners: new Set(), finished: Promise.resolve() }
     entries.set(job.id, entry)
-    forgetOldest(entries)
+    for (const old of forgetOldest(entries)) lastVersions.set(old.id, old.version)
 
     const work = async () => {
       await generator.load()
@@ -95,7 +97,7 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
     const meanwhile = entries.get(id)
     if (meanwhile) return meanwhile
     if (!stored) throw new ApiError(404, { code: 'JOB_NOT_FOUND' })
-    const job: Job = { ...jobOf(stored, modelVersion), state: 'RENDERING', version: 2, finishedAt: undefined }
+    const job: Job = { ...jobOf(stored, modelVersion), state: 'RENDERING', version: (lastVersions.get(id) ?? 1) + 1, finishedAt: undefined }
     return open(job, stored.request, stored.createdAt, false)
   }
 
@@ -165,12 +167,15 @@ function newSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] % (LIMITS.seed.max + 1)
 }
 
-function forgetOldest(entries: Map<string, Entry>) {
+/** Returns the jobs whose files are gone. */
+function forgetOldest(entries: Map<string, Entry>): Job[] {
   const finished = [...entries.values()].filter(({ job }) => isFinal(job))
-  for (const { job } of finished.slice(0, Math.max(0, entries.size - MAX_OPEN))) {
+  const old = finished.slice(0, Math.max(0, entries.size - MAX_OPEN)).map(({ job }) => job)
+  for (const job of old) {
     entries.delete(job.id)
     for (const { url } of job.artifacts) URL.revokeObjectURL(url)
   }
+  return old
 }
 
 function filesOf({ midi, wav, loop, file }: MadeSong): Files {

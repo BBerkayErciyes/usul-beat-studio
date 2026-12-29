@@ -16,7 +16,7 @@ const DONE = job({ state: 'COMPLETED', version: 2, artifacts: [artifact('midi'),
 function setUp() {
   const api = { loadFile: async () => new ArrayBuffer(1) } as unknown as BeatApi
   const player = {
-    key: null,
+    key: null as string | null,
     state: 'stopped',
     subscribe: () => () => {},
     position: () => null,
@@ -31,8 +31,8 @@ function setUp() {
       </QueryClientProvider>
     </ApiContext>
   )
-  const { rerender } = render(view(PREVIEW))
-  return { player, finish: () => rerender(view(DONE)) }
+  const { rerender, unmount } = render(view(PREVIEW))
+  return { player, unmount, finish: () => rerender(view(DONE)) }
 }
 
 test('shows the full song when it is ready', () => {
@@ -47,4 +47,16 @@ test('a loop that was started goes on when the song is ready', async () => {
   finish()
   expect(screen.getByRole('radio', { name: 'Loop' })).toBeChecked()
   expect(player.stop).not.toHaveBeenCalled()
+})
+
+test('leaving a song stops it, but not a saved song', () => {
+  const { player, unmount } = setUp()
+  player.key = 'saved:1'
+  unmount()
+  expect(player.stop).not.toHaveBeenCalled()
+
+  const own = setUp()
+  own.player.key = `${PREVIEW.id}:loop`
+  own.unmount()
+  expect(own.player.stop).toHaveBeenCalled()
 })

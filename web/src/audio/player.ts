@@ -12,6 +12,7 @@ export type PlayerState = 'stopped' | 'loading' | 'playing'
 type Voice = {
   source: AudioBufferSourceNode
   fade: GainNode
+  buffer: AudioBuffer
   startedAt: number
   offset: number
   duration: number
@@ -75,10 +76,10 @@ export class Player {
 
   /** Continues at another place. Does nothing while nothing plays. */
   seek(to: number): void {
-    if (!this.#context || !this.#voice || !this.#decoded) return
-    const { loop } = this.#voice
+    if (!this.#context || !this.#voice) return
+    const { loop, buffer } = this.#voice
     this.#silence()
-    this.#start(this.#context, this.#decoded.buffer, to, loop)
+    this.#start(this.#context, buffer, to, loop)
   }
 
   stop(): void {
@@ -153,7 +154,7 @@ export class Player {
       this.#setState('stopped')
     }
     source.start(startedAt, offset)
-    this.#voice = { source, fade, startedAt, offset, duration: buffer.duration, loop }
+    this.#voice = { source, fade, buffer, startedAt, offset, duration: buffer.duration, loop }
     this.#setState('playing')
   }
 

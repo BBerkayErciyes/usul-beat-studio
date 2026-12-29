@@ -75,6 +75,17 @@ describe('the demo', () => {
     expect(JSON.parse(later.make.mock.calls[0][0]).payload).toMatchObject({ bpm: 144, key: 'F', seed: first.seed })
   })
 
+  test('a song that was made again is newer than what the page knows, so its new files are used', async () => {
+    const { api } = setUp()
+    const first = await finished(api, await api.createJob({ styleId: 'dark', length: 'loop' }, 'first'))
+    for (const key of ['a', 'b', 'c', 'd']) {
+      await finished(api, await api.createJob({ styleId: 'dark', length: 'loop' }, key))
+    }
+    const again = await api.getJob(first.id)
+    expect(again.state).toBe('RENDERING')
+    expect(again.version).toBeGreaterThan(first.version)
+  })
+
   test('a generator that fails makes a failed job', async () => {
     const { api, make } = setUp()
     make.mockRejectedValueOnce(new GeneratorError('GENERATION_FAILED', 'no'))

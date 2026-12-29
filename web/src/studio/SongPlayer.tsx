@@ -38,7 +38,12 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
   /** Where the next play starts, as a fraction. */
   const from = useRef(0)
 
-  useEffect(() => () => player.stop(), [player, job.id])
+  useEffect(
+    () => () => {
+      if (player.key?.startsWith(`${job.id}:`)) player.stop()
+    },
+    [player, job.id],
+  )
 
   function play(fraction: number, data = sound.data) {
     if (!data) return
@@ -58,6 +63,7 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
   function choose(next: Version) {
     player.stop()
     from.current = 0
+    setFailure(null)
     setChosen(next)
   }
 

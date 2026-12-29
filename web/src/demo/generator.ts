@@ -13,6 +13,9 @@ export class GeneratorError extends Error {
   }
 }
 
+/** How Python, numpy and WebAssembly say that the tab has no more memory, or that Python cannot go on. */
+const BROKEN = /MemoryError|out of memory|fatally failed|RangeError|RuntimeError: (unreachable|memory|table)/i
+
 type Files = { python: string; core: string; bytes: number }
 type Waiting = { resolve: (song: MadeSong) => void; reject: (error: GeneratorError) => void }
 
@@ -69,8 +72,8 @@ export class Generator {
     const worker = this.#createWorker()
     return new Promise((resolve, reject) => {
       const fail = (reason: string) => {
-        worker.terminate()
         reject(new Error(reason))
+        this.#end(worker, reason)
       }
       worker.onerror = (event) => fail(event.message)
       worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
@@ -79,13 +82,24 @@ export class Generator {
         else if (data.type === 'ready') {
           this.#change({ phase: 'ready' })
           resolve(worker)
-        } else this.#answer(data)
+        } else this.#answer(worker, data)
       }
       worker.postMessage({ type: 'start', ...files } satisfies ToWorker)
     })
   }
 
-  #answer(data: Extract<FromWorker, { id: number }>) {
+  /** What was asked gets an answer, and the next song starts a new worker with empty memory. */
+  #end(worker: Worker, reason: string) {
+    worker.terminate()
+    this.#loaded = undefined
+    this.#change({ phase: 'failed' })
+    const waiting = [...this.#waiting.values()]
+    this.#waiting.clear()
+    for (const { reject } of waiting) reject(new GeneratorError('OUT_OF_MEMORY', reason))
+  }
+
+  #answer(worker: Worker, data: Extract<FromWorker, { id: number }>) {
+    if (data.type === 'refused' && BROKEN.test(data.reason)) return this.#end(worker, data.reason)
     const waiting = this.#waiting.get(data.id)
     this.#waiting.delete(data.id)
     if (data.type === 'made') waiting?.resolve(data.song)

@@ -350,6 +350,7 @@ export const tr: Texts = {
     JOB_NOT_FOUND: { title: 'Böyle bir şarkı yok', text: 'Yeni bir tane yap veya geçmişten birini aç.' },
     ARTIFACT_NOT_READY: { title: 'Dosya henüz hazır değil', text: 'Şarkının bitmesini bekle.' },
     ARTIFACT_NOT_FOUND: { title: 'Bu şarkının böyle bir dosyası yok', text: 'Başka bir dosya seç.' },
+    SERVICE_UNAVAILABLE: { title: 'Sunucu hazır değil', text: 'Veritabanı yanıt vermiyor. Biraz sonra yeniden dene.' },
     STORAGE_UNAVAILABLE: { title: 'Dosyalar şu an okunamıyor', text: 'Birazdan tekrar dene.' },
   },
   failures: {
@@ -361,6 +362,7 @@ export const tr: Texts = {
     INTERNAL_ERROR: { title: 'Bir şeyler ters gitti', text: 'Tekrar dene.' },
     WORKER_CRASHED: { title: 'Worker birkaç kez durdu', text: 'Başka bir seed veya daha kısa bir uzunluk dene.' },
     MESSAGE_REJECTED: { title: 'Worker isteği reddetti', text: 'Güncellemeden sonra tüm servisleri yeniden başlat.' },
+    OUT_OF_MEMORY: { title: 'Tarayıcının belleği yetmedi', text: 'Diğer sekmeleri kapat ya da yalnızca döngüyü yap, sonra yeniden dene.' },
     TIMED_OUT: { title: 'Çok uzun sürdü', text: 'Worker çalışıyor mu bak, sonra tekrar dene.' },
   },
 }
