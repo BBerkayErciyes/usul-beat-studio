@@ -32,7 +32,7 @@ def tool():
     [
         ("dark-atmos-draft", {"length": "loop", "bpm": None, "key": None}),
         ("hard-weight-draft", {"length": "loop", "bpm": 170, "key": "A#"}),
-        ("dark-atmos-rich-draft", {"length": "2min", "bpm": None, "key": None}),
+        ("dark-atmos-rich-draft", {"length": "loop", "bpm": None, "key": None}),
     ],
 )
 def test_the_browser_makes_the_files_of_the_worker(tool, style_id, changes):
