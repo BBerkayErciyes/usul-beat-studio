@@ -365,7 +365,7 @@ def test_stop_returns_a_job_that_takes_too_long(broker, start):
 
 def test_stuck_render_ends_the_process_and_counts_as_a_failed_attempt(broker, start, settings):
     """The guard ends the whole process, so the worker needs its own one here."""
-    assert Settings.model_fields["worker_job_timeout"].default == 120
+    assert Settings.model_fields["worker_job_timeout"].default == 900
     broker.declare_requests()
     environment = os.environ | {
         name.upper(): value.get_secret_value() if isinstance(value, SecretStr) else str(value)

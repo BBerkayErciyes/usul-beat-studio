@@ -44,7 +44,7 @@ def test_the_browser_makes_the_files_of_the_worker(tool, style_id, changes):
 
 
 def test_the_archive_is_enough_and_always_the_same(tool, tmp_path):
-    """An interpreter that sees the archive, numpy and the standard library, nothing else that is installed."""
+    """An interpreter that sees the archive, numpy and the standard library, and nothing else installed."""
     first, second = tmp_path / "first.zip", tmp_path / "second.zip"
     tool.write_core(first)
     tool.write_core(second)

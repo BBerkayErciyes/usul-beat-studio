@@ -208,7 +208,8 @@ def happy(stack: Stack) -> str:
         expect(set(files) == wanted, f"files {sorted(files)}")
         expect(files["midi"][:4] == b"MThd" and files["wav"][:4] == b"RIFF", "file formats")
         metadata = json.loads(files["metadata"])
-        expect((metadata["seed"], metadata["bpm"], metadata["key"]) == (job["seed"], done["bpm"], done["key"]), "beat.json")
+        made = (metadata["seed"], metadata["bpm"], metadata["key"])
+        expect(made == (job["seed"], done["bpm"], done["key"]), "beat.json")
         with zipfile.ZipFile(io.BytesIO(files["stems"])) as stems:
             expect(len(stems.namelist()) == len(metadata["stems"]) > 3, f"stems {stems.namelist()}")
         status, _headers, part = stack.request(

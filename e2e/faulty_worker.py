@@ -1,4 +1,4 @@
-"""Starts the real worker, but some seeds make it slow or deadly, and many are quick fakes. For run.py only."""
+"""Starts the real worker, but some seeds make it slow or deadly, and many are quick fakes. For run.py."""
 
 import hashlib
 import os

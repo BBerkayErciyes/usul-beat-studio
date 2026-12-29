@@ -72,6 +72,7 @@ The worker reached 1.6 GB of memory. Choices made while building:
 - An unknown style fails as `INVALID_REQUEST`: `beat.job.failed.v1` is frozen and has no code for it.
 - The demo keeps only the settings of a song and makes it again when it is opened.
 - A song plays once, a loop repeats.
+- A job may take 15 minutes in the worker, and 20 before the backend gives it up.
 - Nothing deletes old jobs, and stems are large.
 
 ## Not in this phase
