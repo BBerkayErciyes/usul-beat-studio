@@ -27,8 +27,9 @@ def _notes(tracks) -> list:
 
 def _sound(style: Style, beat, tracks) -> tuple:
     patch = sorted(style.bass_patches[beat.sounds["808"]].items())
-    levels = sorted((name, style.lufs[name]) for name, notes in tracks.items() if notes)
-    return (beat.bpm, sorted(beat.sounds.items()), patch, levels, style.hall_seconds)
+    levels = sorted((name, style.level_of(beat.groove, name)) for name, notes in tracks.items() if notes)
+    hall = style.hall_of(style.grooves[beat.groove].colour)
+    return (beat.bpm, sorted(beat.sounds.items()), patch, levels, hall)
 
 
 def song_of(style: Style, seed: int) -> Song:
@@ -55,6 +56,7 @@ def digest_of_song(style: Style, song: Song) -> list[list[str]]:
             part.entry.start,
             part.entry.end,
             song.pad if "pad" in part.tracks else "",
+            *([part.section.crash_bars] if part.section.crash_bars else []),
         )
         result.append([part.name, _digest(what)])
     return result

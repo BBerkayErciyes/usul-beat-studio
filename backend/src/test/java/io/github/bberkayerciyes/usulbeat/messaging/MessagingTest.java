@@ -43,7 +43,7 @@ class MessagingTest extends BackendTest {
     assertThat(payload.get("key").asString()).isEqualTo("F#");
     assertThat(payload.get("length").asString()).isEqualTo("3min");
     assertThat(payload.get("seed").asLong()).isEqualTo(4294967295L);
-    assertThat(payload.get("modelVersion").asString()).isEqualTo("song-v1");
+    assertThat(payload.get("modelVersion").asString()).isEqualTo("song-v2");
   }
 
   @Test
@@ -167,7 +167,7 @@ class MessagingTest extends BackendTest {
         UUID.randomUUID(),
         id,
         Map.of(
-            "seed", 7, "modelVersion", "song-v1", "bpm", 144, "key", "F", "artifacts", artifacts));
+            "seed", 7, "modelVersion", "song-v2", "bpm", 144, "key", "F", "artifacts", artifacts));
     await()
         .atMost(Duration.ofSeconds(10))
         .untilAsserted(() -> assertThat(deadLetterReasons()).containsOnly("rejected").hasSize(3));

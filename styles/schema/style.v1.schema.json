@@ -329,6 +329,149 @@
           "minItems": 1
         }
       }
+    },
+    "forms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "2min",
+          "3min",
+          "4min"
+        ],
+        "properties": {
+          "2min": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "section"
+              ],
+              "properties": {
+                "section": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "impact",
+                      "boom",
+                      "crash"
+                    ]
+                  },
+                  "minItems": 0
+                },
+                "end": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "riser",
+                      "reverse",
+                      "swell",
+                      "drop",
+                      "roll",
+                      "fill",
+                      "sweep",
+                      "stop"
+                    ]
+                  },
+                  "minItems": 0
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "3min": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "section"
+              ],
+              "properties": {
+                "section": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "impact",
+                      "boom",
+                      "crash"
+                    ]
+                  },
+                  "minItems": 0
+                },
+                "end": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "riser",
+                      "reverse",
+                      "swell",
+                      "drop",
+                      "roll",
+                      "fill",
+                      "sweep",
+                      "stop"
+                    ]
+                  },
+                  "minItems": 0
+                }
+              }
+            },
+            "minItems": 1
+          },
+          "4min": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "section"
+              ],
+              "properties": {
+                "section": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "impact",
+                      "boom",
+                      "crash"
+                    ]
+                  },
+                  "minItems": 0
+                },
+                "end": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "riser",
+                      "reverse",
+                      "swell",
+                      "drop",
+                      "roll",
+                      "fill",
+                      "sweep",
+                      "stop"
+                    ]
+                  },
+                  "minItems": 0
+                }
+              }
+            },
+            "minItems": 1
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -714,6 +857,19 @@
         },
         "colour": {
           "type": "string"
+        },
+        "kick_min_steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "levels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": -24,
+            "maximum": 12
+          }
         }
       }
     },
@@ -747,7 +903,11 @@
               "piano",
               "choir",
               "groan",
-              "growl"
+              "growl",
+              "horns",
+              "pulse",
+              "chant",
+              "toll"
             ]
           },
           "minItems": 1,
@@ -815,7 +975,11 @@
                     "piano",
                     "choir",
                     "groan",
-                    "growl"
+                    "growl",
+                    "horns",
+                    "pulse",
+                    "chant",
+                    "toll"
                   ]
                 },
                 "minItems": 1
@@ -846,6 +1010,26 @@
         "beats_from": {
           "type": "integer",
           "minimum": 0
+        },
+        "motif_turn": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "turn_from_bar": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "lifted": {
+          "type": "boolean"
+        },
+        "crash_bars": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "uniqueItems": true
         }
       }
     },
@@ -866,7 +1050,8 @@
               "pad",
               "atmosphere",
               "choir",
-              "strings"
+              "strings",
+              "horns"
             ]
           },
           "additionalProperties": {
@@ -888,7 +1073,9 @@
             "melody",
             "brass",
             "strings",
-            "piano"
+            "piano",
+            "chant",
+            "toll"
           ]
         },
         "motifs": {
@@ -907,7 +1094,12 @@
           "propertyNames": {
             "enum": [
               "groan",
-              "growl"
+              "growl",
+              "horns",
+              "pulse",
+              "toll",
+              "choir",
+              "strings"
             ]
           },
           "additionalProperties": {
@@ -916,6 +1108,49 @@
               "$ref": "#/$defs/note"
             },
             "minItems": 1
+          }
+        },
+        "lift": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "pad",
+              "atmosphere",
+              "melody",
+              "brass",
+              "strings",
+              "piano",
+              "choir",
+              "groan",
+              "growl",
+              "horns",
+              "pulse",
+              "chant",
+              "toll"
+            ]
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/note"
+            },
+            "minItems": 0
+          }
+        },
+        "form": {
+          "type": "string"
+        },
+        "hall_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 8
+        },
+        "levels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": -24,
+            "maximum": 12
           }
         }
       }

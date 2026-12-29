@@ -4,7 +4,7 @@ Standard library only. A step is a 16th note. A "cell" is two bars.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 # The steps of an even and of an odd bar.
 Cell = tuple[tuple[float, ...], tuple[float, ...]]
@@ -50,6 +50,9 @@ class Groove:
     bass: Bass
     sounds: Mapping[str, tuple[str, ...]]  # kick, snare, hat, 808: the ids to choose from.
     colour: str  # Which of the style's harmonies and motifs goes with it.
+    # A kick that starts sooner after the one before is left out. The 808 is written before that.
+    kick_min_steps: int = 1
+    levels: Mapping[str, float] = field(default_factory=dict)  # dB on top of the mix, by track.
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +82,12 @@ class Section:
     answer_bars: tuple[int, ...] = ()
     percussion_from_bar: int = 0
     breathe_bars: int = 0
+    # Change between repeats: another motif, for the whole section or from a bar on, the extra layers of the
+    # colour, and bars that open with a cymbal.
+    motif_turn: int = 0
+    turn_from_bar: int = 0  # 0: no change inside the section.
+    lifted: bool = False
+    crash_bars: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -96,6 +105,10 @@ class Music:
     motif_track: str
     motifs: tuple[tuple[tuple[int, int, int, int], ...], ...]  # (bar, step, steps, pitch) of eight bars.
     accents: Mapping[str, tuple[tuple[int, int, int, int], ...]]
+    lift: Mapping[str, tuple[tuple[int, int, int, int], ...]]  # Layers of the lifted sections only.
+    form: str = ""  # The arrangement of its songs. Empty: the one of the style.
+    hall_seconds: float = 0  # 0: the hall of the style.
+    levels: Mapping[str, float] = field(default_factory=dict)  # dB on top of the mix, by track.
 
 
 @dataclass(frozen=True)
@@ -117,3 +130,19 @@ class Style:
     longer: Mapping[str, tuple[Entry, ...]]  # The arrangements \"3min\" and \"4min\".
     hall_seconds: float
     lufs: Mapping[str, float]  # Loudness of each stem in the hook: the balance.
+    # Other arrangements, by name and length. A colour of the music asks for one.
+    forms: Mapping[str, Mapping[str, tuple[Entry, ...]]] = field(default_factory=dict)
+
+    def arrangement_of(self, colour: str, length: str) -> tuple[Entry, ...]:
+        form = self.music[colour].form
+        if form:
+            return self.forms[form][length]
+        return self.arrangement if length == "2min" else self.longer[length]
+
+    def hall_of(self, colour: str) -> float:
+        return self.music[colour].hall_seconds or self.hall_seconds
+
+    def level_of(self, groove: str, track: str) -> float:
+        """The loudness of a stem in a song that plays this groove, in LUFS."""
+        of = self.grooves[groove]
+        return self.lufs[track] + of.levels.get(track, 0) + self.music[of.colour].levels.get(track, 0)

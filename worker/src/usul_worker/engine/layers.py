@@ -237,6 +237,29 @@ def dark_choir(studio: Studio) -> np.ndarray:
     return _bed(studio, synth.choir(studio.notes("choir"), studio.length, studio.per_tick), 130, 0.6)
 
 
+def slow_horns(studio: Studio) -> np.ndarray:
+    dry = synth.horns(studio.notes("horns"), studio.length, studio.per_tick)
+    wet = studio.reverberated(dsp.filtered(dry, dsp.high_pass(110)), studio.hall, 0.45)
+    return studio.ducked(wet, "kick", 3, 0.2)
+
+
+def string_pulse(studio: Studio) -> np.ndarray:
+    dry = synth.spiccato(studio.notes("pulse"), studio.length, studio.per_tick)
+    wet = studio.reverberated(dsp.filtered(dry, dsp.high_pass(110)), studio.room, 0.3)
+    return studio.ducked(wet, "kick", 4, 0.12)
+
+
+def choir_chant(studio: Studio) -> np.ndarray:
+    dry = synth.chant(studio.notes("chant"), studio.length, studio.per_tick)
+    wet = studio.reverberated(dsp.filtered(dry, dsp.high_pass(120)), studio.hall, 0.4)
+    return studio.ducked(wet, "kick", 4, 0.15)
+
+
+def low_toll(studio: Studio) -> np.ndarray:
+    dry = synth.toll(studio.notes("toll"), studio.length, studio.per_tick)
+    return studio.reverberated(dsp.filtered(dry, dsp.high_pass(90)), studio.hall, 0.5)
+
+
 def stopped(layer: Layer, bars: Sequence[int]) -> Layer:
     """The last beat of these bars slows down like a tape that is stopped."""
 

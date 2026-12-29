@@ -102,7 +102,7 @@ def song_message(**changes) -> dict:
         "key": None,
         "length": "loop",
         "seed": 4,
-        "modelVersion": "song-v1",
+        "modelVersion": "song-v2",
     }
     return {
         "messageId": str(uuid4()),

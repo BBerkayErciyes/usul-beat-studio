@@ -14,7 +14,7 @@ from usul_worker.song_render import render_hook_loop, render_loop_stems, render_
 from usul_worker.wav import encode_wav
 
 # Covers the notes and the sound of a song. A change of either is a new version.
-SONG_VERSION = "song-v1"
+SONG_VERSION = "song-v2"
 KEYS = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 # Stems are written this far down, so that a loud instrument alone does not clip. They still add up.
 STEM_GAIN = 0.5

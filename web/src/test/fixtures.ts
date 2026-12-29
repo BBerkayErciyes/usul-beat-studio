@@ -11,7 +11,7 @@ export function job(changes: Partial<Job> = {}): Job {
     key: 'F',
     length: '2min',
     seed: 7,
-    modelVersion: 'song-v1',
+    modelVersion: 'song-v2',
     createdAt: '2026-12-29T10:00:00Z',
     updatedAt: '2026-12-29T10:00:00Z',
     artifacts: [],
