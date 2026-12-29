@@ -24,14 +24,14 @@ class JobApiTest extends BackendTest {
         .isOk()
         .expectBody()
         .jsonPath("$.length()")
-        .isEqualTo(3)
-        .jsonPath("$[0].id")
+        .isEqualTo(7)
+        .jsonPath("$[1].id")
         .isEqualTo("dark-atmos-draft")
-        .jsonPath("$[0].tempo.min")
+        .jsonPath("$[1].tempo.min")
         .isEqualTo(136)
-        .jsonPath("$[0].tempo.max")
+        .jsonPath("$[1].tempo.max")
         .isEqualTo(152)
-        .jsonPath("$[0].mode")
+        .jsonPath("$[1].mode")
         .isEqualTo("harmonic_minor");
   }
 

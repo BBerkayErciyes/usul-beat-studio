@@ -63,6 +63,8 @@ describe('failed jobs', () => {
 
 test('every layer and sound that a style offers has a name in both languages', () => {
   const files = readdirSync('../styles').filter((name) => name.endsWith('.yaml'))
+  const modes = files.flatMap((name) => readFileSync(`../styles/${name}`, 'utf8').match(/mode: \w+/g) ?? [])
+  for (const mode of modes) for (const texts of [en, tr]) expect(texts.modes[mode.slice(6)], mode).toBeTruthy()
   const lines = files.flatMap((name) => {
     const block = readFileSync(`../styles/${name}`, 'utf8').match(/^choices:\r?\n((?: +.+\r?\n)+)/m)?.[1] ?? ''
     return [...block.matchAll(/^ +"?(\w+)"?: \[(.+)\]/gm)]

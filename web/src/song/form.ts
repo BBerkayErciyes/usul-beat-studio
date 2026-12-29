@@ -11,8 +11,10 @@ export type Layers = Readonly<Record<string, string>>
 export type Form = { styleId: string; length: Length; bpm: string; key: string; seed: string; layers: Layers }
 export type InvalidField = 'bpm' | 'seed'
 
+const FIRST_STYLE = 'dark-atmos-draft'
+
 export const initialForm = (styles: readonly Style[]): Form => ({
-  styleId: styles[0].id,
+  styleId: (styles.find(({ id }) => id === FIRST_STYLE) ?? styles[0]).id,
   length: '2min',
   bpm: '',
   key: '',
