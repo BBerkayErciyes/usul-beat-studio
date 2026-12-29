@@ -1,9 +1,10 @@
+import { readdirSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import type { Style } from '../api/beatApi.ts'
 import { fileName } from '../api/beatApi.ts'
 import { job } from '../test/fixtures.ts'
 import { chosenWith, formOf, initialForm, invalidFields, offered, toRequest } from './form.ts'
-import { clockTime, parseSongFile, sectionKind } from './songFile.ts'
+import { clockTime, parseSongFile, sectionKind, SONG_FORMATS } from './songFile.ts'
 
 const DARK: Style = {
   id: 'dark-atmos-draft',
@@ -60,7 +61,14 @@ describe('the form', () => {
 })
 
 describe('beat.json', () => {
-  test.each([5, 6])('gives the sections with their place, format %i', (format_version) => {
+  test('reads what the worker writes now', () => {
+    const newest = Math.max(
+      ...readdirSync('../contracts/schemas').map((name) => Number(/^beat\.file\.v(\d+)\./.exec(name)?.[1] ?? 0)),
+    )
+    expect(SONG_FORMATS).toContain(newest)
+  })
+
+  test.each(SONG_FORMATS)('gives the sections with their place, format %i', (format_version) => {
     const info = parseSongFile(
       file({
         format_version,
