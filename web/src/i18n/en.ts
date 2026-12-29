@@ -297,6 +297,12 @@ export const en = {
   makingStems: 'Making the stems',
   stemsFailed: { title: 'The stems could not be made', text: 'Try again.' },
 
+  rating: 'Do you like this song?',
+  like: 'Yes',
+  dislike: 'No',
+  ratingHint: 'Kept with the settings of the song. Press again to take it back.',
+  exportRatings: (count: number) => `Download all ratings (${count})`,
+
   save: 'Save song',
   saving: 'Saving',
   isSaved: 'Saved',

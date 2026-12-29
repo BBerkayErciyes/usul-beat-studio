@@ -7,6 +7,7 @@ export type JobState = Job['state']
 export type SongRequest = Schemas['CreateJobRequest']
 export type Length = NonNullable<SongRequest['length']>
 export type SavedSong = Schemas['SavedSongView']
+export type Rating = Schemas['Rating']
 export type FileType = Schemas['ArtifactView']['type']
 
 export type JobListener = {
@@ -31,6 +32,16 @@ export interface BeatApi {
   makeStems?(id: string): Promise<Job>
   /** Missing where songs cannot be saved. */
   library?: SongLibrary
+  /** Missing where nothing is collected. */
+  ratings?: Ratings
+}
+
+/** What a listener thinks of the songs. */
+export interface Ratings {
+  list(signal?: AbortSignal): Promise<readonly Rating[]>
+  /** null takes it back. */
+  rate(jobId: string, liked: boolean | null): Promise<void>
+  exportUrl: string
 }
 
 /** Songs that are kept until somebody deletes them. */
