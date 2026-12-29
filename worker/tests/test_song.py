@@ -35,7 +35,7 @@ def test_a_song_has_its_form_and_lasts_about_two_minutes(style_id):
             total = part.section.bars * BAR
             assert all(0 <= n.tick < total for notes in part.tracks.values() for n in notes)
             if part.name.startswith("verse"):  # The motif only answers, quietly, in two bars.
-                motif = style.music[style.grooves[part.beat.groove].colour].motif_track
+                motif = style.music[part.beat.colour].motif_track
                 assert {n.tick // BAR for n in part.tracks.get(motif, ())} <= set(part.section.answer_bars)
             if "drop" in part.entry.end and "roll" not in part.entry.end:  # No drums or 808 at the end.
                 last = total - 4 * STEP
@@ -141,7 +141,7 @@ def test_hard_songs_of_different_colours_have_other_instruments_and_another_orde
     seen = {}
     for seed in range(1, 7):
         song = compose(style, seed)
-        colour = style.grooves[song.beat.groove].colour
+        colour = song.beat.colour
         hook = next(part for part in song.parts if part.name == "hook")
         seen[colour] = frozenset(hook.tracks) - set(RHYTHM)
     assert len(seen) == 5 and len(set(seen.values())) == 5

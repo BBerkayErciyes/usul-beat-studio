@@ -1,86 +1,61 @@
-import {
-  isFinal,
-  type BeatApi,
-  type FileType,
-  type Job,
-  type JobListener,
-  type SongRequest,
-} from "../api/beatApi.ts";
-import { ApiError } from "../api/errors.ts";
-import { LIMITS } from "../api/limits.ts";
-import { AUTO } from "../song/form.ts";
-import type { BeatStore, StoredBeat } from "./beatStore.ts";
-import type { DemoData } from "./demoData.ts";
-import { GeneratorError, type Generator } from "./generator.ts";
-import type { MadeSong } from "./protocol.ts";
+import { isFinal, type BeatApi, type FileType, type Job, type JobListener, type SongRequest } from '../api/beatApi.ts'
+import { ApiError } from '../api/errors.ts'
+import { LIMITS } from '../api/limits.ts'
+import { AUTO } from '../song/form.ts'
+import type { BeatStore, StoredBeat } from './beatStore.ts'
+import type { DemoData } from './demoData.ts'
+import { GeneratorError, type Generator } from './generator.ts'
+import type { MadeSong } from './protocol.ts'
 
 /** A song has some tens of megabytes. Older ones are made again when they are opened. */
-const MAX_OPEN = 3;
+const MAX_OPEN = 3
 /** Longer songs need too much memory for a browser tab. */
-export const DEMO_LENGTHS = ["loop", "2min"] as const;
+export const DEMO_LENGTHS = ['loop', '2min'] as const
 
-type Files = Partial<Record<FileType, ArrayBuffer>>;
+type Files = Partial<Record<FileType, ArrayBuffer>>
 type Entry = {
-  job: Job;
-  listeners: Set<JobListener>;
+  job: Job
+  listeners: Set<JobListener>
   /** Ends when the job is final, and never fails. */
-  finished: Promise<void>;
-  files?: Files;
-};
+  finished: Promise<void>
+  files?: Files
+}
 type Options = {
-  data: () => Promise<DemoData>;
-  generator: Pick<Generator, "load" | "make">;
-  store: BeatStore;
-};
+  data: () => Promise<DemoData>
+  generator: Pick<Generator, 'load' | 'make'>
+  store: BeatStore
+}
 
 const TYPES: Record<FileType, string> = {
-  midi: "audio/midi",
-  wav: "audio/wav",
-  loop: "audio/wav",
-  stems: "application/zip",
-  metadata: "application/json",
-};
-const now = () => new Date().toISOString();
+  midi: 'audio/midi',
+  wav: 'audio/wav',
+  loop: 'audio/wav',
+  stems: 'application/zip',
+  metadata: 'application/json',
+}
+const now = () => new Date().toISOString()
 
 /** The studio without a backend: the Python generator and renderer run in this browser. It makes no stems and saves nothing. */
 export function demoApi({ data, generator, store }: Options): BeatApi {
-  const entries = new Map<string, Entry>();
-  const idsByKey = new Map<string, string>();
+  const entries = new Map<string, Entry>()
+  const idsByKey = new Map<string, string>()
 
   function change(entry: Entry, changes: Partial<Job>) {
-    entry.job = {
-      ...entry.job,
-      ...changes,
-      version: entry.job.version + 1,
-      updatedAt: now(),
-    };
-    for (const listener of entry.listeners) listener.onJob(entry.job);
+    entry.job = { ...entry.job, ...changes, version: entry.job.version + 1, updatedAt: now() }
+    for (const listener of entry.listeners) listener.onJob(entry.job)
   }
 
   /** Makes the files of a job. Whatever goes wrong becomes a failed job, like in the full system. */
-  function open(
-    job: Job,
-    request: SongRequest,
-    createdAt: string,
-    isNew: boolean,
-  ): Entry {
-    const entry: Entry = {
-      job,
-      listeners: new Set(),
-      finished: Promise.resolve(),
-    };
-    entries.set(job.id, entry);
-    forgetOldest(entries);
+  function open(job: Job, request: SongRequest, createdAt: string, isNew: boolean): Entry {
+    const entry: Entry = { job, listeners: new Set(), finished: Promise.resolve() }
+    entries.set(job.id, entry)
+    forgetOldest(entries)
 
     const work = async () => {
-      await generator.load();
-      if (isNew) change(entry, { state: "GENERATING" });
-      const style = (await data()).styles.find(
-        (each) => each.id === request.styleId,
-      );
-      const layers = Object.fromEntries(
-        style?.layers.map(({ id }) => [id, request.layers?.[id] ?? AUTO]) ?? [],
-      );
+      await generator.load()
+      if (isNew) change(entry, { state: 'GENERATING' })
+      const style = (await data()).styles.find((each) => each.id === request.styleId)
+      const layers = Object.fromEntries(style?.layers.map(({ id }) => [id, request.layers?.[id] ?? AUTO]) ?? [])
       const payload = {
         styleId: request.styleId,
         length: request.length,
@@ -89,92 +64,72 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
         seed: job.seed,
         modelVersion: job.modelVersion,
         layers,
-      };
-      const song = await generator.make(
-        JSON.stringify({ jobId: job.id, payload }),
-      );
-      entry.files = filesOf(song);
-      const stored = {
-        ...payload,
-        layers: job.layers,
-        length: request.length!,
-        bpm: song.bpm,
-        key: song.key,
-      };
-      if (isNew) await store.put({ id: job.id, createdAt, request: stored });
+      }
+      const song = await generator.make(JSON.stringify({ jobId: job.id, payload }))
+      entry.files = filesOf(song)
+      const stored = { ...payload, layers: job.layers, length: request.length!, bpm: song.bpm, key: song.key }
+      if (isNew) await store.put({ id: job.id, createdAt, request: stored })
       change(entry, {
-        state: "COMPLETED",
+        state: 'COMPLETED',
         finishedAt: now(),
         bpm: song.bpm,
         key: song.key,
         artifacts: artifactsOf(entry.files),
-      });
-    };
+      })
+    }
     entry.finished = work().catch((error: unknown) => {
-      console.error(error);
-      const code =
-        error instanceof GeneratorError ? error.code : "GENERATION_FAILED";
-      change(entry, {
-        state: "FAILED",
-        finishedAt: now(),
-        error: { code, message: "" },
-      });
-    });
-    return entry;
+      console.error(error)
+      const code = error instanceof GeneratorError ? error.code : 'GENERATION_FAILED'
+      change(entry, { state: 'FAILED', finishedAt: now(), error: { code, message: '' } })
+    })
+    return entry
   }
 
   /** A song of this visit, or an earlier one, which is made again. */
   async function find(id: string): Promise<Entry> {
-    const known = entries.get(id);
-    if (known) return known;
-    const { modelVersion } = await data();
-    const stored = await store.get(id);
+    const known = entries.get(id)
+    if (known) return known
+    const { modelVersion } = await data()
+    const stored = await store.get(id)
     // Two requests for the same song can arrive here together.
-    const meanwhile = entries.get(id);
-    if (meanwhile) return meanwhile;
-    if (!stored) throw new ApiError(404, { code: "JOB_NOT_FOUND" });
-    const job: Job = {
-      ...jobOf(stored, modelVersion),
-      state: "RENDERING",
-      version: 2,
-      finishedAt: undefined,
-    };
-    return open(job, stored.request, stored.createdAt, false);
+    const meanwhile = entries.get(id)
+    if (meanwhile) return meanwhile
+    if (!stored) throw new ApiError(404, { code: 'JOB_NOT_FOUND' })
+    const job: Job = { ...jobOf(stored, modelVersion), state: 'RENDERING', version: 2, finishedAt: undefined }
+    return open(job, stored.request, stored.createdAt, false)
   }
 
   return {
     listStyles: async () => (await data()).styles,
     listJobs: async (size) => {
-      const { modelVersion } = await data();
-      const stored = await store.newest(size);
-      const ids = new Set(stored.map(({ id }) => id));
+      const { modelVersion } = await data()
+      const stored = await store.newest(size)
+      const ids = new Set(stored.map(({ id }) => id))
       // Unfinished and failed ones are not stored.
-      const others = [...idsByKey.values()].flatMap((id) =>
-        ids.has(id) ? [] : (entries.get(id)?.job ?? []),
-      );
+      const others = [...idsByKey.values()].flatMap((id) => (ids.has(id) ? [] : (entries.get(id)?.job ?? [])))
       return [...others, ...stored.map((beat) => jobOf(beat, modelVersion))]
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .slice(0, size);
+        .slice(0, size)
     },
     getJob: async (id) => (await find(id)).job,
     createJob: async (request, key) => {
-      const { modelVersion, styles } = await data();
-      const known = idsByKey.get(key);
-      if (known && entries.has(known)) return entries.get(known)!.job;
-      const style = styles.find((each) => each.id === request.styleId);
-      if (!style) throw new ApiError(400, { code: "UNKNOWN_STYLE" });
-      const id = crypto.randomUUID();
-      idsByKey.set(key, id);
-      const createdAt = now();
+      const { modelVersion, styles } = await data()
+      const known = idsByKey.get(key)
+      if (known && entries.has(known)) return entries.get(known)!.job
+      const style = styles.find((each) => each.id === request.styleId)
+      if (!style) throw new ApiError(400, { code: 'UNKNOWN_STYLE' })
+      const id = crypto.randomUUID()
+      idsByKey.set(key, id)
+      const createdAt = now()
       const job: Job = {
         id,
-        state: "QUEUED",
+        state: 'QUEUED',
         attempt: 1,
         version: 0,
         styleId: style.id,
         bpm: request.bpm,
         key: request.key,
-        length: request.length ?? "2min",
+        length: request.length ?? '2min',
         layers: request.layers ?? {},
         filesDeleted: false,
         seed: request.seed ?? newSeed(),
@@ -182,47 +137,39 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
         createdAt,
         updatedAt: createdAt,
         artifacts: [],
-      };
-      return open(
-        job,
-        { ...request, length: request.length ?? "2min" },
-        createdAt,
-        true,
-      ).job;
+      }
+      return open(job, { ...request, length: request.length ?? '2min' }, createdAt, true).job
     },
     followJob: (id, listener) => {
-      const entry = entries.get(id);
+      const entry = entries.get(id)
       if (!entry) {
-        listener.onError(new ApiError(404, { code: "JOB_NOT_FOUND" }));
-        return () => {};
+        listener.onError(new ApiError(404, { code: 'JOB_NOT_FOUND' }))
+        return () => {}
       }
-      listener.onConnection(true);
-      listener.onJob(entry.job);
-      if (!isFinal(entry.job)) entry.listeners.add(listener);
-      return () => void entry.listeners.delete(listener);
+      listener.onConnection(true)
+      listener.onJob(entry.job)
+      if (!isFinal(entry.job)) entry.listeners.add(listener)
+      return () => void entry.listeners.delete(listener)
     },
     loadFile: async (job, type) => {
-      const entry = await find(job.id);
-      await entry.finished;
-      const file = entry.files?.[type];
-      if (!file) throw new ApiError(404, { code: "ARTIFACT_NOT_FOUND" });
-      return file;
+      const entry = await find(job.id)
+      await entry.finished
+      const file = entry.files?.[type]
+      if (!file) throw new ApiError(404, { code: 'ARTIFACT_NOT_FOUND' })
+      return file
     },
-  };
+  }
 }
 
 function newSeed(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0] % (LIMITS.seed.max + 1);
+  return crypto.getRandomValues(new Uint32Array(1))[0] % (LIMITS.seed.max + 1)
 }
 
 function forgetOldest(entries: Map<string, Entry>) {
-  const finished = [...entries.values()].filter(({ job }) => isFinal(job));
-  for (const { job } of finished.slice(
-    0,
-    Math.max(0, entries.size - MAX_OPEN),
-  )) {
-    entries.delete(job.id);
-    for (const { url } of job.artifacts) URL.revokeObjectURL(url);
+  const finished = [...entries.values()].filter(({ job }) => isFinal(job))
+  for (const { job } of finished.slice(0, Math.max(0, entries.size - MAX_OPEN))) {
+    entries.delete(job.id)
+    for (const { url } of job.artifacts) URL.revokeObjectURL(url)
   }
 }
 
@@ -232,28 +179,23 @@ function filesOf({ midi, wav, loop, file }: MadeSong): Files {
     wav: wav.slice().buffer,
     ...(loop && { loop: loop.slice().buffer }),
     metadata: new TextEncoder().encode(file).buffer,
-  };
+  }
 }
 
-function artifactsOf(files: Files): Job["artifacts"] {
-  return (Object.entries(files) as [FileType, ArrayBuffer][]).map(
-    ([type, content]) => ({
-      type,
-      contentType: TYPES[type],
-      sizeBytes: content.byteLength,
-      url: URL.createObjectURL(new Blob([content], { type: TYPES[type] })),
-    }),
-  );
+function artifactsOf(files: Files): Job['artifacts'] {
+  return (Object.entries(files) as [FileType, ArrayBuffer][]).map(([type, content]) => ({
+    type,
+    contentType: TYPES[type],
+    sizeBytes: content.byteLength,
+    url: URL.createObjectURL(new Blob([content], { type: TYPES[type] })),
+  }))
 }
 
-function jobOf(
-  { id, createdAt, request }: StoredBeat,
-  modelVersion: string,
-): Job {
-  const { styleId, bpm, key, length, seed, layers } = request;
+function jobOf({ id, createdAt, request }: StoredBeat, modelVersion: string): Job {
+  const { styleId, bpm, key, length, seed, layers } = request
   return {
     id,
-    state: "COMPLETED",
+    state: 'COMPLETED',
     attempt: 1,
     version: 3,
     styleId,
@@ -269,5 +211,5 @@ function jobOf(
     updatedAt: createdAt,
     finishedAt: createdAt,
     artifacts: [],
-  };
+  }
 }

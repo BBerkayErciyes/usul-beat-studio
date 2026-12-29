@@ -1,109 +1,99 @@
-import type { FromWorker, MadeSong, ToWorker } from "./protocol.ts";
+import type { FromWorker, MadeSong, ToWorker } from './protocol.ts'
 
-export type LoadState =
-  | { phase: "loading"; share: number }
-  | { phase: "ready" }
-  | { phase: "failed" };
+export type LoadState = { phase: 'loading'; share: number } | { phase: 'ready' } | { phase: 'failed' }
 
 /** `code` is a reason code of a failed job, see the texts. */
 export class GeneratorError extends Error {
-  override name = "GeneratorError";
-  readonly code: string;
+  override name = 'GeneratorError'
+  readonly code: string
 
   constructor(code: string, reason: string) {
-    super(reason);
-    this.code = code;
+    super(reason)
+    this.code = code
   }
 }
 
-type Files = { python: string; core: string; bytes: number };
-type Waiting = {
-  resolve: (song: MadeSong) => void;
-  reject: (error: GeneratorError) => void;
-};
+type Files = { python: string; core: string; bytes: number }
+type Waiting = { resolve: (song: MadeSong) => void; reject: (error: GeneratorError) => void }
 
 /** The Python generator of the project in a web worker. It is loaded once, in the background. */
 export class Generator {
-  readonly #createWorker: () => Worker;
-  readonly #files: () => Promise<Files>;
-  readonly #listeners = new Set<() => void>();
-  readonly #waiting = new Map<number, Waiting>();
-  #state: LoadState = { phase: "loading", share: 0 };
-  #loaded: Promise<Worker> | undefined;
-  #lastId = 0;
+  readonly #createWorker: () => Worker
+  readonly #files: () => Promise<Files>
+  readonly #listeners = new Set<() => void>()
+  readonly #waiting = new Map<number, Waiting>()
+  #state: LoadState = { phase: 'loading', share: 0 }
+  #loaded: Promise<Worker> | undefined
+  #lastId = 0
 
   constructor(
     files: () => Promise<Files>,
-    createWorker = () =>
-      new Worker(new URL("./generator.worker.ts", import.meta.url), {
-        type: "module",
-      }),
+    createWorker = () => new Worker(new URL('./generator.worker.ts', import.meta.url), { type: 'module' }),
   ) {
-    this.#files = files;
-    this.#createWorker = createWorker;
+    this.#files = files
+    this.#createWorker = createWorker
   }
 
   get state(): LoadState {
-    return this.#state;
+    return this.#state
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
-    this.#listeners.add(listener);
-    return () => this.#listeners.delete(listener);
-  };
+    this.#listeners.add(listener)
+    return () => this.#listeners.delete(listener)
+  }
 
   /** Loads Python, again if it has failed before. */
   readonly load = (): Promise<unknown> => {
     this.#loaded ??= this.#start().catch((error: unknown) => {
-      this.#loaded = undefined;
-      this.#change({ phase: "failed" });
-      throw new GeneratorError("INTERNAL_ERROR", String(error));
-    });
-    return this.#loaded;
-  };
+      this.#loaded = undefined
+      this.#change({ phase: 'failed' })
+      throw new GeneratorError('INTERNAL_ERROR', String(error))
+    })
+    return this.#loaded
+  }
 
   async make(message: string): Promise<MadeSong> {
-    await this.load();
-    const worker = await this.#loaded!;
-    const id = ++this.#lastId;
+    await this.load()
+    const worker = await this.#loaded!
+    const id = ++this.#lastId
     return new Promise((resolve, reject) => {
-      this.#waiting.set(id, { resolve, reject });
-      worker.postMessage({ type: "make", id, message } satisfies ToWorker);
-    });
+      this.#waiting.set(id, { resolve, reject })
+      worker.postMessage({ type: 'make', id, message } satisfies ToWorker)
+    })
   }
 
   async #start(): Promise<Worker> {
-    this.#change({ phase: "loading", share: 0 });
-    const files = await this.#files();
-    const worker = this.#createWorker();
+    this.#change({ phase: 'loading', share: 0 })
+    const files = await this.#files()
+    const worker = this.#createWorker()
     return new Promise((resolve, reject) => {
       const fail = (reason: string) => {
-        worker.terminate();
-        reject(new Error(reason));
-      };
-      worker.onerror = (event) => fail(event.message);
+        worker.terminate()
+        reject(new Error(reason))
+      }
+      worker.onerror = (event) => fail(event.message)
       worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-        if (data.type === "progress")
-          this.#change({ phase: "loading", share: data.share });
-        else if (data.type === "failed") fail(data.reason);
-        else if (data.type === "ready") {
-          this.#change({ phase: "ready" });
-          resolve(worker);
-        } else this.#answer(data);
-      };
-      worker.postMessage({ type: "start", ...files } satisfies ToWorker);
-    });
+        if (data.type === 'progress') this.#change({ phase: 'loading', share: data.share })
+        else if (data.type === 'failed') fail(data.reason)
+        else if (data.type === 'ready') {
+          this.#change({ phase: 'ready' })
+          resolve(worker)
+        } else this.#answer(data)
+      }
+      worker.postMessage({ type: 'start', ...files } satisfies ToWorker)
+    })
   }
 
   #answer(data: Extract<FromWorker, { id: number }>) {
-    const waiting = this.#waiting.get(data.id);
-    this.#waiting.delete(data.id);
-    if (data.type === "made") waiting?.resolve(data.song);
-    else waiting?.reject(new GeneratorError("GENERATION_FAILED", data.reason));
+    const waiting = this.#waiting.get(data.id)
+    this.#waiting.delete(data.id)
+    if (data.type === 'made') waiting?.resolve(data.song)
+    else waiting?.reject(new GeneratorError('GENERATION_FAILED', data.reason))
   }
 
   #change(state: LoadState) {
-    this.#state = state;
-    this.#listeners.forEach((listener) => listener());
+    this.#state = state
+    this.#listeners.forEach((listener) => listener())
   }
 }

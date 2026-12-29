@@ -11,6 +11,7 @@ harmony: { mode: varied }
 
 bass_range: [28, 39]
 
+# What Auto gives. Grooves that are close to one of these are played when they are chosen.
 auto: [sliding, threes, patient, sparse_hats, counter, skippy, glide_run, triplets, double_snare, stop_and_go, club]
 # These seeds were heard and approved. They keep the material of that time.
 heard: { seeds: [1, 2, 3], grooves: [sliding, threes, patient, restless, sparse_hats], palettes: 8 }
@@ -238,7 +239,7 @@ grooves:
       between_chance: 0
       max_steps: 3
       pitches: { root: 0.5, fifth: 0.2, octave: 0.15, step: 0.15 }
-      slide_at: [24, 30]
+      slide_at: [12, 24, 30]
       slide_chance: 0.6
       slide_to: { octave: 0.55, fifth: 0.25, step: 0.2 }
 
@@ -293,7 +294,7 @@ grooves:
       between_chance: 0
       max_steps: 4
       pitches: { root: 0.5, fifth: 0.2, octave: 0.15, step: 0.15 }
-      slide_at: [24]
+      slide_at: [13, 28]
       slide_chance: 0.8
       slide_to: { octave: 0.55, fifth: 0.25, step: 0.2 }
 
@@ -379,8 +380,8 @@ grooves:
       between_chance: 0
       max_steps: 3
       pitches: { root: 0.5, fifth: 0.2, octave: 0.15, step: 0.15 }
-      slide_at: [30]
-      slide_chance: 0.7
+      slide_at: [12, 30]
+      slide_chance: 0.9
       slide_to: { octave: 0.55, fifth: 0.25, step: 0.2 }
 
   half_time: # The older kind: the snare on the third beat of every bar.

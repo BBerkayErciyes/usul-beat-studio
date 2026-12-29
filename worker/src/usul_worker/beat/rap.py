@@ -48,6 +48,16 @@ def groove_of(style: Style, seed: int, switched: bool = False) -> str:
     return deck[(seed + (len(deck) // 2 if switched else 0)) % len(deck)]
 
 
+def played(style: Style, seed: int, switched: bool, rhythm: str, verse: bool) -> str:
+    """The groove of a section: the one of the seed or the chosen one, or what that one has for verses."""
+    name = groove_of(style, seed, switched)
+    if rhythm and not switched:
+        name = rhythm
+    elif rhythm == name:  # A beat switch goes to another groove.
+        name = groove_of(style, seed)
+    return (style.grooves[name].verse if verse else "") or name
+
+
 def generate(
     style: Style,
     seed: int,
@@ -78,13 +88,8 @@ def generate(
         bpm = low + int(stream(style, seed, "tempo").random() * (high - low + 1))
     if tonic is None:
         tonic = int(stream(style, seed, "key").random() * 12)
-    name = given = groove_of(style, seed, switched)
-    if rhythm and not switched:
-        name = rhythm
-    elif rhythm == given:  # A beat switch goes to another groove.
-        name = groove_of(style, seed)
-    if verse:
-        name = style.grooves[name].verse or name
+    given = groove_of(style, seed, switched)
+    name = played(style, seed, switched, rhythm, verse)
     groove = style.grooves[name]
     colour = style.grooves[given].colour
     sounds = {kind: pick(rng(f"sound {kind}"), ids) for kind, ids in style.grooves[given].sounds.items()}
@@ -359,7 +364,9 @@ def _bass(
             pitch, slide = starts[step]
             root = both[int(step // 16)]
             until = ordered[number + 1] if number + 1 < len(ordered) else 32
-            if bass.max_steps:
+            # In the grooves with a form a short note is held when a slide goes on from it.
+            held = groove.form and until < 32 and starts[until][1]
+            if bass.max_steps and not held:
                 until = min(until, step + bass.max_steps)
             slide = slide and number > 0 and before == step
             if slide and pitch == pitch_before:

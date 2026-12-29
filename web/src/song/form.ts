@@ -1,83 +1,57 @@
-import type { Job, Length, SongRequest, Style } from "../api/beatApi.ts";
-import { KEYS, LENGTHS, LIMITS } from "../api/limits.ts";
+import type { Job, Length, SongRequest, Style } from '../api/beatApi.ts'
+import { KEYS, LENGTHS, LIMITS } from '../api/limits.ts'
 
-export const AUTO = "auto";
-export const OFF = "off";
+export const AUTO = 'auto'
+export const OFF = 'off'
 /** Which groove plays. It is sent as a layer, but has a field of its own and cannot be off. */
-export const RHYTHM = "rhythm";
+export const RHYTHM = 'rhythm'
 
 /** Only the layers that are not on auto. */
-export type Layers = Readonly<Record<string, string>>;
+export type Layers = Readonly<Record<string, string>>
 
 /** What stands in the form. An empty text leaves the choice to the seed. */
-export type Form = {
-  styleId: string;
-  length: Length;
-  bpm: string;
-  key: string;
-  seed: string;
-  layers: Layers;
-};
-export type InvalidField = "bpm" | "seed";
+export type Form = { styleId: string; length: Length; bpm: string; key: string; seed: string; layers: Layers }
+export type InvalidField = 'bpm' | 'seed'
 
-const FIRST_STYLE = "dark-atmos-draft";
+const FIRST_STYLE = 'dark-atmos-draft'
 
 export const initialForm = (styles: readonly Style[]): Form => ({
   styleId: (styles.find(({ id }) => id === FIRST_STYLE) ?? styles[0]).id,
-  length: "2min",
-  bpm: "",
-  key: "",
-  seed: "",
+  length: '2min',
+  bpm: '',
+  key: '',
+  seed: '',
   layers: {},
-});
+})
 
 /** The choices that this style offers too. An 808 of one style can be missing in another. */
 export function offered(layers: Layers, style: Style): Layers {
   return Object.fromEntries(
     Object.entries(layers).filter(([layer, sound]) => {
-      const sounds = style.layers.find(({ id }) => id === layer)?.sounds;
-      return (
-        sounds &&
-        ((sound === OFF && layer !== RHYTHM) || sounds.includes(sound))
-      );
+      const sounds = style.layers.find(({ id }) => id === layer)?.sounds
+      return sounds && ((sound === OFF && layer !== RHYTHM) || sounds.includes(sound))
     }),
-  );
+  )
 }
 
 /** The same choices with another one for this layer. */
-export function chosenWith(
-  layers: Layers,
-  layer: string,
-  sound: string,
-): Layers {
-  const next = { ...layers, [layer]: sound };
-  if (sound === AUTO) delete next[layer];
-  return next;
+export function chosenWith(layers: Layers, layer: string, sound: string): Layers {
+  const next = { ...layers, [layer]: sound }
+  if (sound === AUTO) delete next[layer]
+  return next
 }
 
 const whole = (text: string, min: number, max: number) =>
-  /^\d+$/.test(text) && Number(text) >= min && Number(text) <= max;
+  /^\d+$/.test(text) && Number(text) >= min && Number(text) <= max
 
-export function invalidFields(
-  { bpm, seed }: Form,
-  style: Style,
-): InvalidField[] {
-  const invalid: InvalidField[] = [];
-  if (bpm.trim() && !whole(bpm.trim(), style.tempo.min, style.tempo.max))
-    invalid.push("bpm");
-  if (seed.trim() && !whole(seed.trim(), LIMITS.seed.min, LIMITS.seed.max))
-    invalid.push("seed");
-  return invalid;
+export function invalidFields({ bpm, seed }: Form, style: Style): InvalidField[] {
+  const invalid: InvalidField[] = []
+  if (bpm.trim() && !whole(bpm.trim(), style.tempo.min, style.tempo.max)) invalid.push('bpm')
+  if (seed.trim() && !whole(seed.trim(), LIMITS.seed.min, LIMITS.seed.max)) invalid.push('seed')
+  return invalid
 }
 
-export function toRequest({
-  styleId,
-  length,
-  bpm,
-  key,
-  seed,
-  layers,
-}: Form): SongRequest {
+export function toRequest({ styleId, length, bpm, key, seed, layers }: Form): SongRequest {
   return {
     styleId,
     length,
@@ -85,27 +59,22 @@ export function toRequest({
     ...(key && { key }),
     ...(seed.trim() && { seed: Number(seed) }),
     ...(Object.keys(layers).length > 0 && { layers }),
-  };
+  }
 }
 
 /** What a job and a saved song have in common. */
-type Settings = Pick<Job, "styleId" | "bpm" | "key" | "seed" | "layers"> & {
-  length?: string | null;
-};
+type Settings = Pick<Job, 'styleId' | 'bpm' | 'key' | 'seed' | 'layers'> & { length?: string | null }
 
 /** The settings of a song, so that it can be made again or changed. Older beats have none. */
 export function formOf(song: Settings, styles: readonly Style[]): Form | null {
-  const style = styles.find((each) => each.id === song.styleId);
-  if (!style) return null;
+  const style = styles.find((each) => each.id === song.styleId)
+  if (!style) return null
   return {
     styleId: style.id,
-    length: LENGTHS.find((length) => length === song.length) ?? "2min",
-    bpm: song.bpm === undefined || song.bpm === null ? "" : String(song.bpm),
-    key:
-      song.key && (KEYS as readonly string[]).includes(song.key)
-        ? song.key
-        : "",
+    length: LENGTHS.find((length) => length === song.length) ?? '2min',
+    bpm: song.bpm === undefined || song.bpm === null ? '' : String(song.bpm),
+    key: song.key && (KEYS as readonly string[]).includes(song.key) ? song.key : '',
     seed: String(song.seed),
     layers: offered(song.layers, style),
-  };
+  }
 }

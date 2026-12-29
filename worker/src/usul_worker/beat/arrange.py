@@ -8,7 +8,7 @@ renderer.
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from usul_worker.beat.rap import BARS, DRUMS, RHYTHM, Beat, generate, groove_of, roll_notes, stream
+from usul_worker.beat.rap import BARS, DRUMS, RHYTHM, Beat, generate, groove_of, played, roll_notes, stream
 from usul_worker.beat.song import BAR, STEP, Loop, Note, cut
 from usul_worker.beat.style import Entry, Gap, Roll, Section, Style
 from usul_worker.beat.writing import written_for
@@ -164,8 +164,13 @@ def _part(
     """`take` counts how often this section has been played: a verse gets other rolls every time."""
     section = style.sections[entry.section]
     switched = section.other_groove
+    is_verse = entry.section.startswith("verse")
+    groove = style.grooves[played(style, seed, switched, rhythm, is_verse)]
     as_hook = entry.section == "hook" or section.like_hook
     first = section.beats_from + 2 * take + 1
+    if groove.form and entry.section != "hook" and section.like_hook:
+        # The kick stays, the 808, the fills and the stops are others.
+        as_hook, first = False, 100 + start
     blocks = [
         generate(
             style,
@@ -175,7 +180,7 @@ def _part(
             bpm=bpm,
             tonic=tonic,
             rhythm=rhythm,
-            verse=entry.section.startswith("verse"),
+            verse=is_verse,
         )
         for number in range((section.bars + BARS - 1) // BARS)
     ]
@@ -185,7 +190,6 @@ def _part(
             moved = [replace(note, tick=note.tick + number * BARS * BAR) for note in notes]
             tracks.setdefault(name, []).extend(moved)
     total = section.bars * BAR
-    groove = style.grooves[blocks[0].groove]
     colour = blocks[0].colour
     motif = motif_of(style, seed, colour, switched) + section.motif_turn
     motif %= len(style.music[colour].motifs)

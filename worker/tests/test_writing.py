@@ -74,7 +74,9 @@ def test_two_seeds_differ_in_more_than_their_sounds(style):
     counts = [different(a, b) for a, b in combinations(heard, 2)]
     assert np.mean([count >= 4 for count in counts]) > 0.85
     assert min(counts) >= 1
-    for first, second in pairwise(heard):  # The next seed is the one that is tried next.
+    # The next seed is the one that is tried next. The seeds that were heard are dealt from their own cards.
+    count = len(style.heard.seeds)
+    for first, second in (*pairwise(heard[:count]), *pairwise(heard[count:])):
         assert first["instrument"] != second["instrument"]
         assert first["chords"] != second["chords"]
 
@@ -85,7 +87,7 @@ def test_the_seeds_use_what_the_style_offers(style):
     assert len({each["key"] for each in heard}) >= 8
     assert len({each["mode"] for each in heard}) >= 3
     assert len({each["shape"] for each in heard}) >= 45
-    assert len({beat.groove for beat in (generate(style, seed) for seed in SEEDS)}) == len(style.grooves) >= 5
+    assert {generate(style, s).groove for s in SEEDS if s not in style.heard.seeds} == set(style.auto)
 
 
 def test_no_pitch_is_played_three_times_in_a_row(style):
@@ -127,7 +129,8 @@ def test_the_tempo_ranges_and_backbeats_tell_the_styles_apart():
     ranges = {style_id: load_style(style_id).tempo for style_id in WRITTEN}
     assert ranges["boom-bap-draft"][1] < min(r[0] for name, r in ranges.items() if name != "boom-bap-draft")
     boom, drill = load_style("boom-bap-draft"), load_style("drill-draft")
-    assert all(g.rolls_per_loop == (0, 0) and g.swing > 0 for g in boom.grooves.values())
+    assert all(g.rolls_per_loop == (0, 0) for g in boom.grooves.values())
+    assert {name for name, g in boom.grooves.items() if not g.swing} == {"triplets"}
     assert all(g.bass.figures for g in boom.grooves.values())
     for seed in range(1, 21):
         assert not any(note.slide for note in generate(boom, seed).tracks["808"])

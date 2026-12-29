@@ -11,7 +11,8 @@ harmony: { mode: varied }
 
 bass_range: [28, 39]
 
-auto: [cruise, stomp, slowride, roll_out, lurk, half_time, triplets, double_clap, club, slow_motion, stop_and_go, swagger]
+# What Auto gives. Grooves that are close to one of these are played when they are chosen.
+auto: [cruise, slowride, lurk, half_time, triplets, double_clap, club, slow_motion, stop_and_go, swagger]
 # These seeds were heard and approved. They keep the material of that time.
 heard: { seeds: [1, 2, 3], grooves: [cruise, stomp, slowride, roll_out, lurk], palettes: 10 }
 
@@ -227,8 +228,8 @@ grooves:
       - [[0, 2.67, 8], [0, 10.67]]
       - [[0, 5.33], [2.67, 8, 13.33]]
     backbeat:
-      cell: [[4, 12], [4, 12]]
-      answer: [[4, 12], [4, 12, 14.67]]
+      cell: [[4, 12], [4, 12, 14.67]]
+      answer: [[4, 9.33, 12], [4, 12]]
       quiet: [[[6.67], [6.67, 14.67]]]
       lanes: [clap, snare]
     hat_pulses:
@@ -283,14 +284,14 @@ grooves:
       - [[0, 4, 8, 12], [0, 4, 7, 8, 12, 14]]
     backbeat:
       cell: [[4, 12], [4, 12]]
-      answer: [[4, 12], [4, 7, 12]]
+      answer: [[4, 7, 12], [4, 7, 12, 15]]
       quiet: [[[15], [15]]]
       lanes: [clap, snare]
     hat_pulses:
       - [2, 6, 10, 14]
       - [2, 3, 6, 7, 10, 11, 14, 15]
     open_hats: [[[0, 2], [0, 10], [1, 2], [1, 10], [2, 2], [2, 10], [3, 2], [3, 10], [4, 2], [4, 10], [5, 2], [5, 10], [6, 2], [6, 10], [7, 2], [7, 10]]]
-    percussion: { lane: shaker, cells: [[[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]]] }
+    percussion: { lane: shaker, cells: [[[2, 6, 10, 14], [2, 6, 10, 14]]] }
     bass:
       cells:
         - [[2, 6, 10, 14], [2, 6, 10, 14]]
@@ -338,8 +339,8 @@ grooves:
       - [[0, 3, 6], [0, 3, 6, 8]]
       - [[0, 1, 2, 8], [0, 10]]
     backbeat:
-      cell: [[4, 12], [4, 12]]
-      answer: [[4, 8, 12], [4]]
+      cell: [[4, 12], [4]]
+      answer: [[4, 8, 12], [4, 12]]
       quiet: [[[], [14]]]
       lanes: [clap, snare]
     hat_pulses:

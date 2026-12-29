@@ -228,9 +228,7 @@ class Style:
     # The sounds that can be chosen for each layer, see beat/choice.py.
     choices: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     writing: Writing | None = None  # None: the music is finished.
-    auto: tuple[
-        str, ...
-    ] = ()  # The grooves that seeds are given. Others can be chosen.
+    auto: tuple[str, ...] = ()  # The grooves that seeds are given. Others can be chosen.
     heard: Heard | None = None
 
     def arrangement_of(self, colour: str, length: str) -> tuple[Entry, ...]:

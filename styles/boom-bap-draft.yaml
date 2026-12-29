@@ -11,7 +11,8 @@ harmony: { mode: varied }
 
 bass_range: [28, 39]
 
-auto: [head_nod, stumble, hard_knock, late_night, break_beat, chopped_break, half_time, double_time, triplets, lazy, one_drop, stop_and_go, offbeat]
+# What Auto gives. Grooves that are close to one of these are played when they are chosen.
+auto: [head_nod, late_night, break_beat, chopped_break, half_time, double_time, triplets, lazy, one_drop, stop_and_go, offbeat]
 # These seeds were heard and approved. They keep the material of that time.
 heard: { seeds: [1, 2], grooves: [head_nod, stumble, hard_knock, late_night, break_beat], palettes: 10 }
 
@@ -148,11 +149,11 @@ grooves:
     form: aaba
     kick_cells:
       - [[0, 2, 10], [0, 2, 10, 11]]
-      - [[0, 2, 10, 11], [2, 8, 10]]
+      - [[0, 6, 10, 11], [2, 8, 9, 14]]
     kick_turns: [[]]
     backbeat:
-      cell: [[4, 12], [4, 12]]
-      answer: [[4, 14], [4, 14]]
+      cell: [[4, 12], [4, 14]]
+      answer: [[4, 12], [4, 11]]
       quiet: [[[7, 9, 15], [7, 9, 15]], [[7, 9], [1, 7, 9, 11]]]
       lanes: [snare]
     ghosts: [[]]

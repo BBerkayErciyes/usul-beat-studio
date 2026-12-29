@@ -28,7 +28,7 @@ def test_a_seed_always_gives_the_same_beat(style):
 
 
 def test_seeds_that_follow_each_other_never_share_a_groove(style):
-    count = len(style.grooves)
+    count = len(style.auto)
     for first in range(20):
         assert len({groove_of(style, seed) for seed in range(first, first + count)}) == count
     assert all(groove_of(style, seed, switched=True) != groove_of(style, seed) for seed in range(20))
@@ -82,7 +82,7 @@ def test_every_beat_is_in_key_in_range_and_has_its_backbeat(style, beats):
 
 
 def test_the_seeds_use_every_groove_key_and_tempo(style, beats):
-    assert {beat.groove for beat in beats} == set(style.grooves)
+    assert {beat.groove for beat in beats} == set(style.auto)
     assert {beat.tonic for beat in beats} == set(range(len(TONICS)))
     assert {beat.bpm for beat in beats} == set(range(style.tempo[0], style.tempo[1] + 1))
     assert any(note.slide for beat in beats for note in beat.tracks["808"])
