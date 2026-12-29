@@ -10,7 +10,7 @@ from usul_worker.beat.arrange import compose
 from usul_worker.beat.rap import generate
 from usul_worker.beat.song import BAR, STEP
 from usul_worker.beat.writing import SCALES, longest_repeat, written_for
-from usul_worker.engine import instruments
+from usul_worker.engine import instruments, synth
 from usul_worker.engine.dsp import SR
 from usul_worker.song_midi import write_midi
 from usul_worker.style_file import OFFERED, load_style
@@ -172,6 +172,12 @@ def test_every_instrument_is_in_tune_starts_and_ends_in_silence():
             near = np.where((hz > wanted * 0.97) & (hz < wanted * 1.03), level, 0)
             found.append((near.max(), 1200 * np.log2(hz[near.argmax()] / wanted)))
         assert abs(max(found)[1]) < 15, name
+
+
+def test_a_recorded_drum_does_not_take_the_name_of_a_computed_one():
+    # Any other clap-... is computed with noise of its own, so the claps are named here.
+    computed = {*synth.KICKS, *synth.SNARES, *synth.CLAPS, *synth.HATS, "clap-1", "clap-2", "clap-wide"}
+    assert not computed & instruments.RECORDED_DRUMS
 
 
 def test_every_sound_that_a_style_names_exists(style):

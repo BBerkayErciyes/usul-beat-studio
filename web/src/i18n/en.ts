@@ -121,7 +121,7 @@ export const en = {
     'snare-dusty': 'Dusty',
     'snare-paper': 'Paper',
     'rim-live': 'Rim',
-    'clap-2': 'Recorded clap',
+    'clap-hands': 'Recorded clap',
     'clap-tight': 'Tight clap',
     'clap-room': 'Room clap',
     'clap-tape': 'Tape clap',

@@ -22,17 +22,19 @@ Tone = Callable[[float, float], np.ndarray]
 # Drum sounds that are recordings. Some computed sounds have the name of another recording.
 RECORDED_DRUMS = frozenset(
     {
-        *("kick-heavy", "snare-bright", "snare-live", "snare-crack", "snare-wood", "rim-live", "clap-2"),
+        *("kick-heavy", "snare-bright", "snare-live", "snare-crack", "snare-wood", "rim-live", "clap-hands"),
         *("hat-bright", "hat-live", "hat-stick", "hat-pedal"),
         *("hat-open-closing", "hat-open-loose", "hat-open-live", "shaker", "conga", "conga-low"),
     }
 )
+# The computed clap-2 is older than the use of this recording and keeps its name.
+FILES = {"clap-hands": "clap-2"}
 
 
 @cache
 def drum(name: str) -> np.ndarray:
     """Frames x 2 with a peak near 1, computed or recorded."""
-    return sound(name) if name in RECORDED_DRUMS else synth.synth_drum(name)
+    return sound(FILES.get(name, name)) if name in RECORDED_DRUMS else synth.synth_drum(name)
 
 
 # Building blocks

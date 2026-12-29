@@ -122,7 +122,7 @@ export const tr: Texts = {
     'snare-dusty': 'Tozlu',
     'snare-paper': 'Kâğıt',
     'rim-live': 'Kasnak',
-    'clap-2': 'Kayıt clap',
+    'clap-hands': 'Kayıt clap',
     'clap-tight': 'Sıkı clap',
     'clap-room': 'Oda clap',
     'clap-tape': 'Bant clap',

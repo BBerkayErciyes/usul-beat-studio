@@ -42,7 +42,7 @@ grooves:
     kick_min_steps: 2
     sounds: &dirty
       kick: [kick-dirt, kick-stomp, kick-crunch, kick-tape]
-      snare: [clap-room, clap-tape, clap-wide, clap-2]
+      snare: [clap-room, clap-tape, clap-wide, clap-hands]
       hat: [hat-dark, hat-dust, hat-short, hat-steel]
       open: [hat-open-dark, hat-open-modular]
       808: [burnt, torn, burnt-short]
@@ -221,7 +221,7 @@ writing:
 # What a user can choose for each layer instead of what the seed gives. A choice changes no other layer.
 choices:
   kick: [kick-round, kick-deep, kick-punch, kick-long, kick-knock, kick-boom, kick-crunch, kick-slam, kick-heavy, kick-thud, kick-tight, kick-sub, kick-dirt, kick-rubber, kick-tape, kick-stomp]
-  snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, snare-live, snare-crack, snare-wood, snare-bright, snare-snap, snare-ring, snare-dusty, snare-paper, rim-live, clap-1, clap-wide, clap-2, clap-tight, clap-room, clap-tape]
+  snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, snare-live, snare-crack, snare-wood, snare-bright, snare-snap, snare-ring, snare-dusty, snare-paper, rim-live, clap-1, clap-wide, clap-hands, clap-tight, clap-room, clap-tape]
   hats: [hat-short, hat-silk, hat-thin, hat-grain, hat-dark, hat-tick, hat-wash, hat-live, hat-stick, hat-pedal, hat-bright, hat-foil, hat-steel, hat-dust, hat-chip]
   "808": [burnt, burnt-short, torn, long-burn, punch-low, muddy, reese, synth-low]
   pad: [pad-warm, pad-choir, pad-glass, pad-strings, pad-tape, pad-hollow, pad-air, pad-dark, pad-tremolo]
