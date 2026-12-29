@@ -48,9 +48,18 @@ def groove_of(style: Style, seed: int, switched: bool = False) -> str:
     return deck[(seed + (len(deck) // 2 if switched else 0)) % len(deck)]
 
 
-def generate(style: Style, seed: int, *, block: int = 0, switched: bool = False) -> Beat:
+def generate(
+    style: Style,
+    seed: int,
+    *,
+    block: int = 0,
+    switched: bool = False,
+    bpm: int | None = None,
+    tonic: int | None = None,
+) -> Beat:
     """Eight bars. Another block has the same groove and sounds, with other turns, pickups, rolls and 808.
     A switched beat has another groove and other sounds at the same tempo and key.
+    `bpm` and `tonic` replace what the seed would give. The rhythm stays the same.
     """
     part = " switch" if switched else ""
 
@@ -61,8 +70,10 @@ def generate(style: Style, seed: int, *, block: int = 0, switched: bool = False)
         return rng(f"{name} {block}" if block else name)
 
     low, high = style.tempo
-    bpm = low + int(stream(style, seed, "tempo").random() * (high - low + 1))
-    tonic = int(stream(style, seed, "key").random() * 12)
+    if bpm is None:
+        bpm = low + int(stream(style, seed, "tempo").random() * (high - low + 1))
+    if tonic is None:
+        tonic = int(stream(style, seed, "key").random() * 12)
     name = groove_of(style, seed, switched)
     groove = style.grooves[name]
     sounds = {kind: pick(rng(f"sound {kind}"), ids) for kind, ids in groove.sounds.items()}

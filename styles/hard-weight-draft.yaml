@@ -284,6 +284,47 @@ sections:
     tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl]
     other_groove: true
   outro: { bars: 8, tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl], like_hook: true, drums_until_bar: 4, filter: closes }
+  # Only the longer songs use these.
+  verse_b: # Without the bed under it, percussion early, a bar where the low end stops.
+    bars: 16
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, growl]
+    voice_room: true
+    answer_bars: [3, 11]
+    percussion_from_bar: 2
+    breathe_bars: 8
+    beats_from: 10
+    gaps:
+      - { bar: 3, step: 0, steps: 16, tracks: ["808"] }
+      - { bar: 8, step: 0, steps: 16, tracks: [kick, "808"] }
+      - { bar: 15, step: 0, steps: 8, tracks: [hats] }
+  verse_c: # Starts without hats and without percussion.
+    bars: 16
+    tracks: [kick, snare, hats, "808", atmosphere, brass, strings, piano, choir, growl]
+    voice_room: true
+    answer_bars: [7]
+    hats_from_bar: 4
+    breathe_bars: 4
+    beats_from: 20
+    gaps:
+      - { bar: 9, step: 0, steps: 32, tracks: [kick] }
+      - { bar: 13, step: 8, steps: 8, tracks: [kick, snare, "808"] }
+  hook_open: # The hook with other turns, rolls and 808 notes.
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl]
+    beats_from: 30
+    gaps:
+      - { bar: 3, step: 12, steps: 4, tracks: [hats, "808"] }
+  hook_bare: # The hook that comes back without the kick for four bars.
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, brass, strings, piano, choir, groan, growl]
+    like_hook: true
+    gaps:
+      - { bar: 0, step: 0, steps: 64, tracks: [kick, percussion] }
+  break: # No kick, snare or 808: the music alone, opening up.
+    bars: 8
+    tracks: [hats, atmosphere, brass, strings, piano, choir, groan, growl]
+    hats_from_bar: 4
+    filter: opens
 
 arrangement:
   - { section: intro, end: [riser, reverse, swell] }
@@ -294,3 +335,36 @@ arrangement:
   - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
   - { section: hook, start: [impact, crash], end: [reverse] }
   - { section: outro, start: [crash, boom] }
+
+# Longer songs: the same seed and material, with other layers, drum details and transitions on the repeats.
+longer:
+  3min:
+    - { section: intro, end: [riser, reverse, swell] }
+    - { section: hook, start: [impact, crash], end: [fill] }
+    - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: hook, start: [impact, crash], end: [stop] }
+    - { section: switch, start: [impact, crash], end: [fill, riser] }
+    - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+    - { section: hook_bare, start: [boom], end: [fill, reverse] }
+    - { section: break, start: [boom], end: [riser, roll, swell] }
+    - { section: verse, start: [crash], end: [sweep, drop, swell] }
+    - { section: hook_open, start: [impact, crash], end: [stop] }
+    - { section: hook, start: [impact, crash], end: [reverse] }
+    - { section: outro, start: [crash, boom] }
+  4min:
+    - { section: intro, end: [riser, reverse, swell] }
+    - { section: hook, start: [impact, crash], end: [fill] }
+    - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: hook, start: [impact, crash], end: [stop] }
+    - { section: switch, start: [impact, crash], end: [fill, riser] }
+    - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+    - { section: hook_bare, start: [boom], end: [fill, reverse] }
+    - { section: break, start: [boom], end: [riser, roll, swell] }
+    - { section: verse, start: [crash], end: [sweep, drop, swell] }
+    - { section: hook_open, start: [impact, crash], end: [stop] }
+    - { section: verse_c, start: [boom], end: [sweep, riser, drop, roll] }
+    - { section: hook_bare, start: [boom], end: [fill, riser] }
+    - { section: switch, start: [impact, crash], end: [fill, riser, swell] }
+    - { section: hook_open, start: [impact, crash], end: [fill, reverse] }
+    - { section: hook, start: [impact, crash], end: [reverse] }
+    - { section: outro, start: [crash, boom] }

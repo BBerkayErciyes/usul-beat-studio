@@ -13,20 +13,16 @@ from uuid import uuid4
 
 import pika
 import pytest
-from beats import DARBUKA, make_beat
-from job_requests import render_message, request_message
+from job_requests import song_message
 from pydantic import SecretStr
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import HttpWaitStrategy, LogMessageWaitStrategy
 
 from usul_worker import service as service_module
-from usul_worker.catalog import catalog, service_kit
 from usul_worker.config import Settings
-from usul_worker.export import EncodedBeat, encode_beat
 from usul_worker.job import JobError
-from usul_worker.kit_bundle import bundle
-from usul_worker.sampler import Sampler
 from usul_worker.service import EXCHANGE, REQUEST_QUEUE, Service
+from usul_worker.song_job import SongFiles, make_song
 from usul_worker.storage import S3Store
 
 EVENTS, DEAD = "events", "dead"
@@ -95,8 +91,8 @@ class Broker:
         channel.exchange_declare(EXCHANGE, "direct", durable=True)
         for queue in (EVENTS, DEAD):
             channel.queue_declare(queue, durable=True, arguments={"x-queue-type": "quorum"})
-        for kind in ("progressed", "completed", "failed"):
-            channel.queue_bind(EVENTS, EXCHANGE, f"beat.job.{kind}.v1")
+        for kind in ("progressed.v1", "completed.v2", "failed.v1"):
+            channel.queue_bind(EVENTS, EXCHANGE, f"beat.job.{kind}")
 
     def declare_requests(self):
         """Like RabbitTopology in the backend, with a shorter delay."""
@@ -117,7 +113,7 @@ class Broker:
 
     def events_until(self, last, timeout=20):
         events = []
-        while not events or events[-1]["type"] != f"beat.job.{last}.v1":
+        while not events or not events[-1]["type"].startswith(f"beat.job.{last}."):
             events.append(json.loads(self.next(EVENTS, timeout)[1]))
         return events
 
@@ -138,14 +134,45 @@ def steps(events):
     return [(event["payload"].get("state") or event["type"].split(".")[2]) for event in events]
 
 
+def fake(request, style, stems):
+    """Small files at once, with the description that the storage reads back."""
+    stems.write_bytes(b"zip")
+
+    def digest(content):
+        return {"sha256": sha256(content).hexdigest()}
+
+    metadata = {
+        "bpm": 170,
+        "key": "F#",
+        "midi": digest(b"midi"),
+        "wav": digest(b"wav"),
+        "loop": digest(b"loop"),
+        "stems_zip": digest(b"zip"),
+    }
+    return SongFiles(170, "F#", b"midi", b"wav", b"loop", stems, json.dumps(metadata).encode())
+
+
+class SlowMaker:
+    """Makes the fake files, later. Counts its calls."""
+
+    def __init__(self, seconds):
+        self.seconds = seconds
+        self.calls = 0
+        self.started = threading.Event()
+
+    def __call__(self, *arguments):
+        self.calls += 1
+        self.started.set()
+        time.sleep(self.seconds)
+        return fake(*arguments)
+
+
 @pytest.fixture
-def start(settings, kit):
+def start(settings):
     running = []
 
-    def _start(store=None, sampler=None, **changes):
-        service = Service(
-            settings.model_copy(update=changes), store or S3Store(settings), lambda _: sampler or Sampler(kit)
-        )
+    def _start(store=None, maker=fake, **changes):
+        service = Service(settings.model_copy(update=changes), store or S3Store(settings), maker)
         thread = threading.Thread(target=service.run)
         thread.start()
         running.append((service, thread))
@@ -158,86 +185,33 @@ def start(settings, kit):
         assert not thread.is_alive()
 
 
-class SlowSampler:
-    """Renders like the real one, but later. Counts its calls."""
-
-    def __init__(self, kit, seconds):
-        self.kit = kit
-        self.seconds = seconds
-        self.calls = 0
-        self.started = threading.Event()
-
-    def render(self, beat):
-        self.calls += 1
-        self.started.set()
-        time.sleep(self.seconds)
-        return Sampler(self.kit).render(beat)
-
-
 def test_request_becomes_files_and_events(broker, start, settings):
     broker.declare_requests()
-    start()
-    message = request_message()
+    start(maker=make_song)
+    message = song_message()
     broker.send(message)
-    events = broker.events_until("completed")
+    events = broker.events_until("completed", timeout=120)
     assert steps(events) == ["GENERATING", "RENDERING", "completed"]
     assert {event["jobId"] for event in events} == {message["jobId"]}
 
     # The bucket did not exist, so the worker has created it.
     store = S3Store(settings)
-    for name, content_type in (("midi", "audio/midi"), ("wav", "audio/wav")):
-        artifact = events[-1]["payload"]["artifacts"][name]
+    artifacts = events[-1]["payload"]["artifacts"]
+    assert artifacts.pop("loop") is None
+    content_types = {"midi": "audio/midi", "wav": "audio/wav", "stems": "application/zip"}
+    for name, content_type in content_types.items():
+        artifact = artifacts[name]
         response = store._s3.get_object(Bucket=settings.s3_bucket, Key=artifact["key"])
         content = response["Body"].read()
         assert response["ContentType"] == content_type
         assert (len(content), sha256(content).hexdigest()) == (artifact["sizeBytes"], artifact["sha256"])
 
 
-def test_edited_beat_is_rendered_and_the_kit_is_stored_once(broker, start, settings, kit):
+def test_same_request_twice_is_rendered_once(broker, start):
     broker.declare_requests()
-    start()
-    original = encode_beat(make_beat(DARBUKA), Sampler(kit))
-    for _ in range(2):
-        message = render_message(make_beat(DARBUKA))
-        broker.send(message)
-        events = broker.events_until("completed")
-        assert steps(events) == ["RENDERING", "completed"]
-        assert events[-1]["payload"]["artifacts"]["wav"]["sha256"] == sha256(original.wav).hexdigest()
-
-    s3 = S3Store(settings)._s3
-    files = {name: f"kits/{kit.sha256}/{name}" for name in ("kit.json", "kit.wav")}
-    stored = {
-        name: s3.get_object(Bucket=settings.s3_bucket, Key=key)["Body"].read() for name, key in files.items()
-    }
-    expected = bundle(kit)
-    assert stored == {"kit.json": expected.description, "kit.wav": expected.wav}
-
-
-def test_every_kit_is_in_the_storage_without_a_job(broker, start, settings):
-    broker.declare_requests()
-    store = S3Store(settings)
-    start(store=store)
-    deadline = time.monotonic() + 30
-    while True:
-        try:
-            index = json.loads(
-                store._s3.get_object(Bucket=settings.s3_bucket, Key="kits/index.json")["Body"].read()
-            )
-            break
-        except store._s3.exceptions.ClientError:
-            assert time.monotonic() < deadline
-            time.sleep(0.2)
-    assert index == {"kits": {kit_id: service_kit(kit_id).sha256 for kit_id in catalog().kits}}
-    for checksum in index["kits"].values():
-        for name in ("kit.json", "kit.wav"):
-            store._s3.head_object(Bucket=settings.s3_bucket, Key=f"kits/{checksum}/{name}")
-
-
-def test_same_request_twice_is_rendered_once(broker, start, kit):
-    broker.declare_requests()
-    sampler = SlowSampler(kit, 0)
-    start(sampler=sampler)
-    message = request_message()
+    maker = SlowMaker(0)
+    start(maker=maker)
+    message = song_message()
     broker.send(message)
     broker.send(message)
     first = broker.events_until("completed")
@@ -245,19 +219,19 @@ def test_same_request_twice_is_rendered_once(broker, start, kit):
     assert steps(second) == ["completed"]
     assert second[0]["messageId"] == first[-1]["messageId"]
     assert second[0]["payload"] == first[-1]["payload"]
-    assert sampler.calls == 1
+    assert maker.calls == 1
 
 
-def test_slow_render_does_not_stop_heartbeats(broker, start, kit, monkeypatch):
+def test_slow_render_does_not_stop_heartbeats(broker, start, monkeypatch):
     """The broker closes a connection that is silent for two heartbeats, here 4 seconds."""
     monkeypatch.setattr(service_module, "HEARTBEAT", 2)
     broker.declare_requests()
-    sampler = SlowSampler(kit, 9)
-    start(sampler=sampler)
-    broker.send(request_message())
+    maker = SlowMaker(9)
+    start(maker=maker)
+    broker.send(song_message())
     events = broker.events_until("completed")
     assert [event["payload"].get("attempt") for event in events] == [1, 1, None]
-    assert sampler.calls == 1
+    assert maker.calls == 1
 
 
 class FailingStore:
@@ -272,21 +246,15 @@ class FailingStore:
             raise JobError("STORAGE_FAILED", "down", transient=True)
         return self._store.find(job_id)
 
-    def save(self, job_id, beat):
-        return self._store.save(job_id, beat)
-
-    def keep_kit(self, kit):
-        self._store.keep_kit(kit)
-
-    def keep_kit_list(self, kits):
-        raise JobError("STORAGE_FAILED", "down", transient=True)
+    def save(self, job_id, song):
+        return self._store.save(job_id, song)
 
 
 def test_transient_errors_are_retried_with_a_rising_delay(broker, start, settings):
     broker.declare_requests()
     store = FailingStore(MAX_ATTEMPTS - 1, settings)
     start(store=store)
-    broker.send(request_message())
+    broker.send(song_message())
     events = broker.events_until("completed")
     assert events[0]["payload"]["attempt"] == MAX_ATTEMPTS
     first, second = (later - earlier for earlier, later in zip(store.times, store.times[1:], strict=False))
@@ -297,7 +265,7 @@ def test_transient_errors_are_retried_with_a_rising_delay(broker, start, setting
 def test_last_attempt_reports_the_failure(broker, start, settings):
     broker.declare_requests()
     start(store=FailingStore(99, settings))
-    broker.send(request_message())
+    broker.send(song_message())
     (event,) = broker.events_until("failed")
     assert event["payload"] == {"errorCode": "STORAGE_FAILED", "message": "down", "attempts": MAX_ATTEMPTS}
     time.sleep(0.5)
@@ -308,10 +276,10 @@ def test_last_attempt_reports_the_failure(broker, start, settings):
 def test_permanent_errors_are_not_retried(broker, start):
     broker.declare_requests()
     start()
-    broker.send(request_message(usulId="waltz"))
+    broker.send(song_message(styleId="waltz"))
     events = broker.events_until("failed")
     assert steps(events) == ["GENERATING", "failed"]
-    assert events[-1]["payload"]["errorCode"] == "UNKNOWN_USUL"
+    assert events[-1]["payload"]["errorCode"] == "INVALID_REQUEST"
     assert events[-1]["payload"]["attempts"] == 1
 
 
@@ -319,22 +287,21 @@ def test_unreadable_request_is_dead_lettered_and_the_next_one_works(broker, star
     broker.declare_requests()
     start()
     broker.send(b"\x00 not json")
-    broker.send(request_message())
+    broker.send(song_message())
     properties, body = broker.next(DEAD)
     assert body == b"\x00 not json"
     assert properties.headers["x-first-death-reason"] == "rejected"
     broker.events_until("completed")
 
 
-def test_marker_counts_only_with_both_files(infrastructure, settings):
+def test_marker_counts_only_with_every_file(settings, tmp_path):
     store = S3Store(settings)
     job_id = str(uuid4())
     assert store.find(job_id) is None
-    beat = EncodedBeat(b"midi", b"wav", b'{"midi": {"sha256": "a"}, "wav": {"sha256": "b"}}')
-    store.save(job_id, beat)
+    store.save(job_id, fake(None, None, tmp_path / "stems.zip"))
     found = store.find(job_id)
-    assert (found.midi.sha256, found.wav.sha256, found.wav.size) == ("a", "b", 3)
-    store._s3.delete_object(Bucket=settings.s3_bucket, Key=found.wav.key)
+    assert (found.bpm, found.wav.size, found.loop.size, found.stems.size) == (170, 3, 4, 3)
+    store._s3.delete_object(Bucket=settings.s3_bucket, Key=found.stems.key)
     assert store.find(job_id) is None
 
 
@@ -347,49 +314,49 @@ def test_unreachable_storage_is_a_transient_error(settings):
     assert "localhost" not in str(error.value)
 
 
-def test_lost_connection_does_not_lose_or_repeat_the_work(broker, start, kit, infrastructure):
+def test_lost_connection_does_not_lose_or_repeat_the_work(broker, start, infrastructure):
     broker.declare_requests()
-    sampler = SlowSampler(kit, 5)
-    start(sampler=sampler)
+    maker = SlowMaker(5)
+    start(maker=maker)
     rabbit = infrastructure[0]
     pids = []
     while not pids:
         listing = rabbit.exec(["rabbitmqctl", "-q", "list_connections", "pid", "client_properties"])
         lines = listing.output.decode().splitlines()
         pids = [line.split("\t")[0] for line in lines if '"usul-worker"' in line]
-    broker.send(request_message())
-    assert sampler.started.wait(10)
+    broker.send(song_message())
+    assert maker.started.wait(10)
     assert rabbit.exec(["rabbitmqctl", "-q", "close_connection", pids[0], "test"]).exit_code == 0
-    assert sampler.calls == 1, "the connection must be lost while the job runs"
+    assert maker.calls == 1, "the connection must be lost while the job runs"
     # The first attempt still stores its files. The second one finds them and only sends the result.
     events = broker.events_until("completed")
     assert steps(events) == ["GENERATING", "RENDERING", "completed"]
-    assert sampler.calls == 1
+    assert maker.calls == 1
     time.sleep(0.5)
     assert broker.is_empty(REQUEST_QUEUE)
 
 
-def test_stop_finishes_the_current_job(broker, start, kit):
+def test_stop_finishes_the_current_job(broker, start):
     broker.declare_requests()
-    sampler = SlowSampler(kit, 1.5)
-    service, thread = start(sampler=sampler)
-    broker.send(request_message())
-    broker.send(request_message())
-    assert sampler.started.wait(10)
+    maker = SlowMaker(1.5)
+    service, thread = start(maker=maker)
+    broker.send(song_message())
+    broker.send(song_message())
+    assert maker.started.wait(10)
     service.stop()
     thread.join(15)
     assert not thread.is_alive()
     broker.events_until("completed")
     _properties, _body = broker.next(REQUEST_QUEUE)
-    assert sampler.calls == 1
+    assert maker.calls == 1
 
 
-def test_stop_returns_a_job_that_takes_too_long(broker, start, kit):
+def test_stop_returns_a_job_that_takes_too_long(broker, start):
     broker.declare_requests()
-    sampler = SlowSampler(kit, 5)
-    service, thread = start(sampler=sampler, worker_shutdown_grace=0.2)
-    broker.send(request_message())
-    assert sampler.started.wait(10)
+    maker = SlowMaker(5)
+    service, thread = start(maker=maker, worker_shutdown_grace=0.2)
+    broker.send(song_message())
+    assert maker.started.wait(10)
     service.stop()
     thread.join(15)
     properties, _body = broker.next(REQUEST_QUEUE, 3)
@@ -398,13 +365,13 @@ def test_stop_returns_a_job_that_takes_too_long(broker, start, kit):
 
 def test_stuck_render_ends_the_process_and_counts_as_a_failed_attempt(broker, start, settings):
     """The guard ends the whole process, so the worker needs its own one here."""
-    assert Settings.model_fields["worker_job_timeout"].default == 120
+    assert Settings.model_fields["worker_job_timeout"].default == 900
     broker.declare_requests()
     environment = os.environ | {
         name.upper(): value.get_secret_value() if isinstance(value, SecretStr) else str(value)
         for name, value in settings.model_copy(update={"worker_job_timeout": 1})
     }
-    broker.send(request_message())
+    broker.send(song_message())
     worker = subprocess.run(
         [sys.executable, Path(__file__).with_name("stuck_worker.py")],
         env=environment,
@@ -425,5 +392,5 @@ def test_worker_waits_for_a_queue_that_does_not_exist_yet(broker, start):
     start()
     time.sleep(1.5)
     broker.declare_requests()
-    broker.send(request_message())
+    broker.send(song_message())
     broker.events_until("completed")

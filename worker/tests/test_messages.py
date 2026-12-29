@@ -1,15 +1,13 @@
 import json
 
 import pytest
-from beats import make_beat
-from job_requests import before_drums, before_kits, render_message, request_body, request_message
+from job_requests import song_body, song_message
 from test_contracts import CONTRACTS, load, validator
 
-from usul_worker.beat.model import BARS, Tempo, TempoUnit
 from usul_worker.messages import (
     InvalidMessageError,
-    StoredBeat,
     StoredFile,
+    StoredSong,
     completed,
     failed,
     progressed,
@@ -19,39 +17,17 @@ from usul_worker.messages import (
 JOB = "3f0c2b7e-6d0f-4c7a-9b53-0f6f0f1c2a11"
 
 
-def vars_of(drums):
-    return {"style": drums.style, "model": drums.model}
-
-
 def examples(kind):
-    return sorted((CONTRACTS / "examples" / "beat.job.requested.v4" / kind).glob("*.json"))
+    return sorted((CONTRACTS / "examples" / "beat.job.requested.v5" / kind).glob("*.json"))
 
 
 @pytest.mark.parametrize("path", examples("valid"), ids=lambda path: path.stem)
 def test_valid_examples_are_read(path):
     request = read_request(path.read_bytes())
     payload = load(path)["payload"]
-    assert float(request.tempo.quarter_bpm) == payload["bpm"]
-    assert (request.seed, request.density) == (payload["seed"], payload["density"])
-    assert payload["bars"] == BARS
-    assert (request.kit, request.mix_preset) == (payload["kit"], payload["mixPreset"])
-    assert (request.drums and vars_of(request.drums)) == payload["drums"]
-
-
-@pytest.mark.parametrize("make", [request_message, lambda: render_message(make_beat())])
-def test_requests_without_drums_mean_the_trap_rules(make):
-    message = make()
-    request = read_request(before_drums(message))
-    assert request == read_request(json.dumps(message).encode())
-    assert request.drums is None
-
-
-@pytest.mark.parametrize("make", [request_message, lambda: render_message(make_beat())])
-def test_requests_without_a_kit_get_the_first_kit(make):
-    message = make()
-    request = read_request(before_kits(message))
-    assert request == read_request(json.dumps(message).encode())
-    assert (request.kit, request.mix_preset) == ("synth-basic", None)
+    assert (request.style_id, request.bpm) == (payload["styleId"], payload["bpm"])
+    assert (request.length, request.seed) == (payload["length"], payload["seed"])
+    assert (request.tonic is None) == (payload["key"] is None)
 
 
 @pytest.mark.parametrize("path", examples("invalid"), ids=lambda path: path.stem)
@@ -67,9 +43,10 @@ def test_invalid_examples_are_refused(path):
         b"[]",
         b"\xff\xfe\x00",
         b"[" * 100_000,
-        request_body(bpm=float("nan")),
-        request_body(density=float("nan")),
-        request_body().replace(b"110", b"1e999"),
+        song_body(bpm=float("nan")),
+        song_body(bpm=144).replace(b"144", b"1e999"),
+        # A request of the usul studio.
+        json.dumps(song_message() | {"type": "beat.job.requested.v4"}).encode(),
     ],
 )
 def test_broken_bodies_are_refused(body):
@@ -77,18 +54,29 @@ def test_broken_bodies_are_refused(body):
         read_request(body)
 
 
-def test_half_quarter_notes_become_eighth_notes():
-    assert read_request(request_body(bpm=110.0)).tempo == Tempo(110, TempoUnit.QUARTER)
-    assert read_request(request_body(bpm=110.5)).tempo == Tempo(221, TempoUnit.EIGHTH)
+def test_key_is_read_as_a_pitch_class():
+    assert read_request(song_body(key="C")).tonic == 0
+    assert read_request(song_body(key="B")).tonic == 11
 
 
-def test_events_fit_their_contracts():
-    request = read_request(request_body())
-    file = StoredFile(f"jobs/{request.job_id}/beat.mid", "audio/midi", 1, "ab" * 32)
-    wav = StoredFile(f"jobs/{request.job_id}/beat.wav", "audio/wav", 1, "ab" * 32)
+@pytest.mark.parametrize("has_loop", [True, False])
+def test_events_fit_their_contracts(has_loop):
+    request = read_request(song_body())
+
+    def file(name, content_type):
+        return StoredFile(f"jobs/{request.job_id}/{name}", content_type, 1, "ab" * 32)
+
+    stored = StoredSong(
+        170,
+        "F#",
+        file("beat.mid", "audio/midi"),
+        file("beat.wav", "audio/wav"),
+        file("loop.wav", "audio/wav") if has_loop else None,
+        file("stems.zip", "application/zip"),
+    )
     for event in (
         progressed(request.job_id, "GENERATING", 1),
-        completed(request, StoredBeat(file, wav)),
+        completed(request, stored),
         failed(request.job_id, "STORAGE_FAILED", "x" * 900, 5),
     ):
         assert list(validator(event.type).iter_errors(json.loads(event.body))) == []

@@ -602,6 +602,11 @@ and the hooks of the dark songs may not be in it. **The changes below have not b
 - A new variant `dark-atmos-rich-draft`: low strings, a choir behind the pad, bowed metal. It extends the dark style
   and keeps its rhythm.
 
+### Studio, what was built
+
+Phase 5 was built on 2026-12-29, see [its plan and result](phase-5-studio.md). The usul studio is removed from the
+product and tagged `usul-studio-v1`.
+
 ## 8. Risks and answers
 
 ### What will probably sound bad

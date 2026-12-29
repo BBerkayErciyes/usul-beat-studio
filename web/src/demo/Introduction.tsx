@@ -1,23 +1,15 @@
-import { useQuery } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
-import type { Tempo } from '../api/beatApi.ts'
 import { useLanguage } from '../i18n/language.ts'
-import { openBeat, usePlace } from '../studio/place.ts'
-import type { DemoData } from './demoData.ts'
 import type { Generator } from './generator.ts'
 import styles from './Introduction.module.css'
 import { INTRODUCTION } from './texts.ts'
 
 const REPOSITORY = 'https://github.com/BBerkayErciyes/usul-beat-studio'
 
-type Props = { generator: Generator; data: () => Promise<DemoData> }
-
-/** Says what this demo is, how far Python is, and offers beats that need no generator. */
-export function Introduction({ generator, data }: Props) {
-  const { t, language } = useLanguage()
+/** Says what this demo is and how far Python is. */
+export function Introduction({ generator }: { generator: Generator }) {
+  const { language } = useLanguage()
   const texts = INTRODUCTION[language]
-  const { beatId } = usePlace()
-  const examples = useQuery({ queryKey: ['examples'], queryFn: async () => (await data()).examples.map(describe) })
 
   return (
     <section className={styles.introduction} aria-labelledby="introduction">
@@ -31,29 +23,6 @@ export function Introduction({ generator, data }: Props) {
         <a href="THIRD_PARTY_NOTICES.txt">{texts.licenses}</a>
       </p>
       <Loading generator={generator} />
-      {examples.data && (
-        <>
-          <h3>{texts.examples}</h3>
-          <ul>
-            {examples.data.map(({ id, usul, tempo, kit }) => (
-              <li key={id}>
-                <button
-                  type="button"
-                  className="link"
-                  aria-current={id === beatId || undefined}
-                  onClick={() => {
-                    openBeat(id)
-                    window.scrollTo({ top: 0 })
-                  }}
-                >
-                  {t.rhythms[usul]?.title ?? usul}, {tempo.bpm}, {t.kits[kit] ?? kit}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="small-print">{texts.examplesHint}</p>
-        </>
-      )}
     </section>
   )
 }
@@ -83,12 +52,4 @@ function Loading({ generator }: { generator: Generator }) {
       )}
     </div>
   )
-}
-
-function describe({ id, file }: DemoData['examples'][number]) {
-  const { parameters, kit } = JSON.parse(file) as {
-    parameters: { usul: string; tempo: Tempo }
-    kit: { name: string }
-  }
-  return { id, usul: parameters.usul, tempo: parameters.tempo, kit: kit.name }
 }

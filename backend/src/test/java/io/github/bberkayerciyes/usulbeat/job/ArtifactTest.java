@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.bberkayerciyes.usulbeat.BackendTest;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,7 +19,6 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
-import tools.jackson.databind.JsonNode;
 
 class ArtifactTest extends BackendTest {
 
@@ -48,7 +46,7 @@ class ArtifactTest extends BackendTest {
       // Another test created it.
     }
     id = createJob();
-    for (String name : new String[] {"beat.mid", "beat.wav", "beat.json"}) {
+    for (String name : new String[] {"beat.mid", "beat.wav", "stems.zip", "beat.json"}) {
       s3.putObject(
           request -> request.bucket("usul-artifacts").key("jobs/" + id + "/" + name),
           RequestBody.fromString(CONTENT));
@@ -58,8 +56,13 @@ class ArtifactTest extends BackendTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"midi,audio/midi,mid", "wav,audio/wav,wav", "metadata,application/json,json"})
-  void downloadHasTypeNameAndLength(String type, String contentType, String extension) {
+  @CsvSource({
+    "midi,audio/midi,.mid",
+    "wav,audio/wav,.wav",
+    "stems,application/zip,-stems.zip",
+    "metadata,application/json,.json"
+  })
+  void downloadHasTypeNameAndLength(String type, String contentType, String ending) {
     get(type, null)
         .expectStatus()
         .isOk()
@@ -72,7 +75,7 @@ class ArtifactTest extends BackendTest {
         .expectHeader()
         .valueEquals(
             "Content-Disposition",
-            "attachment; filename=\"roman-9-8-2223-110-quarter-seed7." + extension + "\"")
+            "attachment; filename=\"dark-atmos-draft-144bpm-F-seed7-2min" + ending + "\"")
         .expectBody(String.class)
         .isEqualTo(CONTENT);
   }
@@ -144,7 +147,7 @@ class ArtifactTest extends BackendTest {
   @Test
   void jobShowsItsArtifacts() {
     var artifacts = job(id).get("artifacts");
-    assertThat(artifacts.size()).isEqualTo(3);
+    assertThat(artifacts.size()).isEqualTo(4);
     assertThat(artifacts.get(0).get("url").asString()).isEqualTo(url("midi"));
     assertThat(artifacts.get(0).get("sha256").asString()).isEqualTo(SHA);
   }
@@ -177,69 +180,66 @@ class ArtifactTest extends BackendTest {
   }
 
   @Test
-  void kitIsServedForeverAndOnlyIfItExists() {
-    String kit = "cd".repeat(32);
+  void aSongHasNoSeparateLoopUnlessTheWorkerStoredOne() {
+    get("loop", null)
+        .expectStatus()
+        .isNotFound()
+        .expectBody()
+        .jsonPath("$.code")
+        .isEqualTo("ARTIFACT_NOT_FOUND");
+
+    UUID song = createJob();
     s3.putObject(
-        request -> request.bucket("usul-artifacts").key("kits/" + kit + "/kit.wav"),
+        request -> request.bucket("usul-artifacts").key("jobs/" + song + "/loop.wav"),
         RequestBody.fromString(CONTENT));
+    sendCompleted(UUID.randomUUID(), song, 10, 10, 10L);
+    awaitState(song, "COMPLETED");
     client
         .get()
-        .uri("/api/v1/kits/" + kit + "/kit.wav")
+        .uri(JOBS + "/" + song + "/artifacts/loop")
         .exchange()
         .expectStatus()
         .isOk()
         .expectHeader()
-        .valueEquals("Content-Type", "audio/wav")
-        .expectHeader()
-        .valueEquals("Cache-Control", "max-age=31536000, public, immutable")
+        .valueEquals(
+            "Content-Disposition",
+            "attachment; filename=\"dark-atmos-draft-144bpm-F-seed7-2min-loop.wav\"")
         .expectBody(String.class)
         .isEqualTo(CONTENT);
-    for (String missing : List.of(kit + "/kit.json", "ef".repeat(32) + "/kit.wav", "x/kit.wav")) {
-      client
-          .get()
-          .uri("/api/v1/kits/" + missing)
-          .exchange()
-          .expectStatus()
-          .isNotFound()
-          .expectBody()
-          .jsonPath("$.code")
-          .isEqualTo("KIT_NOT_FOUND");
-    }
   }
 
+  /** Rows of the earlier usul studio stay as they are after the migration. */
   @Test
-  void kitsAreListedWithTheChecksumsOfTheWorker() {
-    s3.deleteObject(request -> request.bucket("usul-artifacts").key("kits/index.json"));
-    JsonNode list = kits();
-    assertThat(list.get("defaultKit").asString()).isEqualTo("darbuka-deep");
-    assertThat(list.get("defaultPreset").get("id").asString()).isEqualTo("trap-v3-1");
-    assertThat(list.get("defaultPreset").get("darbukaSemitones").asDouble()).isEqualTo(-2);
-    JsonNode tek = list.get("defaultPreset").get("strokes").get(0);
-    assertThat(tek.get("stroke").asString()).isEqualTo("tek");
-    assertThat(tek.get("gainDb").asDouble()).isEqualTo(-1.9);
-    assertThat(tek.get("shelf").get("hz").asDouble()).isEqualTo(1100);
-    assertThat(list.get("kits").size()).isEqualTo(4);
-    assertThat(list.get("kits").get(1).has("sha256")).isFalse();
-
-    putIndex("{\"kits\": {\"darbuka-deep\": \"" + "a".repeat(64) + "\"}}");
-    JsonNode deep = kits().get("kits").get(1);
-    assertThat(deep.get("id").asString()).isEqualTo("darbuka-deep");
-    assertThat(deep.get("offered").asBoolean()).isTrue();
-    assertThat(deep.get("sha256").asString()).isEqualTo("a".repeat(64));
-
-    putIndex("not json");
-    assertThat(kits().get("kits").get(1).has("sha256")).isFalse();
-  }
-
-  private JsonNode kits() {
-    var response = client.get().uri("/api/v1/kits").exchange().expectStatus().isOk();
-    return json.readTree(response.expectBody().returnResult().getResponseBody());
-  }
-
-  private void putIndex(String content) {
+  void beatOfTheUsulStudioIsStillListedAndDownloadable() {
+    UUID old = UUID.randomUUID();
+    jdbc.sql(
+            """
+            INSERT INTO job (id, state, attempt, version, usul_id, tempo_bpm, tempo_unit, density,
+              variation, groove, kit, seed, model_version, request_hash, created_at, updated_at,
+              finished_at, midi_size, midi_sha256, wav_size, wav_sha256)
+            VALUES (?, 'COMPLETED', 1, 3, 'roman-9-8-2223', 110, 'QUARTER', 0.5, 0.4, 0.5,
+              'darbuka-deep', 7, 'rule-v1', 'x', now(), now(), now(), 10, ?, 10, ?)
+            """)
+        .params(old, SHA, SHA)
+        .update();
     s3.putObject(
-        request -> request.bucket("usul-artifacts").key("kits/index.json"),
-        RequestBody.fromString(content));
+        request -> request.bucket("usul-artifacts").key("jobs/" + old + "/beat.wav"),
+        RequestBody.fromString(CONTENT));
+
+    var job = job(old);
+    assertThat(job.get("usulId").asString()).isEqualTo("roman-9-8-2223");
+    assertThat(job.has("styleId")).isFalse();
+    assertThat(job.get("artifacts").size()).isEqualTo(3);
+    client
+        .get()
+        .uri(JOBS + "/" + old + "/artifacts/wav")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectHeader()
+        .valueEquals(
+            "Content-Disposition", "attachment; filename=\"roman-9-8-2223-110-quarter-seed7.wav\"");
+    client.get().uri(JOBS + "/" + old + "/artifacts/stems").exchange().expectStatus().isNotFound();
   }
 
   private String url(String type) {

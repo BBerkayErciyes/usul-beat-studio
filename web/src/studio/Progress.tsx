@@ -4,7 +4,8 @@ import { useTexts } from '../i18n/language.ts'
 import styles from './Progress.module.css'
 
 const STEPS = ['QUEUED', 'GENERATING', 'RENDERING'] as const
-const SLOW_SECONDS = { queued: 10, working: 30 }
+// A song of some minutes and its stems take a while to render.
+const SLOW_SECONDS = { queued: 30, working: 360 }
 
 /** Where an unfinished job is. */
 export function Progress({ job, connected }: { job: Job; connected: boolean }) {

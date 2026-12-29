@@ -3,6 +3,8 @@
 import json
 from uuid import uuid4
 
+from usul_worker.beat.request import JobRequest, request_of
+
 
 def request_message(**changes) -> dict:
     payload = {
@@ -84,3 +86,32 @@ def before_kits(message: dict) -> bytes:
 def _earlier(message: dict, types: dict, without: tuple) -> bytes:
     payload = {key: value for key, value in message["payload"].items() if key not in without}
     return json.dumps(message | {"type": types[message["type"]], "payload": payload}).encode()
+
+
+def read_old(body: bytes) -> JobRequest:
+    """The requests of the usul studio, which only the library still reads."""
+    message = json.loads(body)
+    return request_of(message, is_edit="events" in message["payload"])
+
+
+def song_message(**changes) -> dict:
+    """A request of the rap studio: the shortest one."""
+    payload = {
+        "styleId": "hard-weight-draft",
+        "bpm": None,
+        "key": None,
+        "length": "loop",
+        "seed": 4,
+        "modelVersion": "song-v1",
+    }
+    return {
+        "messageId": str(uuid4()),
+        "type": "beat.job.requested.v5",
+        "occurredAt": "2026-01-15T10:00:00Z",
+        "jobId": str(uuid4()),
+        "payload": payload | changes,
+    }
+
+
+def song_body(**changes) -> bytes:
+    return json.dumps(song_message(**changes)).encode()

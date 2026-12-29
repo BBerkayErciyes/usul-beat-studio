@@ -1,6 +1,7 @@
 package io.github.bberkayerciyes.usulbeat.messaging;
 
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * What the messaging module learned about a job. Published as an application event inside the
@@ -12,7 +13,16 @@ public sealed interface WorkerEvent {
 
   record Progressed(UUID jobId, String state, int attempt) implements WorkerEvent {}
 
-  record Completed(UUID jobId, StoredFile midi, StoredFile wav) implements WorkerEvent {}
+  /** The tempo and key that were used. The loop is null if the job was a loop. */
+  record Completed(
+      UUID jobId,
+      int bpm,
+      String key,
+      StoredFile midi,
+      StoredFile wav,
+      @Nullable StoredFile loop,
+      StoredFile stems)
+      implements WorkerEvent {}
 
   record Failed(UUID jobId, String code, String detail) implements WorkerEvent {}
 

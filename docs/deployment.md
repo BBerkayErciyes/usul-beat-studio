@@ -22,7 +22,7 @@ These steps need an account and publish the demo. They are for the owner of the 
    - `curl.exe -sI https://<name>.pages.dev/` shows `Content-Security-Policy` with `wasm-unsafe-eval`
    - `curl.exe -sI -H "Accept-Encoding: gzip, br" https://<name>.pages.dev/pyodide/314.0.8/pyodide.asm.wasm` shows
      `Content-Encoding` and `Content-Type: application/wasm`
-   - Make, edit and download a 9/8 and a 4/4 beat. The console of the browser shows no error
+   - Make, play and download a loop and a 2 minute song. The console of the browser shows no error
 5. Turn off Web Analytics and every other script that the host could add. The page says nothing about tracking because there is
    none, and the security policy would block such a script.
 6. Replace the line "Live demo: TODO" in the [README](../README.md).

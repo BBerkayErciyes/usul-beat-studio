@@ -1,0 +1,131 @@
+.player {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+
+.versions {
+  display: flex;
+}
+
+.versions span {
+  display: block;
+  min-width: 130px;
+  height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--petrol);
+  font-weight: 700;
+  line-height: 40px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.versions label:first-of-type span {
+  border-radius: 4px 0 0 4px;
+}
+
+.versions label:last-of-type span {
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+}
+
+.versions :checked + span {
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.versions :focus-visible + span {
+  outline: 3px solid var(--petrol);
+  outline-offset: 3px;
+}
+
+.sections {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 96px;
+}
+
+.sections button {
+  display: flex;
+  flex-basis: 0;
+  align-items: flex-end;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 0;
+  background: var(--brass-pale);
+  color: var(--petrol);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* The hooks stand out, so the form of the song is seen at a glance. */
+.sections button[data-kind='hook'],
+.sections button[data-kind='switch'] {
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.sections button[data-kind='verse'] {
+  background: var(--skin);
+}
+
+.sections button:hover {
+  filter: brightness(1.15);
+}
+
+/* Upright where there is no room, so that every name can be read. */
+.sections span {
+  margin: 0 auto;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+
+.playhead {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  left: 0;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--oxblood);
+  pointer-events: none;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+}
+
+.time {
+  min-width: 11ch;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.volume input {
+  width: 140px;
+  accent-color: var(--petrol);
+}
+
+.heading {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

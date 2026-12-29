@@ -12,7 +12,7 @@ if (!HAS_WEBKIT_AUDIO && !process.env.TEST_WORKER_INDEX) {
 const webkit = [
   { name: 'webkit', testMatch: 'demo.spec.ts', grep: /@core/, use: devices['Desktop Safari'] },
   // Firefox cannot pretend to be a phone, so the two phones are Chromium and WebKit.
-  { name: 'webkit-phone', testMatch: 'phone.spec.ts', use: devices['iPhone 13'] },
+  { name: 'webkit-phone', testMatch: 'demo.spec.ts', grep: /@phone/, use: devices['iPhone 13'] },
 ]
 
 /** The static demo, without any backend and under a sub path. Needs `npm run build:demo` first. */
@@ -20,7 +20,8 @@ export default defineConfig({
   testDir: 'e2e',
   // Each test loads Python, which needs memory.
   workers: 1,
-  timeout: 60_000,
+  // Python renders the audio, which takes a while in a browser.
+  timeout: 180_000,
   expect: { timeout: 15_000 },
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
@@ -29,9 +30,7 @@ export default defineConfig({
   // Chromium runs everything. Firefox and WebKit run the core set, which keeps the time of CI short.
   projects: [
     { name: 'demo', testMatch: 'demo.spec.ts' },
-    // The tests of the full system that need no backend.
-    { name: 'shared', testMatch: /(playing|sound|layout)\.spec\.ts/, grepInvert: /in the WAV file|the whole way/ },
-    { name: 'phone', testMatch: 'phone.spec.ts', use: devices['Pixel 7'] },
+    { name: 'phone', testMatch: 'demo.spec.ts', grep: /@phone/, use: devices['Pixel 7'] },
     {
       name: 'firefox',
       testMatch: 'demo.spec.ts',

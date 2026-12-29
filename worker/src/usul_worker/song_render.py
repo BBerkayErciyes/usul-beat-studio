@@ -188,10 +188,18 @@ def _transitions(
     return result + 0.2 * dsp.reverb(result, hall, dsp.high_pass(280), dsp.low_pass(7500))
 
 
-def render_song(style: Style, song: Song) -> Audio:
-    per_tick = song.flat().seconds_per_tick
-    total = _frames(song.bars + TAIL_BARS, per_tick)
+@dataclass(frozen=True)
+class _Prepared:
+    """The stems of every part and what a song decides once for all of them."""
 
+    raw: list[dict[str, np.ndarray]]  # One per part, with its tail.
+    gains: dict[bool, dict[str, float]]  # By other_groove, then by track.
+    per_tick: float
+    total: int  # Frames of the song with its tail.
+
+
+def _prepared(style: Style, song: Song) -> _Prepared:
+    per_tick = song.flat().seconds_per_tick
     cache: dict[tuple, dict[str, np.ndarray]] = {}
     raw = []
     for part in song.parts:
@@ -210,32 +218,99 @@ def render_song(style: Style, song: Song) -> Audio:
             bank = gains[part.section.other_groove]
             if track not in bank:
                 bank[track] = dsp.db(style.lufs[track] - mix.measured(stem[:end].astype(float)))
+    return _Prepared(raw, gains, per_tick, _frames(song.bars + TAIL_BARS, per_tick))
 
+
+def _laid(song: Song, prepared: _Prepared, track: str | None = None):
+    """The parts after each other: the sum and the backing of it. With `track`, that instrument alone."""
+    total, per_tick = prepared.total, prepared.per_tick
     premix, backing = np.zeros((total, 2)), np.zeros((total, 2))
-    hook = None
-    for part, stems in zip(song.parts, raw, strict=True):
-        bus, behind = _bus(part, stems, gains[part.section.other_groove], per_tick)
+    for part, stems in zip(song.parts, prepared.raw, strict=True):
+        if track is not None:
+            if track not in stems:
+                continue
+            stems = {track: stems[track]}
+        bus, behind = _bus(part, stems, prepared.gains[part.section.other_groove], per_tick)
         start = _frames(part.start_bar, per_tick)
         length = min(len(bus), total - start)
         premix[start : start + length] += bus[:length]
         backing[start : start + length] += behind[:length]
-        if hook is None and part.name == "hook":
-            hook = slice(start, start + _frames(part.section.bars, per_tick))
-    assert hook is not None
+    return premix, backing
 
-    reference = float(np.abs(premix[hook]).max())
+
+def _hook(song: Song, per_tick: float) -> slice:
+    part = next(part for part in song.parts if part.name == "hook")
+    start = _frames(part.start_bar, per_tick)
+    return slice(start, start + _frames(part.section.bars, per_tick))
+
+
+def _effects(style: Style, song: Song, prepared: _Prepared, reference: float) -> np.ndarray:
     swells = [
         None
         if index + 1 == len(song.parts)
-        else _swell(style, raw[index + 1], gains[song.parts[index + 1].section.other_groove], per_tick)
+        else _swell(
+            style,
+            prepared.raw[index + 1],
+            prepared.gains[song.parts[index + 1].section.other_groove],
+            prepared.per_tick,
+        )
         for index in range(len(song.parts))
     ]
-    premix += _transitions(style, song, total, per_tick, reference, swells)
+    return _transitions(style, song, prepared.total, prepared.per_tick, reference, swells)
+
+
+def render_song(style: Style, song: Song) -> Audio:
+    prepared = _prepared(style, song)
+    premix, backing = _laid(song, prepared)
+    hook = _hook(song, prepared.per_tick)
+    reference = float(np.abs(premix[hook]).max())
+    premix += _effects(style, song, prepared, reference)
     gain = dsp.db(HEADROOM_DB) / reference
     premix *= gain
     backing *= gain
     drive = mix.drive_for(premix[hook], MASTER_LUFS)
     return Audio(mix.master(premix, drive), backing, hook)
+
+
+def render_stems(style: Style, song: Song):
+    """Every instrument alone and the transitions, as (name, frames x 2), at the level they have in the song
+    before the master. They add up to what the master gets. One at a time, so that a long song fits in memory.
+    """
+    prepared = _prepared(style, song)
+    premix, _ = _laid(song, prepared)
+    reference = float(np.abs(premix[_hook(song, prepared.per_tick)]).max())
+    del premix
+    gain = dsp.db(HEADROOM_DB) / reference
+    for track in dict.fromkeys(name for stems in prepared.raw for name in stems):
+        yield track, _laid(song, prepared, track)[0] * gain
+    effects = _effects(style, song, prepared, reference)
+    if np.abs(effects).max():
+        yield "transitions", effects * gain
+
+
+def _wrapped(premix: np.ndarray, length: int) -> np.ndarray:
+    """What rings after the end comes back at the start, as when the loop is played again."""
+    result = premix[:length].copy()
+    tail = premix[length : 2 * length]
+    result[: len(tail)] += tail
+    return result
+
+
+def render_hook_loop(style: Style, song: Song) -> np.ndarray:
+    """The hook of a song with all its layers, as a loop without a seam. `song` is composed as a loop."""
+    prepared = _prepared(style, song)
+    premix = _wrapped(_laid(song, prepared)[0], _frames(song.bars, prepared.per_tick))
+    premix *= dsp.db(HEADROOM_DB) / np.abs(premix).max()
+    return mix.master(premix, mix.drive_for(premix, MASTER_LUFS))
+
+
+def render_loop_stems(style: Style, song: Song):
+    """Like render_stems, for a loop."""
+    prepared = _prepared(style, song)
+    length = _frames(song.bars, prepared.per_tick)
+    gain = dsp.db(HEADROOM_DB) / np.abs(_wrapped(_laid(song, prepared)[0], length)).max()
+    for track in prepared.raw[0]:
+        yield track, _wrapped(_laid(song, prepared, track)[0], length) * gain
 
 
 def render_loop(style: Style, seed: int) -> np.ndarray:

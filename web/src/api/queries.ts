@@ -1,6 +1,5 @@
 import {
   QueryClient,
-  queryOptions,
   skipToken,
   useMutation,
   useQuery,
@@ -8,17 +7,14 @@ import {
   type QueryKey,
 } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { decodeKit } from '../audio/kit.ts'
-import { parseBeatFile } from '../beat/beatFile.ts'
-import type { Edit } from '../beat/edit.ts'
-import { patternFromMidi } from '../beat/pattern.ts'
-import { isFinal, type BeatApi, type BeatRequest, type Job } from './beatApi.ts'
+import { parseSongFile } from '../song/songFile.ts'
+import { isFinal, type Job, type SongRequest } from './beatApi.ts'
 import { useApi } from './context.ts'
 import { isTemporary } from './errors.ts'
 
 const RECENT_JOBS = 8
 const JOBS = ['jobs']
-const USULS = ['usuls']
+const STYLES = ['styles']
 const jobKey = (id: string) => ['job', id]
 
 export function createQueryClient(): QueryClient {
@@ -45,11 +41,11 @@ export function useRetry(): (key: QueryKey) => void {
   }
 }
 
-export function useUsuls() {
+export function useStyles() {
   const api = useApi()
   return useQuery({
-    queryKey: USULS,
-    queryFn: ({ signal }) => api.listUsuls(signal),
+    queryKey: STYLES,
+    queryFn: ({ signal }) => api.listStyles(signal),
     staleTime: Infinity,
     ...untilItAnswers,
   })
@@ -113,12 +109,11 @@ export function useJob(id: string | null) {
   return { ...query, connected }
 }
 
-/** A request that makes a new job, which is then put into the cache. */
-function useNewJob<T>(send: (api: BeatApi, variables: T) => Promise<Job>, onCreated: (id: string) => void) {
+export function useCreateSong(onCreated: (id: string) => void) {
   const api = useApi()
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (variables: T) => send(api, variables),
+    mutationFn: ({ request, key }: { request: SongRequest; key: string }) => api.createJob(request, key),
     onSuccess: (job) => {
       store(client, job)
       void client.invalidateQueries({ queryKey: JOBS })
@@ -127,100 +122,24 @@ function useNewJob<T>(send: (api: BeatApi, variables: T) => Promise<Job>, onCrea
   })
 }
 
-export function useCreateBeat(onCreated: (id: string) => void) {
-  return useNewJob(
-    (api, { request, key }: { request: BeatRequest; key: string }) => api.createJob(request, key),
-    onCreated,
-  )
-}
-
-export function useSaveEdit(onSaved: (id: string) => void) {
-  return useNewJob(
-    (api, { parentId, edit, key }: { parentId: string; edit: Edit; key: string }) =>
-      api.saveEdit(
-        parentId,
-        { events: [...edit.events], mix: { ...edit.mix, strokes: [...edit.mix.strokes] }, kit: edit.kit },
-        key,
-      ),
-    onSaved,
-  )
-}
-
-/** Renders an edit again that was saved but failed. */
-export function useSaveAgain(onSaved: (id: string) => void) {
-  return useNewJob(
-    async (api, { job, key }: { job: Job; key: string }) =>
-      api.saveEdit(job.parentId!, await api.getEdit(job.id), key),
-    onSaved,
-  )
-}
-
-/** The events of a beat, or null if it was made before they were stored. */
-export function useBeatFile(job: Job) {
+/** What beat.json says about a completed song. Null for an older beat. */
+export function useSongInfo(job: Job) {
   const api = useApi()
   return useQuery({
-    queryKey: ['file', job.id],
-    queryFn: async ({ signal }) => parseBeatFile(await api.loadFile(job, 'metadata', signal)),
+    queryKey: ['info', job.id],
+    queryFn: async ({ signal }) => parseSongFile(await api.loadFile(job, 'metadata', signal)),
     staleTime: Infinity,
   })
-}
-
-/** Without it the page still works: new beats get the default of the server. */
-export function useKits() {
-  const api = useApi()
-  return useQuery({
-    queryKey: ['kits'],
-    queryFn: ({ signal }) => api.listKits(signal),
-    // The checksums come from the worker. Right after the first start they can be missing.
-    staleTime: ({ state }) => (state.data?.kits.every(({ sha256 }) => sha256) ? Infinity : 0),
-    refetchInterval: ({ state }) => (state.data?.kits.every(({ sha256 }) => sha256) ? false : 5000),
-    ...untilItAnswers,
-  })
-}
-
-const kitQuery = (api: BeatApi, sha256: string) =>
-  queryOptions({
-    queryKey: ['kit', sha256],
-    queryFn: async ({ signal }) => {
-      const { description, wav } = await api.loadKit(sha256, signal)
-      return decodeKit(description, wav)
-    },
-    staleTime: Infinity,
-  })
-
-/** The sounds of a kit. Once they are there, those of `next` are loaded too, so that a change is heard at once. */
-export function useKit(sha256: string | undefined, next: readonly string[]) {
-  const api = useApi()
-  const client = useQueryClient()
-  const query = useQuery(
-    sha256 === undefined ? { queryKey: ['kit', ''], queryFn: skipToken } : kitQuery(api, sha256),
-  )
-  const isReady = query.data !== undefined
-  const others = next.join(' ')
-  useEffect(() => {
-    if (!isReady || !others) return
-    for (const each of others.split(' ')) void client.prefetchQuery(kitQuery(api, each))
-  }, [api, client, isReady, others])
-  return query
 }
 
 /** The files of a completed job never change. */
-export function usePattern(job: Job, grouping: readonly number[]) {
+export function useSound(job: Job, type: 'wav' | 'loop') {
   const api = useApi()
   return useQuery({
-    queryKey: ['pattern', job.id, grouping],
-    queryFn: async ({ signal }) => patternFromMidi(await api.loadFile(job, 'midi', signal), grouping),
+    queryKey: ['sound', job.id, type],
+    queryFn: ({ signal }) => api.loadFile(job, type, signal),
     staleTime: Infinity,
-  })
-}
-
-export function useSound(job: Job) {
-  const api = useApi()
-  return useQuery({
-    queryKey: ['sound', job.id],
-    queryFn: ({ signal }) => api.loadFile(job, 'wav', signal),
-    staleTime: Infinity,
-    // Some megabytes each.
+    // A song has some tens of megabytes.
     gcTime: 60_000,
   })
 }

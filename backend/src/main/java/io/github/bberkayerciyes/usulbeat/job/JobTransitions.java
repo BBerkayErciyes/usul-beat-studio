@@ -20,12 +20,16 @@ final class JobTransitions {
       case WorkerEvent.Progressed progressed -> progress(job, progressed, now);
       // A progress event can be lost or late, so a result is accepted from every open state.
       case WorkerEvent.Completed completed ->
-          Optional.of(job.completedWith(completed.midi(), completed.wav(), now));
+          Optional.of(job.completedWith(completed.bpm(), completed.key(), files(completed), now));
       case WorkerEvent.Failed failed ->
           Optional.of(job.failedWith(failed.code(), failed.detail(), now));
       case WorkerEvent.DeadLettered dead ->
           Optional.of(job.failedWith(FailureCodes.ofDeadLetter(dead.reason()), "dead letter", now));
     };
+  }
+
+  private static Job.Files files(WorkerEvent.Completed event) {
+    return new Job.Files(event.midi(), event.wav(), event.loop(), event.stems());
   }
 
   static Optional<Job> timeOut(Job job, Instant now) {

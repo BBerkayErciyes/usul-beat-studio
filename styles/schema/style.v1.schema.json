@@ -237,6 +237,98 @@
     },
     "streams": {
       "type": "string"
+    },
+    "longer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "3min": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "section"
+            ],
+            "properties": {
+              "section": {
+                "type": "string"
+              },
+              "start": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "impact",
+                    "boom",
+                    "crash"
+                  ]
+                },
+                "minItems": 0
+              },
+              "end": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "riser",
+                    "reverse",
+                    "swell",
+                    "drop",
+                    "roll",
+                    "fill",
+                    "sweep",
+                    "stop"
+                  ]
+                },
+                "minItems": 0
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "4min": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "section"
+            ],
+            "properties": {
+              "section": {
+                "type": "string"
+              },
+              "start": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "impact",
+                    "boom",
+                    "crash"
+                  ]
+                },
+                "minItems": 0
+              },
+              "end": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "riser",
+                    "reverse",
+                    "swell",
+                    "drop",
+                    "roll",
+                    "fill",
+                    "sweep",
+                    "stop"
+                  ]
+                },
+                "minItems": 0
+              }
+            }
+          },
+          "minItems": 1
+        }
+      }
     }
   },
   "$defs": {
@@ -748,6 +840,10 @@
           "minimum": 0
         },
         "breathe_bars": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "beats_from": {
           "type": "integer",
           "minimum": 0
         }

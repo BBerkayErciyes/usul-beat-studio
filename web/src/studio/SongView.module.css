@@ -1,0 +1,30 @@
+.view {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+  min-width: 0;
+  padding: 24px 24px 32px;
+  background: var(--brass);
+}
+
+.view h1 {
+  max-width: 18ch;
+  font-size: clamp(32px, 4vw, 56px);
+  font-weight: 800;
+  font-stretch: 118%;
+  line-height: 1.05;
+}
+
+.facts {
+  margin-top: 10px;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 960px) {
+  .view {
+    min-height: 100vh;
+    padding: 72px 40px 40px;
+  }
+}

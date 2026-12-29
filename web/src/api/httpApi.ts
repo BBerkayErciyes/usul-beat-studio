@@ -1,5 +1,4 @@
 import createClient from 'openapi-fetch'
-import type { KitDescription } from '../audio/kit.ts'
 import { fileUrl, type BeatApi } from './beatApi.ts'
 import { toError, UnreachableError } from './errors.ts'
 import { followJob } from './followJob.ts'
@@ -37,7 +36,7 @@ export function httpApi(): BeatApi {
 
   return {
     getJob,
-    listUsuls: (signal) => read(client.GET('/api/v1/usuls', { signal })),
+    listStyles: (signal) => read(client.GET('/api/v1/styles', { signal })),
     listJobs: async (size, signal) =>
       (await read(client.GET('/api/v1/jobs', { params: { query: { size } }, signal }))).items,
     createJob: (request, idempotencyKey) =>
@@ -59,23 +58,6 @@ export function httpApi(): BeatApi {
       const url = fileUrl(job, type)
       if (!url) throw new Error(`Job ${job.id} has no ${type} file`)
       return connect((await load(url, signal)).arrayBuffer())
-    },
-    saveEdit: (id, { events, mix, kit }, idempotencyKey) =>
-      read(
-        client.POST('/api/v1/jobs/{id}/edits', {
-          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey } },
-          body: { events, mix, kit },
-        }),
-      ),
-    getEdit: (id, signal) => read(client.GET('/api/v1/jobs/{id}/edit', { params: { path: { id } }, signal })),
-    listKits: (signal) => read(client.GET('/api/v1/kits', { signal })),
-    loadKit: async (sha256, signal) => {
-      const address = `/api/v1/kits/${encodeURIComponent(sha256)}/kit`
-      const [description, wav] = await Promise.all([
-        load(`${address}.json`, signal).then((response) => connect(response.json() as Promise<KitDescription>)),
-        load(`${address}.wav`, signal).then((response) => connect(response.arrayBuffer())),
-      ])
-      return { description, wav }
     },
   }
 }

@@ -15,22 +15,24 @@ import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
 class JobApiTest extends BackendTest {
 
   @Test
-  void catalogShowsThatNoMusicianHasVerifiedTheTemplates() {
+  void theCatalogShowsTheStylesWithTheirTempoRange() {
     client
         .get()
-        .uri("/api/v1/usuls")
+        .uri("/api/v1/styles")
         .exchange()
         .expectStatus()
         .isOk()
         .expectBody()
         .jsonPath("$.length()")
-        .isEqualTo(2)
-        .jsonPath("$[1].id")
-        .isEqualTo("roman-9-8-2223")
-        .jsonPath("$[1].verifiedByMusician")
-        .isEqualTo(false)
-        .jsonPath("$[1].tempo.unit")
-        .isEqualTo("quarter");
+        .isEqualTo(3)
+        .jsonPath("$[0].id")
+        .isEqualTo("dark-atmos-draft")
+        .jsonPath("$[0].tempo.min")
+        .isEqualTo(136)
+        .jsonPath("$[0].tempo.max")
+        .isEqualTo(152)
+        .jsonPath("$[0].mode")
+        .isEqualTo("harmonic_minor");
   }
 
   @Test
@@ -38,17 +40,24 @@ class JobApiTest extends BackendTest {
     var id = createJob();
     var job = job(id);
     assertThat(job.get("state").asString()).isEqualTo("QUEUED");
+    assertThat(job.get("styleId").asString()).isEqualTo("dark-atmos-draft");
+    assertThat(job.get("bpm").asInt()).isEqualTo(144);
+    assertThat(job.get("key").asString()).isEqualTo("F");
+    assertThat(job.get("length").asString()).isEqualTo("2min");
     assertThat(job.get("seed").asLong()).isEqualTo(7);
-    assertThat(job.get("bars").asInt()).isEqualTo(8);
-    assertThat(job.get("density").asDouble()).isEqualTo(0.5);
-    assertThat(job.get("variation").asDouble()).isEqualTo(0.4);
-    assertThat(job.get("groove").asDouble()).isEqualTo(0.5);
-    assertThat(job.get("modelVersion").asString()).isEqualTo("rule-v1");
-    assertThat(job.get("verifiedByMusician").asBoolean()).isFalse();
+    assertThat(job.get("modelVersion").asString()).isEqualTo("song-v1");
     assertThat(job.get("artifacts").isEmpty()).isTrue();
     assertThat(count("outbox")).isEqualTo(1);
 
     post(VALID, null).expectHeader().valueMatches("Location", "/api/v1/jobs/[0-9a-f-]{36}");
+  }
+
+  @Test
+  void tempoAndKeyAreUnknownUntilTheSongIsMadeWhenTheSeedDecides() {
+    var job = job(createJob("{\"styleId\": \"hard-weight-draft\", \"length\": \"loop\"}"));
+    assertThat(job.has("bpm")).isFalse();
+    assertThat(job.has("key")).isFalse();
+    assertThat(job.get("length").asString()).isEqualTo("loop");
   }
 
   @Test
@@ -63,29 +72,22 @@ class JobApiTest extends BackendTest {
   @CsvSource(
       delimiter = ';',
       value = {
-        "\"usulId\": \"roman-9-8-2223\"; \"usulId\": \"waltz\"; UNKNOWN_USUL",
-        "\"usulId\": \"roman-9-8-2223\"; \"usulId\": \"example-9-8-2223\"; UNKNOWN_USUL",
-        "\"usulId\": \"roman-9-8-2223\"; \"usulId\": null; INVALID_REQUEST",
-        "\"bpm\": 110; \"bpm\": 161; TEMPO_OUT_OF_RANGE",
-        "\"bpm\": 110; \"bpm\": 110.5; INVALID_REQUEST",
-        "\"bpm\": 110; \"bpm\": \"110\"; INVALID_REQUEST",
-        "\"bpm\": 110; \"bpm\": 0; INVALID_REQUEST",
-        "\"unit\": \"quarter\"; \"unit\": \"eighth\"; TEMPO_OUT_OF_RANGE",
-        "\"unit\": \"quarter\"; \"unit\": \"half\"; INVALID_REQUEST",
-        ", \"unit\": \"quarter\";; INVALID_REQUEST",
+        "\"dark-atmos-draft\"; \"waltz\"; UNKNOWN_STYLE",
+        "\"dark-atmos-draft\"; null; INVALID_REQUEST",
+        "\"bpm\": 144; \"bpm\": 135; TEMPO_OUT_OF_RANGE",
+        "\"bpm\": 144; \"bpm\": 153; TEMPO_OUT_OF_RANGE",
+        "\"bpm\": 144; \"bpm\": 144.5; INVALID_REQUEST",
+        "\"bpm\": 144; \"bpm\": \"144\"; INVALID_REQUEST",
+        "\"key\": \"F\"; \"key\": \"H\"; INVALID_REQUEST",
+        "\"key\": \"F\"; \"key\": \"Fm\"; INVALID_REQUEST",
         "\"seed\": 7; \"seed\": -1; INVALID_REQUEST",
         "\"seed\": 7; \"seed\": 4294967296; INVALID_REQUEST",
-        "\"seed\": 7; \"density\": 1.1; INVALID_REQUEST",
-        "\"seed\": 7; \"groove\": -0.1; INVALID_REQUEST",
-        "\"seed\": 7; \"variation\": \"0.4\"; INVALID_REQUEST",
+        "\"seed\": 7; \"length\": \"5min\"; INVALID_REQUEST",
         "\"seed\": 7; \"bars\": 4; INVALID_REQUEST",
-        "}}; }; INVALID_REQUEST"
+        "}; ; INVALID_REQUEST"
       })
   void invalidRequestIsAProblemWithACode(String part, String replacement, String code) {
     String body = VALID.replace(part, replacement == null ? "" : replacement);
-    if (part.equals("}}")) {
-      body = "{\"usulId\": ";
-    }
     assertThat(body).isNotEqualTo(VALID);
     String problem =
         post(body, null)
@@ -104,10 +106,10 @@ class JobApiTest extends BackendTest {
 
   @Test
   void validationErrorsNameTheField() {
-    post(VALID.replace("\"seed\": 7", "\"density\": 2"), null)
+    post(VALID.replace("\"F\"", "\"H\""), null)
         .expectBody()
         .jsonPath("$.errors[0].field")
-        .isEqualTo("density");
+        .isEqualTo("key");
   }
 
   @Test
@@ -117,7 +119,7 @@ class JobApiTest extends BackendTest {
     // The defaults written out are the same request.
     var second =
         body(
-            post(noSeed.replace("}}", "}, \"density\": 0.5}"), "key-1")
+            post(noSeed.replace("}", ", \"length\": \"2min\"}"), "key-1")
                 .expectStatus()
                 .isAccepted());
     assertThat(second.get("id")).isEqualTo(first.get("id"));
@@ -129,7 +131,7 @@ class JobApiTest extends BackendTest {
   @Test
   void sameIdempotencyKeyWithADifferentRequestIsAnError() {
     post(VALID, "key-2").expectStatus().isAccepted();
-    post(VALID.replace("110", "111"), "key-2")
+    post(VALID.replace("144", "145"), "key-2")
         .expectStatus()
         .isEqualTo(422)
         .expectBody()

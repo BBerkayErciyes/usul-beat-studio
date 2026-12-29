@@ -245,6 +245,7 @@ music:
     beds:
       pad: [[53, 60, 67, 68], [53, 61, 68, 72], [53, 61, 68, 70], [52, 60, 67, 70]]
       atmosphere: [[41, 48]]
+      strings: [[41], [49], [46], [48]]
     motif_track: melody # The bell: short phrases with rests.
     motifs:
       - [[0, 0, 3, 72], [0, 3, 3, 68], [0, 6, 5, 65], [2, 0, 3, 68], [2, 3, 6, 65], [4, 0, 3, 73], [4, 3, 3, 70], [4, 6, 5, 65], [6, 0, 3, 72], [6, 3, 3, 67], [6, 6, 6, 64]]
@@ -257,7 +258,7 @@ music:
 # Loudness of each stem in the hook before the master, in LUFS. It sets the balance.
 mix:
   hall_seconds: 3.4
-  lufs: { kick: -16, snare: -17.5, hats: -27, percussion: -30, "808": -15, pad: -24, atmosphere: -31, melody: -21 }
+  lufs: { kick: -16, snare: -17.5, hats: -27, percussion: -30, "808": -15, pad: -24, atmosphere: -31, melody: -21, strings: -26 }
 
 sections:
   intro: { bars: 8, tracks: [hats, pad, atmosphere, melody], hats_from_bar: 4, filter: opens }
@@ -273,6 +274,47 @@ sections:
       - { bar: 7, step: 8, steps: 8, tracks: [kick, "808"] }
       - { bar: 11, step: 0, steps: 16, tracks: [hats] }
   outro: { bars: 8, tracks: [kick, snare, hats, "808", pad, atmosphere, melody], drums_until_bar: 4, filter: closes }
+  # Only the longer songs use these.
+  verse_b: # Without the bed under it, percussion early, a bar where the low end stops.
+    bars: 16
+    tracks: [kick, snare, hats, percussion, "808", atmosphere, melody]
+    voice_room: true
+    answer_bars: [3, 11]
+    percussion_from_bar: 2
+    breathe_bars: 8
+    beats_from: 10
+    gaps:
+      - { bar: 3, step: 0, steps: 16, tracks: ["808"] }
+      - { bar: 8, step: 0, steps: 16, tracks: [kick, "808"] }
+      - { bar: 15, step: 0, steps: 8, tracks: [hats] }
+  verse_c: # Starts without hats and without percussion.
+    bars: 16
+    tracks: [kick, snare, hats, "808", atmosphere, melody]
+    voice_room: true
+    answer_bars: [7]
+    hats_from_bar: 4
+    breathe_bars: 4
+    beats_from: 20
+    gaps:
+      - { bar: 9, step: 0, steps: 32, tracks: [kick] }
+      - { bar: 13, step: 8, steps: 8, tracks: [kick, snare, "808"] }
+  hook_open: # The hook with other turns, rolls and 808 notes, with low strings.
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings]
+    beats_from: 30
+    gaps:
+      - { bar: 3, step: 12, steps: 4, tracks: [hats, "808"] }
+  hook_bare: # The hook that comes back without the kick for four bars.
+    bars: 8
+    tracks: [kick, snare, hats, percussion, "808", pad, atmosphere, melody, strings]
+    like_hook: true
+    gaps:
+      - { bar: 0, step: 0, steps: 64, tracks: [kick, percussion] }
+  break: # No kick, snare or 808: the music alone, opening up.
+    bars: 8
+    tracks: [hats, pad, atmosphere, melody, strings]
+    hats_from_bar: 4
+    filter: opens
 
 arrangement:
   - { section: intro, end: [riser, reverse, swell] }
@@ -282,3 +324,33 @@ arrangement:
   - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
   - { section: hook, start: [impact, crash], end: [fill, reverse] }
   - { section: outro, start: [crash] }
+
+# Longer songs: the same seed and material, with other layers, drum details and transitions on the repeats.
+longer:
+  3min:
+    - { section: intro, end: [riser, reverse, swell] }
+    - { section: hook, start: [impact, crash], end: [fill] }
+    - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: hook, start: [impact, crash], end: [fill, reverse] }
+    - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+    - { section: hook_open, start: [impact, crash], end: [stop] }
+    - { section: break, start: [boom], end: [riser, roll, swell] }
+    - { section: verse, start: [crash], end: [sweep, fill, swell] }
+    - { section: hook_bare, start: [boom], end: [riser, drop, reverse] }
+    - { section: hook, start: [impact, crash], end: [fill, reverse] }
+    - { section: outro, start: [crash] }
+  4min:
+    - { section: intro, end: [riser, reverse, swell] }
+    - { section: hook, start: [impact, crash], end: [fill] }
+    - { section: verse, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: hook, start: [impact, crash], end: [fill, reverse] }
+    - { section: verse_b, start: [boom], end: [riser, drop, roll] }
+    - { section: hook_open, start: [impact, crash], end: [stop] }
+    - { section: break, start: [boom], end: [riser, roll, swell] }
+    - { section: verse, start: [crash], end: [sweep, fill, swell] }
+    - { section: hook_bare, start: [boom], end: [fill, reverse] }
+    - { section: verse_c, start: [boom], end: [sweep, riser, drop, roll, swell] }
+    - { section: hook_open, start: [impact, crash], end: [fill, reverse] }
+    - { section: verse_b, start: [crash], end: [riser, drop, roll, swell] }
+    - { section: hook, start: [impact, crash], end: [fill, reverse] }
+    - { section: outro, start: [crash] }

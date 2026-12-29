@@ -55,7 +55,7 @@
       },
       "post" : {
         "tags" : [ "jobs" ],
-        "summary" : "Create a beat",
+        "summary" : "Make a song or a loop",
         "description" : "Returns at once. Follow the job with its event stream. A repeated Idempotency-Key with the same request returns the first job.",
         "operationId" : "create",
         "parameters" : [ {
@@ -88,7 +88,7 @@
             }
           },
           "400" : {
-            "description" : "Invalid request, unknown usul, tempo, kit or drums",
+            "description" : "Invalid request, unknown style or tempo",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -120,107 +120,10 @@
         }
       }
     },
-    "/api/v1/jobs/{id}/edits" : {
-      "post" : {
-        "tags" : [ "jobs" ],
-        "summary" : "Save an edited version of a beat as a new beat",
-        "description" : "The original does not change. The new job renders the given events, nothing is generated. Without a kit it keeps the one of the original. Repeats and limits work as for a new beat.",
-        "operationId" : "edit",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "name" : "Idempotency-Key",
-          "in" : "header",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/BeatEdit"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "202" : {
-            "description" : "Accepted. Location is the new job.",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JobView"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Events, sound controls or kit are not valid",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "There is no beat with this id",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409" : {
-            "description" : "The beat is not completed, or another model version made it",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422" : {
-            "description" : "Idempotency-Key used with another request",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429" : {
-            "description" : "Too many active jobs",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/usuls" : {
+    "/api/v1/styles" : {
       "get" : {
-        "tags" : [ "usuls" ],
-        "summary" : "List the playable usul templates",
-        "description" : "The patterns come from published sources. verifiedByMusician says whether a musician has checked the template.",
+        "tags" : [ "styles" ],
+        "summary" : "List the styles, with their tempo range",
         "operationId" : "list_1",
         "responses" : {
           "200" : {
@@ -230,102 +133,8 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/Usul"
+                    "$ref" : "#/components/schemas/Style"
                   }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/kits" : {
-      "get" : {
-        "tags" : [ "kits" ],
-        "summary" : "List the kits, with the default kit and the default mix preset",
-        "operationId" : "list_2",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/KitList"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/kits/{sha256}/kit.wav" : {
-      "get" : {
-        "tags" : [ "kits" ],
-        "summary" : "All sounds of a kit, one after another",
-        "operationId" : "sounds",
-        "parameters" : [ {
-          "name" : "sha256",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "audio/wav" : {
-                "schema" : {
-                  "type" : "string",
-                  "format" : "binary"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "No stored beat uses this kit",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/kits/{sha256}/kit.json" : {
-      "get" : {
-        "tags" : [ "kits" ],
-        "summary" : "Which sounds a kit has and where they are in kit.wav",
-        "operationId" : "description",
-        "parameters" : [ {
-          "name" : "sha256",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "object"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "No stored beat uses this kit",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
                 }
               }
             }
@@ -407,45 +216,6 @@
         }
       }
     },
-    "/api/v1/jobs/{id}/edit" : {
-      "get" : {
-        "tags" : [ "jobs" ],
-        "summary" : "Get the events and sound controls that were saved for an edited beat",
-        "description" : "Exists for a failed job too, so it can be sent again.",
-        "operationId" : "savedEdit",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "What was sent",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/BeatEdit"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "No such beat, or it was generated",
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/jobs/{id}/artifacts/{type}" : {
       "get" : {
         "tags" : [ "jobs" ],
@@ -466,7 +236,7 @@
           "required" : true,
           "schema" : {
             "type" : "string",
-            "enum" : [ "midi", "wav", "metadata" ]
+            "enum" : [ "midi", "wav", "loop", "stems", "metadata" ]
           }
         }, {
           "name" : "Range",
@@ -535,33 +305,26 @@
       "CreateJobRequest" : {
         "type" : "object",
         "properties" : {
-          "usulId" : {
+          "styleId" : {
             "type" : "string",
-            "example" : "roman-9-8-2223"
+            "example" : "dark-atmos-draft"
           },
-          "tempo" : {
-            "$ref" : "#/components/schemas/TempoInput"
+          "bpm" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quarter notes per minute, inside the range of the style.",
+            "example" : 144
           },
-          "density" : {
-            "type" : "number",
-            "format" : "double",
-            "default" : "0.5",
-            "maximum" : 1,
-            "minimum" : 0
+          "key" : {
+            "type" : "string",
+            "description" : "Tonic. The mode belongs to the style.",
+            "example" : "F#",
+            "pattern" : "C|C#|D|D#|E|F|F#|G|G#|A|A#|B"
           },
-          "variation" : {
-            "type" : "number",
-            "format" : "double",
-            "default" : "0.4",
-            "maximum" : 1,
-            "minimum" : 0
-          },
-          "groove" : {
-            "type" : "number",
-            "format" : "double",
-            "default" : "0.5",
-            "maximum" : 1,
-            "minimum" : 0
+          "length" : {
+            "type" : "string",
+            "default" : "2min",
+            "enum" : [ "loop", "2min", "3min", "4min" ]
           },
           "seed" : {
             "type" : "integer",
@@ -570,58 +333,16 @@
             "example" : 1,
             "maximum" : 4294967295,
             "minimum" : 0
-          },
-          "kit" : {
-            "type" : "string",
-            "description" : "One of the offered kits. The default is in the list of kits.",
-            "example" : "darbuka-deep"
-          },
-          "drums" : {
-            "$ref" : "#/components/schemas/DrumsInput",
-            "description" : "4/4 only. Without it the drum kit comes from the trap rules."
           }
         },
-        "required" : [ "tempo", "usulId" ]
-      },
-      "DrumSource" : {
-        "type" : "string",
-        "description" : "trap: rules. learned: a trained model",
-        "enum" : [ "trap", "learned" ]
-      },
-      "DrumsInput" : {
-        "type" : "object",
-        "properties" : {
-          "source" : {
-            "$ref" : "#/components/schemas/DrumSource"
-          },
-          "style" : {
-            "type" : "string",
-            "example" : "rock"
-          }
-        },
-        "required" : [ "source" ]
-      },
-      "TempoInput" : {
-        "type" : "object",
-        "properties" : {
-          "bpm" : {
-            "type" : "integer",
-            "format" : "int32",
-            "example" : 110,
-            "exclusiveMinimum" : 0
-          },
-          "unit" : {
-            "type" : "string",
-            "enum" : [ "quarter", "eighth" ]
-          }
-        },
-        "required" : [ "bpm", "unit" ]
+        "required" : [ "styleId" ]
       },
       "ArtifactView" : {
         "type" : "object",
         "properties" : {
           "type" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [ "midi", "wav", "loop", "stems", "metadata" ]
           },
           "url" : {
             "type" : "string"
@@ -638,21 +359,6 @@
           }
         },
         "required" : [ "contentType", "type", "url" ]
-      },
-      "DrumsView" : {
-        "type" : "object",
-        "properties" : {
-          "source" : {
-            "$ref" : "#/components/schemas/DrumSource"
-          },
-          "style" : {
-            "type" : "string"
-          },
-          "model" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "source" ]
       },
       "ErrorView" : {
         "type" : "object",
@@ -685,31 +391,27 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "styleId" : {
+            "type" : "string",
+            "description" : "Missing for a beat of the earlier usul studio."
+          },
           "usulId" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "Set only for a beat of the earlier usul studio."
           },
-          "verifiedByMusician" : {
-            "type" : "boolean",
-            "description" : "False: no musician has checked the pattern of this usul yet."
-          },
-          "tempo" : {
-            "$ref" : "#/components/schemas/Tempo"
-          },
-          "bars" : {
+          "bpm" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Missing until the song is completed, unless it was chosen."
           },
-          "density" : {
-            "type" : "number",
-            "format" : "double"
+          "key" : {
+            "type" : "string",
+            "description" : "Tonic. Missing until the song is completed, unless it was chosen."
           },
-          "variation" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "groove" : {
-            "type" : "number",
-            "format" : "double"
+          "length" : {
+            "type" : "string",
+            "description" : "Missing for a beat of the earlier usul studio.",
+            "enum" : [ "loop", "2min", "3min", "4min", null ]
           },
           "seed" : {
             "type" : "integer",
@@ -717,27 +419,6 @@
           },
           "modelVersion" : {
             "type" : "string"
-          },
-          "kit" : {
-            "type" : "string",
-            "description" : "Id of the kit. Older beats can have one that is no longer offered."
-          },
-          "mixPreset" : {
-            "type" : "string",
-            "description" : "Mix of the darbuka with trap drums. Missing if the beat has none."
-          },
-          "drums" : {
-            "$ref" : "#/components/schemas/DrumsView",
-            "description" : "Where the drum kit comes from. Missing for a rhythm without one."
-          },
-          "parentId" : {
-            "type" : "string",
-            "format" : "uuid",
-            "description" : "The beat that was edited. Missing for a generated beat."
-          },
-          "editable" : {
-            "type" : "boolean",
-            "description" : "False: another model version made it, so an edit would sound different."
           },
           "createdAt" : {
             "type" : "string",
@@ -761,147 +442,29 @@
             }
           }
         },
-        "required" : [ "artifacts", "attempt", "bars", "createdAt", "density", "editable", "groove", "id", "kit", "modelVersion", "seed", "state", "tempo", "updatedAt", "usulId", "variation", "verifiedByMusician", "version" ]
+        "required" : [ "artifacts", "attempt", "createdAt", "id", "modelVersion", "seed", "state", "updatedAt", "version" ]
       },
-      "Tempo" : {
+      "Style" : {
         "type" : "object",
         "properties" : {
-          "bpm" : {
-            "type" : "integer",
-            "format" : "int32"
+          "id" : {
+            "type" : "string"
           },
-          "unit" : {
-            "type" : "string",
-            "enum" : [ "quarter", "eighth" ]
+          "name" : {
+            "type" : "string"
+          },
+          "tempo" : {
+            "$ref" : "#/components/schemas/TempoRange"
+          },
+          "mode" : {
+            "type" : "string"
           }
         },
-        "required" : [ "bpm", "unit" ]
-      },
-      "BeatEdit" : {
-        "type" : "object",
-        "properties" : {
-          "events" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/BeatEvent"
-            },
-            "maxItems" : 1024,
-            "minItems" : 1
-          },
-          "mix" : {
-            "$ref" : "#/components/schemas/BeatMix"
-          },
-          "kit" : {
-            "type" : [ "string", "null" ],
-            "description" : "One of the offered kits. Without it the beat keeps its kit."
-          }
-        },
-        "required" : [ "events", "mix" ]
-      },
-      "BeatEvent" : {
-        "type" : "object",
-        "description" : "One stroke. It sounds at gridTick + offset.",
-        "properties" : {
-          "gridTick" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Place on the grid, a multiple of 20. A quarter note has 480 ticks, so 16th notes are 120 ticks apart.",
-            "example" : 480,
-            "maximum" : 17260,
-            "minimum" : 0
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Timing away from the grid",
-            "example" : 0,
-            "maximum" : 59,
-            "minimum" : -59
-          },
-          "stroke" : {
-            "$ref" : "#/components/schemas/Stroke"
-          },
-          "role" : {
-            "$ref" : "#/components/schemas/Role"
-          },
-          "velocity" : {
-            "type" : "integer",
-            "format" : "int32",
-            "example" : 100,
-            "maximum" : 127,
-            "minimum" : 1
-          }
-        },
-        "required" : [ "gridTick", "offset", "role", "stroke", "velocity" ]
-      },
-      "BeatMix" : {
-        "type" : "object",
-        "description" : "Sound controls. Strokes that are not listed are neutral.",
-        "properties" : {
-          "darbukaSemitones" : {
-            "type" : "number",
-            "format" : "double",
-            "description" : "Tuning of the whole darbuka, in half steps",
-            "example" : 0,
-            "maximum" : 6,
-            "minimum" : -6
-          },
-          "strokes" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/StrokeMix"
-            },
-            "maxItems" : 8,
-            "minItems" : 0
-          }
-        },
-        "required" : [ "darbukaSemitones", "strokes" ]
-      },
-      "Role" : {
-        "type" : "string",
-        "description" : "user: added by a person",
-        "enum" : [ "anchor", "optional", "fill", "user" ]
-      },
-      "Stroke" : {
-        "type" : "string",
-        "enum" : [ "dum", "tek", "ka", "kick", "snare", "clap", "closed_hat", "open_hat" ]
-      },
-      "StrokeMix" : {
-        "type" : "object",
-        "properties" : {
-          "stroke" : {
-            "$ref" : "#/components/schemas/Stroke"
-          },
-          "gainDb" : {
-            "type" : "number",
-            "format" : "double",
-            "description" : "Added to the level of the kit, in half steps",
-            "example" : 0,
-            "maximum" : 6,
-            "minimum" : -24
-          },
-          "semitones" : {
-            "type" : "number",
-            "format" : "double",
-            "description" : "Tuning, in half steps",
-            "example" : 0,
-            "maximum" : 6,
-            "minimum" : -6
-          },
-          "muted" : {
-            "type" : "boolean",
-            "description" : "Left out of the MIDI and the WAV file"
-          }
-        },
-        "required" : [ "gainDb", "muted", "semitones", "stroke" ]
+        "required" : [ "id", "mode", "name", "tempo" ]
       },
       "TempoRange" : {
         "type" : "object",
         "properties" : {
-          "unit" : {
-            "type" : "string",
-            "enum" : [ "quarter", "eighth" ]
-          },
           "min" : {
             "type" : "integer",
             "format" : "int32"
@@ -911,154 +474,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "max", "min", "unit" ]
-      },
-      "Usul" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "version" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "meter" : {
-            "type" : "string"
-          },
-          "grouping" : {
-            "type" : "array",
-            "items" : {
-              "type" : "integer",
-              "format" : "int32"
-            }
-          },
-          "tempo" : {
-            "$ref" : "#/components/schemas/TempoRange"
-          },
-          "verifiedByMusician" : {
-            "type" : "boolean"
-          },
-          "drumStyles" : {
-            "type" : "array",
-            "description" : "Styles of the learned drums. Empty for a rhythm without a drum kit, which only 4/4 has.",
-            "items" : {
-              "type" : "string"
-            }
-          }
-        },
-        "required" : [ "drumStyles", "grouping", "id", "meter", "name", "tempo", "verifiedByMusician", "version" ]
-      },
-      "KitList" : {
-        "type" : "object",
-        "properties" : {
-          "defaultKit" : {
-            "type" : "string"
-          },
-          "defaultPreset" : {
-            "$ref" : "#/components/schemas/MixPreset"
-          },
-          "kits" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/KitView"
-            }
-          }
-        },
-        "required" : [ "defaultKit", "defaultPreset", "kits" ]
-      },
-      "KitView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string"
-          },
-          "offered" : {
-            "type" : "boolean",
-            "description" : "False: only for older beats."
-          },
-          "presets" : {
-            "type" : "boolean",
-            "description" : "Beats with trap drums get a mix preset."
-          },
-          "sha256" : {
-            "type" : "string",
-            "description" : "Address of its files. Missing until a worker has stored the kit."
-          }
-        },
-        "required" : [ "id", "offered", "presets" ]
-      },
-      "MixPreset" : {
-        "type" : "object",
-        "description" : "Mix of a darbuka with trap drums. Strokes that are not listed are neutral. The sound controls of a beat are added to it.",
-        "properties" : {
-          "id" : {
-            "type" : "string"
-          },
-          "darbukaSemitones" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "strokes" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/PresetStroke"
-            }
-          }
-        },
-        "required" : [ "darbukaSemitones", "id", "strokes" ]
-      },
-      "PresetStroke" : {
-        "type" : "object",
-        "properties" : {
-          "stroke" : {
-            "type" : "string"
-          },
-          "gainDb" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "shelf" : {
-            "$ref" : "#/components/schemas/Shelf"
-          },
-          "tail" : {
-            "$ref" : "#/components/schemas/Tail"
-          }
-        },
-        "required" : [ "gainDb", "stroke" ]
-      },
-      "Shelf" : {
-        "type" : "object",
-        "description" : "High frequencies change by gainDb, by half of it at hz.",
-        "properties" : {
-          "hz" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "gainDb" : {
-            "type" : "number",
-            "format" : "double"
-          }
-        },
-        "required" : [ "gainDb", "hz" ]
-      },
-      "Tail" : {
-        "type" : "object",
-        "description" : "After holdMs the sound fades out faster, by a factor of e in every decayMs.",
-        "properties" : {
-          "holdMs" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "decayMs" : {
-            "type" : "number",
-            "format" : "double"
-          }
-        },
-        "required" : [ "decayMs", "holdMs" ]
+        "required" : [ "max", "min" ]
       },
       "JobPage" : {
         "type" : "object",

@@ -1,203 +1,150 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { BeatRequest } from '../api/beatApi.ts'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { Job, Length, SongRequest } from '../api/beatApi.ts'
 import { ApiError } from '../api/errors.ts'
-import { useCreateBeat, useJob, useKits, useRetry, useUsuls } from '../api/queries.ts'
-import { LoopPlayer } from '../audio/loopPlayer.ts'
-import { BARS } from '../beat/pattern.ts'
-import { createTimeline, parseMeter } from '../beat/timeline.ts'
+import { LENGTHS } from '../api/limits.ts'
+import { useCreateSong, useRetry, useStyles } from '../api/queries.ts'
+import { Player } from '../audio/player.ts'
 import { LANGUAGES, useLanguage, type Language } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
-import { DEFAULTS } from '../settings/defaults.ts'
-import {
-  initialSettings,
-  toRequest,
-  withJob,
-  withLockedSeed,
-  type InvalidField,
-  type Settings,
-} from '../settings/settings.ts'
-import { DrumHead } from './DrumHead.tsx'
-import { Editor } from './edit/Editor.tsx'
-import { Grid } from './Grid.tsx'
+import { formOf, initialForm, toRequest, type Form, type InvalidField } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
-import { OpenBeat } from './OpenBeat.tsx'
-import type { Clock } from './playhead.ts'
-import { RecentBeats } from './RecentBeats.tsx'
-import { SettingsPanel } from './SettingsPanel.tsx'
-import { Stage } from './Stage.tsx'
-import { StrokeKey } from './StrokeKey.tsx'
-import styles from './Studio.module.css'
 import { openBeat, usePlace } from './place.ts'
+import { RecentSongs } from './RecentSongs.tsx'
+import { SongForm } from './SongForm.tsx'
+import { SongView } from './SongView.tsx'
+import styles from './Studio.module.css'
 
-const SILENT: Clock = { running: false, read: () => null }
-
-/** Names of the API for the fields of the form. */
-const FIELDS: Record<string, InvalidField> = { 'tempo.bpm': 'bpm', seed: 'seed' }
+const VOLUME = 0.8
 
 function refusedFields(error: unknown): InvalidField[] {
   if (!(error instanceof ApiError)) return []
   if (error.code === 'TEMPO_OUT_OF_RANGE') return ['bpm']
-  return error.fields.flatMap((field) => FIELDS[field] ?? [])
+  return error.fields.filter((field) => field === 'bpm' || field === 'seed')
 }
 
-/** On a narrow screen the settings are far below the stage, where the answer appears. */
-function showStage() {
+/** On a narrow screen the settings are far below the song, where the answer appears. */
+function showSong() {
   window.scrollTo({ top: 0 })
 }
 
-export function Studio({ introduction }: { introduction?: ReactNode }) {
+type Props = { introduction?: ReactNode; lengths?: readonly Length[] }
+
+export function Studio({ introduction, lengths = LENGTHS }: Props) {
   const { t, language, setLanguage } = useLanguage()
   const retry = useRetry()
-  const usuls = useUsuls()
-  const kits = useKits().data
-  const { beatId, editing } = usePlace()
-  const job = useJob(beatId)
-  const [edited, setEdited] = useState<Settings | null>(null)
-  const create = useCreateBeat(openBeat)
-  const [volume, setVolume] = useState(DEFAULTS.volume)
+  const catalog = useStyles()
+  const { beatId } = usePlace()
+  const [edited, setForm] = useState<Form | null>(null)
+  const create = useCreateSong(openBeat)
+  const [volume, setVolume] = useState(VOLUME)
   const [player] = useState(() => {
-    const created = new LoopPlayer()
-    created.setVolume(DEFAULTS.volume)
+    const created = new Player()
+    created.setVolume(VOLUME)
     return created
   })
   useEffect(() => () => player.dispose(), [player])
 
-  const settings = edited ?? (usuls.data ? initialSettings(usuls.data) : null)
-  const usul = usuls.data?.find((each) => each.id === settings?.usulId)
-  const timeline = useMemo(
-    () => createTimeline(parseMeter(usul?.meter ?? '1/4'), usul?.grouping ?? [], BARS),
-    [usul],
-  )
+  const styleList = catalog.data
+  const form = edited ?? (styleList ? initialForm(styleList) : null)
 
-  function change(next: Settings) {
-    setEdited(next)
+  function change(next: Form) {
+    setForm(next)
     if (create.isError) create.reset()
   }
 
-  function make(request: BeatRequest) {
+  function make(request: SongRequest) {
     create.mutate({ request, key: crypto.randomUUID() })
-    showStage()
+    showSong()
+  }
+
+  function again(job: Job, sameSeed: boolean) {
+    const old = formOf(job, styleList ?? [])
+    if (old) make(toRequest(sameSeed ? old : { ...old, seed: '' }))
   }
 
   const notice = create.isError && (
     <Notice message={messageOf(create.error, t)}>
-      {/* The same key again, so a beat whose answer was lost is not made twice. */}
+      {/* The same key again, so a song whose answer was lost is not made twice. */}
       <button type="button" className="button" onClick={() => create.mutate(create.variables)}>
         {t.tryAgain}
       </button>
     </Notice>
   )
-  const isAway = !usuls.data && usuls.failureReason !== null
-  const changeVolume = (next: number) => {
-    setVolume(next)
-    player.setVolume(next)
-  }
-  const languages = (
-    <div className={styles.languages} role="group" aria-label={t.language}>
-      {(Object.keys(LANGUAGES) as Language[]).map((each) => (
-        <button
-          key={each}
-          type="button"
-          lang={each}
-          aria-pressed={each === language}
-          onClick={() => setLanguage(each)}
-        >
-          {LANGUAGES[each]}
-        </button>
-      ))}
-    </div>
-  )
-
-  const beatUsul = usuls.data?.find((each) => each.id === job.data?.usulId)
-  if (editing && job.data?.state === 'COMPLETED' && beatUsul) {
-    return (
-      <div className={styles.editing}>
-        {languages}
-        <Editor
-          key={job.data.id}
-          job={job.data}
-          usul={beatUsul}
-          kits={kits}
-          player={player}
-          volume={volume}
-          onVolume={changeVolume}
-        />
-      </div>
-    )
-  }
 
   return (
     <div className={styles.studio}>
-      {languages}
+      {/* Out of the flow, so it takes no cell of the grid. */}
+      <header className={styles.top}>
+        <div className={styles.languages} role="group" aria-label={t.language}>
+          {(Object.keys(LANGUAGES) as Language[]).map((each) => (
+            <button
+              key={each}
+              type="button"
+              lang={each}
+              aria-pressed={each === language}
+              onClick={() => setLanguage(each)}
+            >
+              {LANGUAGES[each]}
+            </button>
+          ))}
+        </div>
+      </header>
 
       <main className={styles.main}>
-        {beatId && usuls.data ? (
-          <OpenBeat
+        {beatId && styleList ? (
+          <SongView
             key={beatId}
             id={beatId}
-            job={job}
-            usuls={usuls.data}
-            kits={kits}
+            catalog={styleList}
             player={player}
             volume={volume}
-            onVolume={changeVolume}
+            onVolume={(next) => {
+              setVolume(next)
+              player.setVolume(next)
+            }}
             notice={notice}
             busy={create.isPending}
-            onMake={make}
-            lockedSeed={settings?.seedLocked ? settings.seed : null}
-            onLockSeed={(seed) => settings && change(withLockedSeed(settings, seed))}
+            onAgain={again}
+            onReuse={change}
+            formOf={(job) => formOf(job, styleList)}
           />
         ) : (
-          <>
-            <Stage
-              usul={usul}
-              drum={
-                <DrumHead
-                  timeline={timeline}
-                  label={usul ? t.drum(usul.meter, usul.grouping.join('+')) : t.loading}
-                  clock={SILENT}
-                />
-              }
-            >
-              {isAway ? (
-                <Notice message={messageOf(usuls.failureReason, t)}>
-                  <button type="button" className="button" onClick={() => retry(['usuls'])}>
-                    {t.tryAgain}
-                  </button>
-                </Notice>
-              ) : (
-                notice || (usuls.data ? <StrokeKey /> : <p role="status">{t.loading}</p>)
-              )}
-            </Stage>
-            <div className={styles.emptyGrid}>
-              <Grid timeline={timeline} notes={[]} clock={SILENT} startBar={0} />
-            </div>
-          </>
+          <section className={styles.start}>
+            <h1>{t.title}</h1>
+            {!styleList && catalog.failureReason ? (
+              <Notice message={messageOf(catalog.failureReason, t)}>
+                <button type="button" className="button" onClick={() => retry(['styles'])}>
+                  {t.tryAgain}
+                </button>
+              </Notice>
+            ) : (
+              notice || <p role={styleList ? undefined : 'status'}>{styleList ? t.empty : t.loading}</p>
+            )}
+            <p className="small-print">{t.unheard}</p>
+          </section>
         )}
       </main>
 
       <aside className={styles.side} aria-label={t.settings}>
         {introduction}
-        {usuls.data && settings && (
+        {styleList && form && (
           <>
-            <SettingsPanel
-              usuls={usuls.data}
-              settings={settings}
-              kits={kits}
-              onChange={change}
+            <SongForm
+              catalog={styleList}
+              lengths={lengths}
+              form={form}
               refused={refusedFields(create.error)}
               busy={create.isPending}
-              openUsul={beatUsul}
-              onSubmit={() => make(toRequest(settings, usul!))}
+              onChange={change}
+              onSubmit={() => make(toRequest(form))}
             />
-            <RecentBeats
-              usuls={usuls.data}
+            <RecentSongs
+              catalog={styleList}
               openId={beatId}
               onOpen={(id) => {
                 openBeat(id)
-                showStage()
+                showSong()
               }}
-              onReuse={(job) => change(withJob(settings, job, kits))}
             />
           </>
         )}

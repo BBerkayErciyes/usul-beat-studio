@@ -1,4 +1,4 @@
-import type { PlayerState } from '../audio/loopPlayer.ts'
+import type { PlayerState } from '../audio/player.ts'
 import { useTexts } from '../i18n/language.ts'
 import styles from './PlayButton.module.css'
 

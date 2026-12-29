@@ -9,6 +9,7 @@ containers or the data of the normal project. See docs/design/phase-3-jobs.md fo
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import socket
@@ -16,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from base64 import b64encode
 from pathlib import Path
 from urllib.error import HTTPError
@@ -23,7 +25,8 @@ from urllib.request import Request, urlopen
 from uuid import UUID, uuid4, uuid5
 
 ROOT = Path(__file__).resolve().parents[1]
-SLOW_SEED, DEADLY_SEED = 1001, 1002  # See faulty_worker.py.
+SLOW_SEED, DEADLY_SEED, QUICK_SEEDS = 1001, 1002, 2000  # See faulty_worker.py.
+REQUESTED = "beat.job.requested.v5"
 MAX_ATTEMPTS = 5
 
 
@@ -75,7 +78,7 @@ class Stack:
             return response.status, response.headers, response.read()
 
     def create(self, seed: int | None = 1, **changes) -> dict:
-        body = {"usulId": "roman-9-8-2223", "tempo": {"bpm": 110, "unit": "quarter"}} | changes
+        body = {"styleId": "dark-atmos-draft", "length": "loop"} | changes
         if seed is not None:
             body["seed"] = seed
         status, headers, content = self.request("/jobs", body)
@@ -106,7 +109,7 @@ class Stack:
         with urlopen(request, timeout=10) as response:
             expect(json.loads(response.read())["routed"], f"{routing_key} is in the queue")
 
-    def follow(self, job_id: str, timeout: float = 90) -> list[dict]:
+    def follow(self, job_id: str, timeout: float = 400) -> list[dict]:
         """Reads the event stream until the server closes it."""
         events = []
         deadline = time.monotonic() + timeout
@@ -146,36 +149,43 @@ def handled_once(stack: Stack, job_id: str, event: str) -> bool:
     return stack.sql(f"SELECT count(*) FROM inbox WHERE message_id = '{uuid5(UUID(job_id), event)}'") == "1"
 
 
-def run_command_line(job: dict, directory: str) -> bytes:
-    """The MIDI of this job from the command line. One directory can serve many calls."""
+def midi_of_this_computer(job: dict) -> str:
+    """The checksum of the MIDI file that the worker's code gives outside the container."""
+    program = (
+        "import hashlib, json, sys\n"
+        "from usul_worker.beat.arrange import compose\n"
+        "from usul_worker.song_job import KEYS\n"
+        "from usul_worker.song_midi import write_midi\n"
+        "from usul_worker.style_file import load_style\n"
+        "job = json.loads(sys.argv[1])\n"
+        "song = compose(load_style(job['styleId']), job['seed'], job['length'],\n"
+        "               bpm=job['bpm'], tonic=KEYS.index(job['key']))\n"
+        "print(hashlib.sha256(write_midi(song.flat())).hexdigest())\n"
+    )
     uv = ["uv"] if subprocess.run("uv --version", shell=True, capture_output=True).returncode == 0 else None
-    command = [*(uv or [sys.executable, "-m", "uv"]), "run", "--locked", "--no-dev", "usul-beat", "generate"]
-    command += [
-        "--usul",
-        job["usulId"],
-        "--tempo",
-        str(job["tempo"]["bpm"]),
-        "--tempo-unit",
-        job["tempo"]["unit"],
-    ]
-    for name in ("density", "variation", "groove", "seed"):
-        command += [f"--{name}", str(job[name])]
-    if job.get("drums", {}).get("source") == "learned":
-        command += ["--drums", "learned", "--drum-style", job["drums"]["style"]]
-    command += ["--out", directory, "--name", "beat"]
+    command = [*(uv or [sys.executable, "-m", "uv"]), "run", "--locked", "--no-dev", "python", "-c"]
     # An own environment, so that the developer's one keeps its packages.
-    env = os.environ | {"UV_PROJECT_ENVIRONMENT": str(Path(directory, "venv"))}
-    subprocess.run(command, cwd=ROOT / "worker", env=env, check=True, capture_output=True)
-    return Path(directory, "beat.mid").read_bytes()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
+        env = os.environ | {"UV_PROJECT_ENVIRONMENT": str(Path(directory, "venv"))}
+        result = subprocess.run(
+            [*command, program, json.dumps(job)],
+            cwd=ROOT / "worker",
+            env=env,
+            check=True,
+            capture_output=True,
+            encoding="utf-8",
+        )
+    return result.stdout.strip()
 
 
 def happy(stack: Stack) -> str:
-    """POST, SSE until COMPLETED, downloads, and the same MIDI from the command line."""
-    usuls = json.loads(stack.request("/usuls")[2])
-    expect(all(usul["verifiedByMusician"] is False for usul in usuls), "the review status is visible")
+    """POST, SSE until COMPLETED, downloads, and the same MIDI from the code outside the container."""
+    styles = [style["id"] for style in json.loads(stack.request("/styles")[2])]
+    expect(len(styles) == 3, f"three styles, not {styles}")
     requests = [
-        {"seed": 42, "density": 0.7},
-        {"seed": None, "tempo": {"bpm": 221, "unit": "eighth"}},
+        {"seed": 42, "bpm": 144, "key": "F#"},
+        # Tempo and key left to the seed. A seed below QUICK_SEEDS, so that it is rendered.
+        {"seed": 7, "styleId": "hard-weight-draft", "length": "2min"},
     ]
     for request in requests:
         job = stack.create(**request)
@@ -184,8 +194,9 @@ def happy(stack: Stack) -> str:
         versions = [event["version"] for event in events]
         expect(versions == sorted(set(versions)), "events arrive in order")
 
+        done = events[-1]
         files = {}
-        for artifact in events[-1]["artifacts"]:
+        for artifact in done["artifacts"]:
             _status, headers, content = stack.request(f"/jobs/{job['id']}/artifacts/{artifact['type']}")
             expect(headers["Content-Type"] == artifact["contentType"], "content type")
             expect("attachment" in headers["Content-Disposition"], "file name")
@@ -193,51 +204,22 @@ def happy(stack: Stack) -> str:
                 expect(hashlib.sha256(content).hexdigest() == artifact["sha256"], "checksum")
                 expect(len(content) == artifact["sizeBytes"], "size")
             files[artifact["type"]] = content
+        song = done["length"] != "loop"
+        wanted = {"midi", "wav", "stems", "metadata"} | ({"loop"} if song else set())
+        expect(set(files) == wanted, f"files {sorted(files)}")
         expect(files["midi"][:4] == b"MThd" and files["wav"][:4] == b"RIFF", "file formats")
-        expect(json.loads(files["metadata"])["parameters"]["seed"] == job["seed"], "metadata has the seed")
+        metadata = json.loads(files["metadata"])
+        made = (metadata["seed"], metadata["bpm"], metadata["key"])
+        expect(made == (job["seed"], done["bpm"], done["key"]), "beat.json")
+        with zipfile.ZipFile(io.BytesIO(files["stems"])) as stems:
+            expect(len(stems.namelist()) == len(metadata["stems"]) > 3, f"stems {stems.namelist()}")
         status, _headers, part = stack.request(
             f"/jobs/{job['id']}/artifacts/wav", headers={"Range": "bytes=100-199"}
         )
         expect(status == 206 and part == files["wav"][100:200], "range request")
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
-            expect(run_command_line(events[-1], directory) == files["midi"], "same MIDI as the command line")
-    return f"{len(requests)} jobs, MIDI equal to the command line"
-
-
-def learned_drums(stack: Stack) -> str:
-    """50 beats with learned drums: the worker and the command line of this computer give the same MIDI."""
-    styles = next(
-        usul["drumStyles"]
-        for usul in json.loads(stack.request("/usuls")[2])
-        if usul["id"] == "darbuka-4-4-maqsum"
-    )
-    jobs = []
-    for index in range(50):
-        jobs.append(
-            stack.create(
-                (index * 85_899_345) % 2**32,
-                usulId="darbuka-4-4-maqsum",
-                tempo={"bpm": 60 + index * 2, "unit": "quarter"},
-                density=index % 11 / 10,
-                variation=index % 7 / 6,
-                groove=index % 5 / 4,
-                drums={"source": "learned", "style": styles[index % len(styles)]},
-            )
-        )
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
-        for job in jobs:
-            done = stack.follow(job["id"], 600)[-1]
-            expect(done["state"] == "COMPLETED", f"job is completed, not {done}")
-            midi = stack.request(f"/jobs/{job['id']}/artifacts/midi")[2]
-            expect(run_command_line(done, directory) == midi, f"same MIDI as the command line, {done}")
-        metadata = json.loads(stack.request(f"/jobs/{job['id']}/artifacts/metadata")[2])
-        expect(metadata["drums"] == done["drums"], f"drums in beat.json, {metadata['drums']}")
-    saved = json.loads(stack.request(f"/jobs/{job['id']}/edits", edit_of(stack, done))[2])
-    after = stack.follow(saved["id"])[-1]
-    expect(after["drums"] == done["drums"], "an edit keeps the drums")
-    for one, other in zip(done["artifacts"][:2], after["artifacts"][:2], strict=True):
-        expect(one["sha256"] == other["sha256"], f"same {one['type']} as the original")
-    return f"{len(jobs)} beats in {len(styles)} styles, MIDI equal to the command line"
+        midi = hashlib.sha256(files["midi"]).hexdigest()
+        expect(midi_of_this_computer(done) == midi, "same MIDI outside the container")
+    return f"{len(requests)} jobs, a loop and a song, MIDI equal outside the container"
 
 
 def broker_down(stack: Stack) -> str:
@@ -283,7 +265,7 @@ def duplicate(stack: Stack) -> str:
     before = stack.follow(job["id"])[-1]
     body = stack.sql(f"SELECT body FROM outbox WHERE job_id = '{job['id']}'")
     modified = stack.request(f"/jobs/{job['id']}/artifacts/wav")[1]["Last-Modified"]
-    stack.publish(job["id"], "beat.job.requested.v4", body)
+    stack.publish(job["id"], REQUESTED, body)
 
     def done() -> int:
         return sum("Done: completed" in line for line in stack.worker_log(job["id"]))
@@ -298,93 +280,6 @@ def duplicate(stack: Stack) -> str:
     return "2 deliveries, 1 render, 1 completed event, job unchanged"
 
 
-def edit(stack: Stack) -> str:
-    """An edited beat: the same files without a change, and the guarantees of every job."""
-    results = []
-    for changes in ({"seed": 5}, {"usulId": "darbuka-4-4-maqsum", "tempo": {"bpm": 95, "unit": "quarter"}}):
-        parent = stack.follow(stack.create(**changes)["id"])[-1]
-        body = edit_of(stack, parent)
-        path, key = f"/jobs/{parent['id']}/edits", {"Idempotency-Key": str(uuid4())}
-        child = json.loads(stack.request(path, body, key)[2])
-        again = json.loads(stack.request(path, body, key)[2])
-        expect(child["id"] == again["id"] and child["parentId"] == parent["id"], "one new job with a parent")
-        events = stack.follow(child["id"])
-        expect(events[-1]["state"] == "COMPLETED", f"job is completed, not {states(events)}")
-        expect(not any(event["state"] == "GENERATING" for event in events), "nothing is generated")
-        for before, after in zip(parent["artifacts"][:2], events[-1]["artifacts"][:2], strict=True):
-            expect(before["sha256"] == after["sha256"], f"same {before['type']} as the original")
-        expect(stack.job(parent["id"]) == parent, "the original did not change")
-        results.append(len(body["events"]))
-
-    metadata = json.loads(stack.request(f"/jobs/{child['id']}/artifacts/metadata")[2])
-    kit = f"/kits/{metadata['kit']['sha256']}"
-    description = json.loads(stack.request(f"{kit}/kit.json")[2])
-    _status, headers, sounds = stack.request(f"{kit}/kit.wav")
-    expect(description["sha256"] == metadata["kit"]["sha256"] and sounds[:4] == b"RIFF", "kit of the beat")
-    expect("immutable" in headers["Cache-Control"], "the browser may keep the kit")
-
-    slow = stack.follow(stack.create(SLOW_SEED)["id"])[-1]
-    child = json.loads(stack.request(f"/jobs/{slow['id']}/edits", edit_of(stack, slow))[2])
-    wait_until(lambda: stack.job(child["id"])["state"] == "RENDERING", "edit is rendering")
-    stack.compose("exec", "-T", "worker", "python", "-c", KILL_WORKER, check=False)
-    events = stack.follow(child["id"])
-    expect(states(events)[-1] == "COMPLETED/2", f"second attempt, not {states(events)}")
-    expect(handled_once(stack, child["id"], "completed"), "one completed event")
-    return f"{results} events saved unchanged give equal files, killed render: {states(events)}"
-
-
-def edit_of(stack: Stack, job: dict) -> dict:
-    """The request that saves this beat without a change."""
-    metadata = json.loads(stack.request(f"/jobs/{job['id']}/artifacts/metadata")[2])
-    names = {"gridTick": "grid_tick"} | {name: name for name in ("offset", "stroke", "role", "velocity")}
-    return {
-        "events": [{name: event[key] for name, key in names.items()} for event in metadata["events"]],
-        "mix": {"darbukaSemitones": 0, "strokes": []},
-    }
-
-
-def kits(stack: Stack) -> str:
-    """Every kit, the mix preset, and a beat that was requested before there was a choice."""
-    listed = json.loads(stack.request("/kits")[2])
-    default, preset = listed["defaultKit"], listed["defaultPreset"]["id"]
-    trap = {"usulId": "darbuka-4-4-maqsum", "tempo": {"bpm": 95, "unit": "quarter"}}
-    offered = [kit for kit in listed["kits"] if kit["offered"]]
-    for kit in offered:
-        for changes, wanted in (({}, None), (trap, preset if kit["presets"] else None)):
-            job = stack.follow(stack.create(9, kit=kit["id"], **changes)["id"])[-1]
-            expect((job["kit"], job.get("mixPreset")) == (kit["id"], wanted), f"sound of {job['id']}")
-            metadata = json.loads(stack.request(f"/jobs/{job['id']}/artifacts/metadata")[2])
-            expect(metadata["kit"]["name"] == kit["id"], "kit in beat.json")
-            expect(metadata["kit"]["sha256"] == kit["sha256"], "the listed kit is the one that was used")
-            expect((metadata["preset"] or {}).get("id") == wanted, "preset in beat.json")
-    expect(stack.job(stack.create(9)["id"])["kit"] == default, "default kit")
-
-    # What a backend from before the kits has sent, for a job that the migration has filled in.
-    job = stack.create(9, **trap)
-    expect(stack.follow(job["id"])[-1]["state"] == "COMPLETED", "job is completed")
-    old = str(uuid4())
-    columns = (
-        "usul_id, tempo_bpm, tempo_unit, density, variation, groove, seed, model_version, request_hash, "
-        "created_at, updated_at"
-    )
-    stack.sql(
-        f"INSERT INTO job (id, state, kit, {columns}) "
-        f"SELECT '{old}', 'QUEUED', 'synth-basic', {columns} FROM job WHERE id = '{job['id']}'"
-    )
-    body = json.loads(stack.sql(f"SELECT body FROM outbox WHERE job_id = '{job['id']}'"))
-    del body["payload"]["kit"], body["payload"]["mixPreset"], body["payload"]["drums"]
-    body |= {"jobId": old, "messageId": str(uuid4()), "type": "beat.job.requested.v2"}
-    stack.publish(old, "beat.job.requested.v2", json.dumps(body))
-    before = stack.follow(old)[-1]
-    expect(before["state"] == "COMPLETED", f"old request is completed, not {before}")
-    expect(before["kit"] == "synth-basic" and "mixPreset" not in before, "old beat keeps its sound")
-    saved = json.loads(stack.request(f"/jobs/{old}/edits", edit_of(stack, before))[2])
-    after = stack.follow(saved["id"])[-1]
-    for one, other in zip(before["artifacts"][:2], after["artifacts"][:2], strict=True):
-        expect(one["sha256"] == other["sha256"], f"same {one['type']} as the old beat")
-    return f"{len(offered)} kits, preset {preset} only with trap drums, an old request gives the old sound"
-
-
 def storage_down(stack: Stack) -> str:
     """d) SeaweedFS is down for a while."""
     stack.compose("stop", "seaweedfs")
@@ -393,7 +288,7 @@ def storage_down(stack: Stack) -> str:
     def failures() -> int:
         return sum("WARNING" in line and "STORAGE_FAILED" in line for line in stack.worker_log(job["id"]))
 
-    wait_until(lambda: failures() >= 2, "two failed attempts")
+    wait_until(lambda: failures() >= 2, "two failed attempts", 180)
     stack.compose("start", "seaweedfs")
     events = stack.follow(job["id"])
     expect(events[-1]["state"] == "COMPLETED", f"job is completed, not {states(events)}")
@@ -419,7 +314,7 @@ def poison(stack: Stack) -> str:
 
 def hundred_jobs(stack: Stack) -> str:
     """The exit criterion of phase 3: no lost job and no duplicate while the worker is killed."""
-    jobs = [stack.create(seed)["id"] for seed in range(2000, 2100)]
+    jobs = [stack.create(seed)["id"] for seed in range(QUICK_SEEDS, QUICK_SEEDS + 100)]
     ids = ", ".join(f"'{job}'" for job in jobs)
     finished = f"SELECT count(*) FROM job WHERE state IN ('COMPLETED', 'FAILED') AND id IN ({ids})"
     kills, done_at_kill = 0, 0
@@ -476,12 +371,9 @@ def screenshots(stack: Stack) -> str:
 
 CASES = {
     "happy": happy,
-    "learned-drums": learned_drums,
     "broker-down": broker_down,
     "worker-killed": worker_killed,
     "duplicate": duplicate,
-    "edit": edit,
-    "kits": kits,
     "storage-down": storage_down,
     "poison": poison,
     "hundred-jobs": hundred_jobs,

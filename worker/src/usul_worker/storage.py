@@ -3,22 +3,21 @@
 import hashlib
 import json
 import logging
-from collections.abc import Mapping
+from pathlib import Path
 
 import boto3
+from boto3.exceptions import S3UploadFailedError
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from usul_worker.config import Settings
-from usul_worker.export import EncodedBeat
 from usul_worker.job import JobError
-from usul_worker.kit import Kit
-from usul_worker.kit_bundle import bundle
-from usul_worker.messages import StoredBeat, StoredFile
+from usul_worker.messages import StoredFile, StoredSong
+from usul_worker.song_job import SongFiles, sha256_of
 
 LOG = logging.getLogger(__name__)
 
-MIDI, WAV, METADATA = "audio/midi", "audio/wav", "application/json"
+MIDI, WAV, ZIP, METADATA = "audio/midi", "audio/wav", "application/zip", "application/json"
 MISSING = {"404", "NoSuchKey", "NoSuchBucket", "NotFound"}
 
 
@@ -44,14 +43,22 @@ class S3Store:
             ),
         )
 
-    def find(self, job_id: str) -> StoredBeat | None:
-        """The metadata file is written last. If it exists, the other two are complete."""
+    def find(self, job_id: str) -> StoredSong | None:
+        """beat.json is written last. If it exists, the other files are complete."""
         try:
-            response = self._s3.get_object(Bucket=self._bucket, Key=_key(job_id, "json"))
+            response = self._s3.get_object(Bucket=self._bucket, Key=_key(job_id, "beat.json"))
             metadata = json.loads(response["Body"].read())
-            return StoredBeat(
-                self._stored(_key(job_id, "mid"), MIDI, metadata["midi"]["sha256"]),
-                self._stored(_key(job_id, "wav"), WAV, metadata["wav"]["sha256"]),
+
+            def stored(name: str, content_type: str, field: str) -> StoredFile:
+                return self._stored(_key(job_id, name), content_type, metadata[field]["sha256"])
+
+            return StoredSong(
+                metadata["bpm"],
+                metadata["key"],
+                stored("beat.mid", MIDI, "midi"),
+                stored("beat.wav", WAV, "wav"),
+                None if metadata["loop"] is None else stored("loop.wav", WAV, "loop"),
+                stored("stems.zip", ZIP, "stems_zip"),
             )
         except ClientError as error:
             if error.response["Error"]["Code"] in MISSING:
@@ -63,42 +70,26 @@ class S3Store:
         except (BotoCoreError, OSError) as error:
             raise _unavailable(error) from error
 
-    def save(self, job_id: str, beat: EncodedBeat) -> StoredBeat:
+    def save(self, job_id: str, song: SongFiles) -> StoredSong:
+        assert song.stems is not None
         try:
-            midi = self._put(_key(job_id, "mid"), MIDI, beat.midi)
-            wav = self._put(_key(job_id, "wav"), WAV, beat.wav)
-            self._put(_key(job_id, "json"), METADATA, beat.metadata)
-        except (ClientError, BotoCoreError, OSError) as error:
+            midi = self._put(_key(job_id, "beat.mid"), MIDI, song.midi)
+            wav = self._put(_key(job_id, "beat.wav"), WAV, song.wav)
+            loop = None if song.loop is None else self._put(_key(job_id, "loop.wav"), WAV, song.loop)
+            stems = self._put_file(_key(job_id, "stems.zip"), ZIP, song.stems)
+            self._put(_key(job_id, "beat.json"), METADATA, song.metadata)
+        except (ClientError, BotoCoreError, S3UploadFailedError, OSError) as error:
             raise _unavailable(error) from error
-        return StoredBeat(midi, wav)
-
-    def keep_kit(self, kit: Kit) -> None:
-        """The description is written last, like the metadata of a beat."""
-        description = f"kits/{kit.sha256}/kit.json"
-        try:
-            try:
-                self._s3.head_object(Bucket=self._bucket, Key=description)
-            except ClientError as error:
-                if error.response["Error"]["Code"] not in MISSING:
-                    raise
-                files = bundle(kit)
-                self._put(f"kits/{kit.sha256}/kit.wav", WAV, files.wav)
-                self._put(description, METADATA, files.description)
-        except (ClientError, BotoCoreError, OSError) as error:
-            raise _unavailable(error) from error
-
-    def keep_kit_list(self, kits: Mapping[str, Kit]) -> None:
-        for kit in kits.values():
-            self.keep_kit(kit)
-        index = {"kits": {kit_id: kit.sha256 for kit_id, kit in kits.items()}}
-        try:
-            self._put("kits/index.json", METADATA, json.dumps(index, indent=2).encode())
-        except (ClientError, BotoCoreError, OSError) as error:
-            raise _unavailable(error) from error
+        return StoredSong(song.bpm, song.key, midi, wav, loop, stems)
 
     def _stored(self, key: str, content_type: str, sha256: str) -> StoredFile:
         size = self._s3.head_object(Bucket=self._bucket, Key=key)["ContentLength"]
         return StoredFile(key, content_type, size, sha256)
+
+    def _put_file(self, key: str, content_type: str, path: Path) -> StoredFile:
+        """For a file that can be large: read in pieces."""
+        self._s3.upload_file(str(path), self._bucket, key, ExtraArgs={"ContentType": content_type})
+        return StoredFile(key, content_type, path.stat().st_size, sha256_of(path))
 
     def _put(self, key: str, content_type: str, content: bytes) -> StoredFile:
         def put() -> None:
@@ -123,8 +114,8 @@ class S3Store:
                 raise
 
 
-def _key(job_id: str, extension: str) -> str:
-    return f"jobs/{job_id}/beat.{extension}"
+def _key(job_id: str, name: str) -> str:
+    return f"jobs/{job_id}/{name}"
 
 
 def _unavailable(error: Exception) -> JobError:

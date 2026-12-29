@@ -1,9 +1,5 @@
 package io.github.bberkayerciyes.usulbeat.job;
 
-import io.github.bberkayerciyes.usulbeat.catalog.LearnedDrums;
-import io.github.bberkayerciyes.usulbeat.catalog.Sound;
-import io.github.bberkayerciyes.usulbeat.catalog.Tempo;
-import io.github.bberkayerciyes.usulbeat.catalog.TempoUnit;
 import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent.StoredFile;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -38,76 +34,75 @@ class JobRepository {
   }
 
   void insert(Job job, String idempotencyKey, String requestHash) {
-    JobParameters parameters = job.parameters();
+    SongSettings song = job.song();
     jdbc.sql(
             """
-            INSERT INTO job (id, state, attempt, version, usul_id, tempo_bpm, tempo_unit, density,
-              variation, groove, seed, model_version, kit, mix_preset, parent_id, idempotency_key,
-              request_hash, created_at, updated_at, drum_style, drum_model)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO job (id, state, attempt, version, style_id, tempo_bpm, song_key, song_length,
+              seed, model_version, idempotency_key, request_hash, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """)
         .params(
             job.id(),
             job.state().name(),
             job.attempt(),
             job.version(),
-            parameters.usulId(),
-            parameters.tempo().bpm(),
-            parameters.tempo().unit().name(),
-            parameters.density(),
-            parameters.variation(),
-            parameters.groove(),
+            song.styleId(),
+            song.bpm(),
+            song.key(),
+            song.length().value(),
             job.seed(),
             job.modelVersion(),
-            job.sound().kit(),
-            job.sound().mixPreset(),
-            job.parentId(),
             idempotencyKey,
             requestHash,
             timestamp(job.createdAt()),
-            timestamp(job.updatedAt()),
-            job.drums() == null ? null : job.drums().style(),
-            job.drums() == null ? null : job.drums().model())
+            timestamp(job.updatedAt()))
         .update();
-  }
-
-  void insertEdit(UUID jobId, String content) {
-    jdbc.sql("INSERT INTO job_edit (job_id, content) VALUES (?, CAST(? AS jsonb))")
-        .params(jobId, content)
-        .update();
-  }
-
-  Optional<String> findEdit(UUID jobId) {
-    return jdbc.sql("SELECT content FROM job_edit WHERE job_id = ?")
-        .param(jobId)
-        .query(String.class)
-        .optional();
   }
 
   /** Saves what can change. Call it only with a job that was read with a lock. */
   void update(Job job) {
-    jdbc.sql(
-            """
-            UPDATE job SET state = ?, attempt = ?, version = ?, updated_at = ?, started_at = ?,
-              finished_at = ?, error_code = ?, error_detail = ?, midi_size = ?, midi_sha256 = ?,
-              wav_size = ?, wav_sha256 = ?
-            WHERE id = ?
-            """)
-        .params(
-            job.state().name(),
-            job.attempt(),
-            job.version(),
-            timestamp(job.updatedAt()),
-            timestamp(job.startedAt()),
-            timestamp(job.finishedAt()),
-            job.errorCode(),
-            job.errorDetail(),
-            job.midi() == null ? null : job.midi().size(),
-            job.midi() == null ? null : job.midi().sha256(),
-            job.wav() == null ? null : job.wav().size(),
-            job.wav() == null ? null : job.wav().sha256(),
-            job.id())
-        .update();
+    Job.Files files = job.files();
+    var statement =
+        jdbc.sql(
+                """
+                UPDATE job SET state = :state, attempt = :attempt, version = :version,
+                  updated_at = :updated, started_at = :started, finished_at = :finished,
+                  error_code = :code, error_detail = :detail, tempo_bpm = :bpm, song_key = :key,
+                  midi_size = :midiSize, midi_sha256 = :midiSha, wav_size = :wavSize,
+                  wav_sha256 = :wavSha, loop_size = :loopSize, loop_sha256 = :loopSha,
+                  stems_size = :stemsSize, stems_sha256 = :stemsSha
+                WHERE id = :id
+                """)
+            .param("state", job.state().name())
+            .param("attempt", job.attempt())
+            .param("version", job.version())
+            .param("updated", timestamp(job.updatedAt()))
+            .param("started", timestamp(job.startedAt()))
+            .param("finished", timestamp(job.finishedAt()))
+            .param("code", job.errorCode())
+            .param("detail", job.errorDetail())
+            .param("bpm", tempo(job))
+            .param("key", job.song() == null ? null : job.song().key())
+            .param("id", job.id());
+    statement = file(statement, "midi", files == null ? null : files.midi());
+    statement = file(statement, "wav", files == null ? null : files.wav());
+    statement = file(statement, "loop", files == null ? null : files.loop());
+    file(statement, "stems", files == null ? null : files.stems()).update();
+  }
+
+  /** Null while the seed has not chosen the tempo. A conditional expression would unbox it. */
+  private static Integer tempo(Job job) {
+    if (job.song() == null) {
+      return job.usul().bpm();
+    }
+    return job.song().bpm();
+  }
+
+  private static JdbcClient.StatementSpec file(
+      JdbcClient.StatementSpec statement, String name, StoredFile file) {
+    return statement
+        .param(name + "Size", file == null ? null : file.size())
+        .param(name + "Sha", file == null ? null : file.sha256());
   }
 
   Optional<Job> find(UUID id) {
@@ -184,35 +179,39 @@ class JobRepository {
   }
 
   private static Job map(ResultSet rs, int row) throws SQLException {
+    String styleId = rs.getString("style_id");
+    SongSettings song =
+        styleId == null
+            ? null
+            : new SongSettings(
+                styleId,
+                rs.getObject("tempo_bpm", Integer.class),
+                rs.getString("song_key"),
+                SongLength.of(rs.getString("song_length")));
+    UsulBeat usul =
+        styleId != null
+            ? null
+            : new UsulBeat(
+                rs.getString("usul_id"), rs.getInt("tempo_bpm"), rs.getString("tempo_unit"));
+    StoredFile midi = file(rs, "midi");
     return new Job(
         rs.getObject("id", UUID.class),
         JobState.valueOf(rs.getString("state")),
         rs.getInt("attempt"),
         rs.getLong("version"),
-        new JobParameters(
-            rs.getString("usul_id"),
-            new Tempo(rs.getInt("tempo_bpm"), TempoUnit.valueOf(rs.getString("tempo_unit"))),
-            rs.getDouble("density"),
-            rs.getDouble("variation"),
-            rs.getDouble("groove")),
-        new Sound(rs.getString("kit"), rs.getString("mix_preset")),
-        drums(rs),
+        song,
+        usul,
         rs.getLong("seed"),
         rs.getString("model_version"),
-        rs.getObject("parent_id", UUID.class),
         instant(rs, "created_at"),
         instant(rs, "updated_at"),
         instant(rs, "started_at"),
         instant(rs, "finished_at"),
         rs.getString("error_code"),
         rs.getString("error_detail"),
-        file(rs, "midi"),
-        file(rs, "wav"));
-  }
-
-  private static LearnedDrums drums(ResultSet rs) throws SQLException {
-    String style = rs.getString("drum_style");
-    return style == null ? null : new LearnedDrums(style, rs.getString("drum_model"));
+        midi == null
+            ? null
+            : new Job.Files(midi, file(rs, "wav"), file(rs, "loop"), file(rs, "stems")));
   }
 
   private static StoredFile file(ResultSet rs, String name) throws SQLException {

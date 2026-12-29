@@ -49,7 +49,7 @@ class ApplicationSmokeTest extends BackendTest {
         .expectStatus()
         .isOk()
         .expectBody()
-        .jsonPath("$.paths['/api/v1/usuls'].get")
+        .jsonPath("$.paths['/api/v1/styles'].get")
         .exists()
         .jsonPath("$.paths['/api/v1/jobs'].post.responses['202']")
         .exists()
@@ -57,8 +57,6 @@ class ApplicationSmokeTest extends BackendTest {
         .exists()
         .jsonPath("$.paths['/api/v1/jobs/{id}/artifacts/{type}'].get.responses['206']")
         .exists()
-        .jsonPath("$.components.schemas.TempoInput.properties.unit.enum[0]")
-        .isEqualTo("quarter")
         .jsonPath(
             "$.paths['/api/v1/jobs/{id}/artifacts/{type}'].get.parameters[?(@.name=='type')]"
                 + ".schema.enum[0]")

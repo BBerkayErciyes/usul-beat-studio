@@ -53,6 +53,9 @@ class ArtifactController {
     if (job.state() != JobState.COMPLETED) {
       throw ApiException.artifactNotReady(job.state());
     }
+    if (!type.isOf(job)) {
+      throw ApiException.noSuchArtifact();
+    }
 
     String key = type.key(id);
     ArtifactStorage.ObjectInfo file = storage.info(key);

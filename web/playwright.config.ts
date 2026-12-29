@@ -5,7 +5,7 @@ export default defineConfig({
   testDir: 'e2e',
   // The tests share one worker and one backend, and one of them stops the backend.
   workers: 1,
-  timeout: 60_000,
+  timeout: 90_000,
   expect: { timeout: 15_000 },
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
@@ -14,7 +14,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'studio', testMatch: /(studio|layout|edit|playing|sound|kits)\.spec\.ts/ },
+    { name: 'studio', testMatch: 'studio.spec.ts' },
     { name: 'screenshots', testMatch: 'screenshots.spec.ts' },
   ],
 })

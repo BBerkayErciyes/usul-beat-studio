@@ -1,19 +1,16 @@
 """One job from request to stored files. Knows neither the message broker nor the storage library."""
 
 import logging
-from collections.abc import Callable, Mapping
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
 from typing import Protocol
 
 from usul_worker import metrics
-from usul_worker.beat.learned import DrumModel
-from usul_worker.beat.model import GENERATOR_VERSION, Beat, MixPreset, ParameterError, Usul
-from usul_worker.beat.request import JobRequest, beat_of
-from usul_worker.catalog import CatalogError, catalog, service_drum_model
-from usul_worker.export import EncodedBeat, encode_beat
-from usul_worker.kit import Kit
-from usul_worker.messages import Event, StoredBeat, completed, progressed
-from usul_worker.sampler import Sampler
-from usul_worker.usul_template import UsulTemplateError, load_usul, playable_usuls
+from usul_worker.beat.style import Style
+from usul_worker.messages import Event, StoredSong, completed, progressed
+from usul_worker.song_job import SONG_VERSION, RequestError, SongFiles, SongRequest, check, make_song
+from usul_worker.style_file import OFFERED, load_style
 
 LOG = logging.getLogger(__name__)
 
@@ -27,91 +24,61 @@ class JobError(Exception):
         self.transient = transient
 
 
-class BeatStore(Protocol):
+class SongStore(Protocol):
     """Raises a transient JobError when the storage does not answer."""
 
-    def find(self, job_id: str) -> StoredBeat | None:
+    def find(self, job_id: str) -> StoredSong | None:
         """The files of a job that was already completed."""
         ...
 
-    def save(self, job_id: str, beat: EncodedBeat) -> StoredBeat: ...
+    def save(self, job_id: str, song: SongFiles) -> StoredSong: ...
 
-    def keep_kit(self, kit: Kit) -> None:
-        """Store the sounds for the browser unless they are there already."""
-        ...
 
-    def keep_kit_list(self, kits: Mapping[str, Kit]) -> None:
-        """Store all kits, and then which files belong to which id."""
-        ...
+Maker = Callable[[SongRequest, Style, Path], SongFiles]
 
 
 class JobProcessor:
-    def __init__(
-        self, store: BeatStore, sampler_for: Callable[[str], Sampler], publish: Callable[[Event], None]
-    ) -> None:
+    def __init__(self, store: SongStore, publish: Callable[[Event], None], maker: Maker = make_song) -> None:
         self._store = store
-        self._sampler_for = sampler_for
         self._publish = publish
+        self._make = maker
 
-    def process(self, request: JobRequest, attempt: int) -> None:
+    def process(self, request: SongRequest, attempt: int) -> None:
         """Returns after the broker has confirmed the completed event."""
         stored = self._store.find(request.job_id)
         if stored:
             LOG.info("Files exist already, sending the result again")
         else:
-            if request.edit is None:
-                self._publish(progressed(request.job_id, "GENERATING", attempt))
-            beat = self._beat(request)
+            self._publish(progressed(request.job_id, "GENERATING", attempt))
+            style = self._style(request)
             self._publish(progressed(request.job_id, "RENDERING", attempt))
-            sampler, encoded = self._render(beat, request.kit)
-            # Before the beat, so whoever can read a beat can also read the sounds it was made with.
-            self._store.keep_kit(sampler.kit)
-            stored = self._store.save(request.job_id, encoded)
+            with tempfile.TemporaryDirectory(prefix="song-") as directory:
+                files = self._render(request, style, Path(directory) / "stems.zip")
+                stored = self._store.save(request.job_id, files)
         self._publish(completed(request, stored))
 
     @staticmethod
-    def _beat(request: JobRequest) -> Beat:
-        if request.model_version != GENERATOR_VERSION:
-            raise JobError(
-                "INVALID_REQUEST", f"this worker is {GENERATOR_VERSION}, not the requested version"
-            )
-        if request.usul_id not in playable_usuls():
-            raise JobError("UNKNOWN_USUL", "no playable template with this id")
+    def _style(request: SongRequest) -> Style:
+        if request.model_version != SONG_VERSION:
+            raise JobError("INVALID_REQUEST", f"this worker is {SONG_VERSION}, not the requested version")
+        if request.style_id not in OFFERED:
+            raise JobError("INVALID_REQUEST", "there is no style with this id")
         try:
-            usul = load_usul(request.usul_id)
-            return beat_of(request, usul, _preset(usul, request), _drum_models(request))
-        except (ParameterError, CatalogError) as error:
+            style = load_style(request.style_id)
+            check(request, style)
+        except RequestError as error:
             raise JobError("INVALID_REQUEST", str(error)) from error
-        except UsulTemplateError as error:
-            raise JobError("GENERATION_FAILED", "the template is not valid") from error
         except (OSError, MemoryError) as error:
             raise JobError("INTERNAL_ERROR", "system error while generating", transient=True) from error
         except Exception as error:
-            raise JobError("GENERATION_FAILED", "the generator failed") from error
+            raise JobError("GENERATION_FAILED", "the style file is not valid") from error
+        return style
 
-    def _render(self, beat: Beat, kit: str) -> tuple[Sampler, EncodedBeat]:
+    def _render(self, request: SongRequest, style: Style, stems: Path) -> SongFiles:
         try:
-            sampler = self._sampler_for(kit)
             with metrics.RENDER_SECONDS.time():
-                return sampler, encode_beat(beat, sampler)
+                return self._make(request, style, stems)
         except (OSError, MemoryError) as error:
             raise JobError("INTERNAL_ERROR", "system error while rendering", transient=True) from error
         except Exception as error:
             raise JobError("RENDERING_FAILED", "the renderer failed") from error
-
-
-def _drum_models(request: JobRequest) -> dict[str, DrumModel]:
-    """The model that the request needs. An edited beat needs none, its events are there."""
-    if request.drums is None or request.edit is not None:
-        return {}
-    return {request.drums.model: service_drum_model(request.drums.model)}
-
-
-def _preset(usul: Usul, request: JobRequest) -> MixPreset | None:
-    if request.kit not in catalog().kits:
-        raise CatalogError("there is no kit with this id")
-    if request.mix_preset is None:
-        return None
-    if not catalog().allows(usul, request.kit):
-        raise CatalogError("this beat cannot have a mix preset")
-    return catalog().preset(request.mix_preset)

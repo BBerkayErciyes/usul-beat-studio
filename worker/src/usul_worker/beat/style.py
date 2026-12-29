@@ -73,6 +73,7 @@ class Section:
     other_groove: bool = False  # A beat switch: another groove with other sounds and another motif.
     gaps: tuple[Gap, ...] = ()
     like_hook: bool = False  # Plays the drums and 808 of the hook, not a variation of them.
+    beats_from: int = 0  # Sections with other numbers get other turns, rolls and 808 notes.
     # Movement in a verse: bars in which the motif answers quietly, the bar from which soft percussion plays,
     # and the number of bars in which the pads open and close once.
     answer_bars: tuple[int, ...] = ()
@@ -113,5 +114,6 @@ class Style:
     music: Mapping[str, Music]  # By colour.
     sections: Mapping[str, Section]
     arrangement: tuple[Entry, ...]
+    longer: Mapping[str, tuple[Entry, ...]]  # The arrangements \"3min\" and \"4min\".
     hall_seconds: float
     lufs: Mapping[str, float]  # Loudness of each stem in the hook: the balance.

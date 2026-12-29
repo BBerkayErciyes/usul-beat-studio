@@ -12,7 +12,7 @@ const wait = (seconds: number) => act(() => vi.advanceTimersByTime(seconds * 100
 
 test('explains a long wait in the queue, and starts to count again in the next state', () => {
   const { rerender } = render(<Progress job={job({ attempt: 0 })} connected />)
-  wait(9)
+  wait(29)
   expect(screen.queryByText(en.slow)).toBeNull()
   wait(2)
   expect(screen.getByText(en.slow)).toBeInTheDocument()
