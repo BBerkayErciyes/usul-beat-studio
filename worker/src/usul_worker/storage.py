@@ -58,7 +58,6 @@ class S3Store:
                 stored("beat.mid", MIDI, "midi"),
                 stored("beat.wav", WAV, "wav"),
                 None if metadata["loop"] is None else stored("loop.wav", WAV, "loop"),
-                stored("stems.zip", ZIP, "stems_zip"),
             )
         except ClientError as error:
             if error.response["Error"]["Code"] in MISSING:
@@ -71,16 +70,26 @@ class S3Store:
             raise _unavailable(error) from error
 
     def save(self, job_id: str, song: SongFiles) -> StoredSong:
-        assert song.stems is not None
         try:
             midi = self._put(_key(job_id, "beat.mid"), MIDI, song.midi)
             wav = self._put(_key(job_id, "beat.wav"), WAV, song.wav)
             loop = None if song.loop is None else self._put(_key(job_id, "loop.wav"), WAV, song.loop)
-            stems = self._put_file(_key(job_id, "stems.zip"), ZIP, song.stems)
             self._put(_key(job_id, "beat.json"), METADATA, song.metadata)
+        except (ClientError, BotoCoreError, OSError) as error:
+            raise _unavailable(error) from error
+        return StoredSong(song.bpm, song.key, midi, wav, loop)
+
+    def save_loop(self, job_id: str, loop: bytes) -> StoredFile:
+        try:
+            return self._put(_key(job_id, "loop.wav"), WAV, loop)
+        except (ClientError, BotoCoreError, OSError) as error:
+            raise _unavailable(error) from error
+
+    def save_stems(self, job_id: str, path: Path) -> StoredFile:
+        try:
+            return self._put_file(_key(job_id, "stems.zip"), ZIP, path)
         except (ClientError, BotoCoreError, S3UploadFailedError, OSError) as error:
             raise _unavailable(error) from error
-        return StoredSong(song.bpm, song.key, midi, wav, loop, stems)
 
     def _stored(self, key: str, content_type: str, sha256: str) -> StoredFile:
         size = self._s3.head_object(Bucket=self._bucket, Key=key)["ContentLength"]

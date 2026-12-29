@@ -46,10 +46,16 @@ enum ArtifactType {
     return "jobs/" + jobId + "/" + stored;
   }
 
-  /** Metadata always exists. A loop job has no second loop, and usul beats have neither. */
+  /**
+   * The loop of a song can be read before the song is completed. A loop job has no second loop, and
+   * a beat of the usul studio has neither loop nor stems.
+   */
   boolean isOf(Job job) {
+    if (job.files() == null || !job.filesState().available()) {
+      return false;
+    }
     return switch (this) {
-      case MIDI, WAV, METADATA -> true;
+      case MIDI, WAV, METADATA -> job.state() == JobState.COMPLETED;
       case LOOP -> job.files().loop() != null;
       case STEMS -> job.files().stems() != null;
     };

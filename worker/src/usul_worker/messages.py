@@ -9,14 +9,18 @@ from uuid import UUID, uuid5
 
 from jsonschema import Draft202012Validator
 
+from usul_worker.beat.choice import AUTO
 from usul_worker.config import REPO_ROOT
 from usul_worker.song_job import KEYS, SongRequest
 
 SCHEMA_DIR = REPO_ROOT / "contracts" / "schemas"
 
-REQUESTED = "beat.job.requested.v5"
+REQUESTED = "beat.job.requested.v6"
+STEMS_REQUESTED = "beat.stems.requested.v1"
 PROGRESSED = "beat.job.progressed.v1"
-COMPLETED = "beat.job.completed.v2"
+PREVIEWED = "beat.job.previewed.v1"
+COMPLETED = "beat.job.completed.v3"
+STEMS_FINISHED = "beat.stems.finished.v1"
 FAILED = "beat.job.failed.v1"
 
 
@@ -39,7 +43,6 @@ class StoredSong:
     midi: StoredFile
     wav: StoredFile
     loop: StoredFile | None  # None: the job was a loop, wav is it.
-    stems: StoredFile
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,10 +55,19 @@ class Event:
     body: bytes
 
 
-def read_request(body: bytes) -> SongRequest:
+@dataclass(frozen=True, slots=True)
+class StemsRequest:
+    """The stems of a song that exists already, by its recipe."""
+
+    song: SongRequest
+    message_id: str
+
+
+def read_request(body: bytes) -> SongRequest | StemsRequest:
     try:
         message = json.loads(body, parse_constant=_no_constant)
-        validator = _validator(REQUESTED)
+        wants_stems = isinstance(message, dict) and message.get("type") == STEMS_REQUESTED
+        validator = _validator(STEMS_REQUESTED if wants_stems else REQUESTED)
         problems = [f"{error.json_path}: {error.message}" for error in validator.iter_errors(message)]
     except (ValueError, OverflowError, RecursionError) as error:
         raise InvalidMessageError(f"not a JSON message: {error}") from error
@@ -63,7 +75,7 @@ def read_request(body: bytes) -> SongRequest:
         raise InvalidMessageError("; ".join(problems)[:1000])
 
     payload = message["payload"]
-    return SongRequest(
+    request = SongRequest(
         job_id=str(UUID(message["jobId"])),
         style_id=payload["styleId"],
         bpm=None if payload["bpm"] is None else int(payload["bpm"]),
@@ -71,11 +83,23 @@ def read_request(body: bytes) -> SongRequest:
         length=payload["length"],
         seed=int(payload["seed"]),
         model_version=payload["modelVersion"],
+        layers={layer: sound for layer, sound in payload["layers"].items() if sound != AUTO},
     )
+    return StemsRequest(request, str(UUID(message["messageId"]))) if wants_stems else request
 
 
 def progressed(job_id: str, state: str, attempt: int) -> Event:
     return _event(PROGRESSED, job_id, f"progressed:{attempt}:{state}", {"state": state, "attempt": attempt})
+
+
+def previewed(job_id: str, bpm: int, key: str, loop: StoredFile) -> Event:
+    return _event(PREVIEWED, job_id, "previewed", {"bpm": bpm, "key": key, "loop": _artifact(loop)})
+
+
+def stems_finished(request: StemsRequest, stems: StoredFile | None, code: str | None = None) -> Event:
+    """Stems can be asked for again after a failure, so the id depends on the request."""
+    payload = {"stems": None if stems is None else _artifact(stems), "errorCode": code}
+    return _event(STEMS_FINISHED, request.song.job_id, f"stems:{request.message_id}", payload)
 
 
 def completed(request: SongRequest, stored: StoredSong) -> Event:
@@ -88,7 +112,6 @@ def completed(request: SongRequest, stored: StoredSong) -> Event:
             "midi": _artifact(stored.midi),
             "wav": _artifact(stored.wav),
             "loop": None if stored.loop is None else _artifact(stored.loop),
-            "stems": _artifact(stored.stems),
         },
     }
     return _event(COMPLETED, request.job_id, "completed", payload)

@@ -10,6 +10,7 @@ record JobProperties(
     Duration queuedTimeout,
     Duration runningTimeout,
     Duration watchdogInterval,
+    Duration cleanupInterval,
     Duration metricsInterval,
     Duration streamHeartbeat,
     Duration streamMaxAge) {}

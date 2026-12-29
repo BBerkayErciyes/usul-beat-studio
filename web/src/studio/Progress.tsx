@@ -4,8 +4,8 @@ import { useTexts } from '../i18n/language.ts'
 import styles from './Progress.module.css'
 
 const STEPS = ['QUEUED', 'GENERATING', 'RENDERING'] as const
-// A song of some minutes and its stems take a while to render.
-const SLOW_SECONDS = { queued: 30, working: 360 }
+// A song of some minutes takes a while to render.
+const SLOW_SECONDS = { queued: 30, working: 180 }
 
 /** Where an unfinished job is. */
 export function Progress({ job, connected }: { job: Job; connected: boolean }) {
@@ -14,7 +14,7 @@ export function Progress({ job, connected }: { job: Job; connected: boolean }) {
   return (
     <div className={styles.progress}>
       <p role="status" className={styles.now}>
-        {t.states[job.state]}
+        {job.artifacts.length > 0 ? t.previewReady : t.states[job.state]}
       </p>
       <ol aria-hidden="true">
         {STEPS.map((step, index) => (

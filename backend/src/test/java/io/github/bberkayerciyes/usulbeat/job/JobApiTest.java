@@ -84,6 +84,11 @@ class JobApiTest extends BackendTest {
         "\"seed\": 7; \"seed\": 4294967296; INVALID_REQUEST",
         "\"seed\": 7; \"length\": \"5min\"; INVALID_REQUEST",
         "\"seed\": 7; \"bars\": 4; INVALID_REQUEST",
+        "\"seed\": 7; \"seed\": 7, \"layers\": {\"flute\": \"off\"}; UNKNOWN_LAYER",
+        "\"seed\": 7; \"seed\": 7, \"layers\": {\"kick\": \"snare-dry\"}; UNKNOWN_SOUND",
+        "\"seed\": 7; \"seed\": 7, \"layers\": {\"808\": \"weight\"}; UNKNOWN_SOUND",
+        "\"seed\": 7; \"seed\": 7, \"layers\": {\"kick\": null}; INVALID_REQUEST",
+        "\"seed\": 7; \"seed\": 7, \"layers\": \"off\"; INVALID_REQUEST",
         "}; ; INVALID_REQUEST"
       })
   void invalidRequestIsAProblemWithACode(String part, String replacement, String code) {
@@ -102,6 +107,35 @@ class JobApiTest extends BackendTest {
     assertThat(problem).doesNotContain("Exception", "java.", "bberkayerciyes", "tools.jackson");
     assertThat(count("job")).isZero();
     assertThat(count("outbox")).isZero();
+  }
+
+  @Test
+  void onlyLayersThatAreNotOnAutoAreKept() {
+    String chosen =
+        VALID.replace("}", ", \"layers\": {\"kick\": \"kick-boom\", \"pad\": \"auto\"}}");
+    var layers = job(createJob(chosen)).get("layers");
+    assertThat(layers.size()).isEqualTo(1);
+    assertThat(layers.get("kick").asString()).isEqualTo("kick-boom");
+
+    var request = json.readTree(receiveRequest().getBody()).get("payload").get("layers");
+    assertThat(request.size()).as("the message names every layer").isEqualTo(10);
+    assertThat(request.get("pad").asString()).isEqualTo("auto");
+  }
+
+  @Test
+  void aSongNeedsALayer() {
+    var all =
+        List.of("kick", "snare", "hats", "808", "pad", "atmosphere", "melody").stream()
+            .map(layer -> "\"" + layer + "\": \"off\"")
+            .collect(java.util.stream.Collectors.joining(", "));
+    String silent = VALID.replace("}", ", \"layers\": {" + all + "}}");
+    post(silent, null)
+        .expectStatus()
+        .isBadRequest()
+        .expectBody()
+        .jsonPath("$.code")
+        .isEqualTo("NOTHING_TO_PLAY");
+    post(silent.replace("}}", ", \"texture\": \"vinyl\"}}"), null).expectStatus().isAccepted();
   }
 
   @Test

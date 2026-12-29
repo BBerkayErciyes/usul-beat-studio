@@ -1,5 +1,6 @@
 """Worker settings, read from environment variables and then from the repository .env file."""
 
+import tempfile
 from pathlib import Path
 
 from pydantic import Field, SecretStr
@@ -24,8 +25,12 @@ class Settings(BaseSettings):
 
     # The backend makes the queue with the same number. See docs/adr/0008.
     job_max_attempts: int = Field(default=5, ge=1)
-    # Seconds. A job that takes longer hangs, so the process ends itself. A song of four minutes with its
-    # stems takes a few minutes.
+    # Processes that render beside each other. More need more memory, and above four they wait for it.
+    worker_processes: int = Field(default=4, ge=1, le=16)
+    # A cache of rendered instruments, see team.py. It can be deleted at any time.
+    worker_pieces_dir: Path = Path(tempfile.gettempdir()) / "usul-pieces"
+    worker_pieces_mb: int = Field(default=2000, ge=0)
+    # Seconds. A job that takes longer hangs, so the process ends itself.
     worker_job_timeout: float = 900
     # Seconds to finish the current job after SIGTERM. Must be shorter than the container's grace period.
     worker_shutdown_grace: float = 25

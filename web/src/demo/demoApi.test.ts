@@ -8,7 +8,7 @@ import type { MadeSong } from './protocol.ts'
 
 const DATA: DemoData = {
   modelVersion: 'song-v2',
-  styles: [{ id: 'dark', name: 'Dark', tempo: { min: 136, max: 152 }, mode: 'harmonic_minor' }],
+  styles: [{ id: 'dark', name: 'Dark', tempo: { min: 136, max: 152 }, mode: 'harmonic_minor', layers: [{ id: 'kick', sounds: ['kick-boom'] }, { id: 'pad', sounds: [] }] }],
   python: { path: 'pyodide/', bytes: 1 },
   core: 'core.zip',
 }
@@ -48,6 +48,14 @@ describe('the demo', () => {
     expect(job.artifacts.map(({ type }) => type)).toEqual(['midi', 'wav', 'loop', 'metadata'])
     expect(new TextDecoder().decode(await api.loadFile(job, 'loop'))).toBe('loop')
     expect(JSON.parse(make.mock.calls[0][0]).payload).toMatchObject({ bpm: null, key: null, seed: 7 })
+  })
+
+  test('sends every layer, and remembers the chosen ones', async () => {
+    const { api, make, store } = setUp()
+    const layers = { kick: 'kick-boom' }
+    const job = await finished(api, await api.createJob({ styleId: 'dark', length: 'loop', layers }, 'key'))
+    expect(JSON.parse(make.mock.calls[0][0]).payload.layers).toEqual({ kick: 'kick-boom', pad: 'auto' })
+    expect(await setUp(store).api.listJobs(5)).toMatchObject([{ id: job.id, layers }])
   })
 
   test('the same key never makes a second song', async () => {

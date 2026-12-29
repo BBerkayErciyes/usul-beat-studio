@@ -6,6 +6,7 @@ end is heard at the start. So the loop point needs no special handling. Buffers 
 
 import hashlib
 from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
 import numpy as np
@@ -213,13 +214,29 @@ def _kernel(offset: float, size: int) -> np.ndarray:
     return spectrum
 
 
-def _between(loop: np.ndarray, offsets: Sequence[float]) -> Iterator[np.ndarray]:
-    """The loop at each offset, between -1 and 1, after each of its frames. One forward transform."""
+# Threads for the three offsets. The transforms of numpy run beside each other, and the results are put
+# together in a fixed order. 1 where there are no threads, as in a browser.
+threads = 1
+
+
+def _each[T](function: Callable[[float], T], offsets: Sequence[float]) -> Iterator[T]:
+    if threads == 1:
+        yield from map(function, offsets)
+        return
+    with ThreadPoolExecutor(threads) as pool:
+        yield from pool.map(function, offsets)
+
+
+def _between(loop: np.ndarray) -> Callable[[float], np.ndarray]:
+    """Reads the loop at an offset, between -1 and 1, after each of its frames. One forward transform."""
     long, inside = extended(loop, REACH, REACH)
     spectrum = np.fft.rfft(long, axis=0)
-    for offset in offsets:
+
+    def at(offset: float) -> np.ndarray:
         shifted = spectrum * _spread(_kernel(offset, len(long)), loop)
-        yield np.fft.irfft(shifted, len(long), axis=0)[inside]
+        return np.fft.irfft(shifted, len(long), axis=0)[inside]
+
+    return at
 
 
 QUARTERS = (0.25, 0.5, 0.75)
@@ -228,12 +245,16 @@ QUARTERS = (0.25, 0.5, 0.75)
 def saturated(loop: np.ndarray, curve: Callable[[np.ndarray], np.ndarray]) -> np.ndarray:
     """The curve at four times the rate, so that its harmonics above the band do not fold back into it."""
     result = curve(loop)
+    at = _between(loop)
+
+    def shifted_back(quarter: float) -> np.ndarray:
+        long, _ = extended(curve(at(quarter)), REACH, REACH)
+        return np.fft.rfft(long, axis=0) * _spread(_kernel(-quarter, len(long)), loop)
+
     # The three shifts back are summed as spectra, so that they share one inverse transform.
-    back = 0
-    for quarter, between in zip(QUARTERS, _between(loop, QUARTERS), strict=True):
-        long, inside = extended(curve(between), REACH, REACH)
-        back = back + np.fft.rfft(long, axis=0) * _spread(_kernel(-quarter, len(long)), loop)
-    return (result + np.fft.irfft(back, len(long), axis=0)[inside]) / 4
+    back = sum(_each(shifted_back, QUARTERS))
+    size = fast_length(len(loop) + 2 * REACH)
+    return (result + np.fft.irfft(back, size, axis=0)[REACH : REACH + len(loop)]) / 4
 
 
 def impulse(seconds: float, *, predelay: float, name: str) -> np.ndarray:
@@ -342,5 +363,5 @@ def limited(
 
 def true_peak(loop: np.ndarray) -> float:
     """The largest value at four times the rate."""
-    between = (np.abs(shifted).max() for shifted in _between(loop, QUARTERS))
-    return float(max(np.abs(loop).max(), *between))
+    at = _between(loop)
+    return float(max(np.abs(loop).max(), *_each(lambda offset: np.abs(at(offset)).max(), QUARTERS)))

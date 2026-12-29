@@ -8,5 +8,6 @@ test('a finished song', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Seed' }).fill('1')
   await page.getByRole('button', { name: 'Make song' }).click()
   await expect(page.getByRole('link', { name: 'Song WAV' })).toBeVisible({ timeout: 360_000 })
+  await expect(page.getByRole('group', { name: 'Parts of the song' })).toBeVisible()
   await page.screenshot({ path: '../docs/screenshots/studio.png' })
 })

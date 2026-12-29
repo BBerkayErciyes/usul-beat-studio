@@ -57,6 +57,26 @@ class ApiException extends ErrorResponseException {
         "The job is %s. Artifacts exist only for COMPLETED jobs.".formatted(state));
   }
 
+  static ApiException filesDeleted() {
+    return new ApiException(
+        HttpStatus.GONE,
+        "FILES_DELETED",
+        "The song was not saved, and its files were deleted when the next one was ready. The same"
+            + " settings make it again.");
+  }
+
+  static ApiException notCompleted() {
+    return new ApiException(
+        HttpStatus.CONFLICT, "JOB_NOT_COMPLETED", "Only a completed song can do this.");
+  }
+
+  static ApiException otherVersion() {
+    return new ApiException(
+        HttpStatus.CONFLICT,
+        "OTHER_VERSION",
+        "The song was made by an earlier version, which makes no stems any more.");
+  }
+
   static ApiException noSuchArtifact() {
     return new ApiException(
         HttpStatus.NOT_FOUND, "ARTIFACT_NOT_FOUND", "This job has no file of that kind.");

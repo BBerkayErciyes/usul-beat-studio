@@ -3,6 +3,7 @@
 import json
 from uuid import uuid4
 
+from usul_worker.beat.choice import LAYERS
 from usul_worker.beat.request import JobRequest, request_of
 
 
@@ -103,14 +104,20 @@ def song_message(**changes) -> dict:
         "length": "loop",
         "seed": 4,
         "modelVersion": "song-v2",
+        "layers": dict.fromkeys(LAYERS, "auto"),
     }
     return {
         "messageId": str(uuid4()),
-        "type": "beat.job.requested.v5",
+        "type": "beat.job.requested.v6",
         "occurredAt": "2026-01-15T10:00:00Z",
         "jobId": str(uuid4()),
         "payload": payload | changes,
     }
+
+
+def stems_message(**changes) -> dict:
+    message = song_message(**({"bpm": 170, "key": "F#"} | changes))
+    return message | {"type": "beat.stems.requested.v1"}
 
 
 def song_body(**changes) -> bytes:

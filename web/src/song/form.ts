@@ -1,8 +1,14 @@
 import type { Job, Length, SongRequest, Style } from '../api/beatApi.ts'
-import { KEYS, LIMITS } from '../api/limits.ts'
+import { KEYS, LENGTHS, LIMITS } from '../api/limits.ts'
+
+export const AUTO = 'auto'
+export const OFF = 'off'
+
+/** Only the layers that are not on auto. */
+export type Layers = Readonly<Record<string, string>>
 
 /** What stands in the form. An empty text leaves the choice to the seed. */
-export type Form = { styleId: string; length: Length; bpm: string; key: string; seed: string }
+export type Form = { styleId: string; length: Length; bpm: string; key: string; seed: string; layers: Layers }
 export type InvalidField = 'bpm' | 'seed'
 
 export const initialForm = (styles: readonly Style[]): Form => ({
@@ -11,7 +17,18 @@ export const initialForm = (styles: readonly Style[]): Form => ({
   bpm: '',
   key: '',
   seed: '',
+  layers: {},
 })
+
+/** The choices that this style offers too. An 808 of one style can be missing in another. */
+export function offered(layers: Layers, style: Style): Layers {
+  return Object.fromEntries(
+    Object.entries(layers).filter(([layer, sound]) => {
+      const sounds = style.layers.find(({ id }) => id === layer)?.sounds
+      return sounds && (sound === OFF || sounds.includes(sound))
+    }),
+  )
+}
 
 const whole = (text: string, min: number, max: number) =>
   /^\d+$/.test(text) && Number(text) >= min && Number(text) <= max
@@ -23,24 +40,30 @@ export function invalidFields({ bpm, seed }: Form, style: Style): InvalidField[]
   return invalid
 }
 
-export function toRequest({ styleId, length, bpm, key, seed }: Form): SongRequest {
+export function toRequest({ styleId, length, bpm, key, seed, layers }: Form): SongRequest {
   return {
     styleId,
     length,
     ...(bpm.trim() && { bpm: Number(bpm) }),
     ...(key && { key }),
     ...(seed.trim() && { seed: Number(seed) }),
+    ...(Object.keys(layers).length > 0 && { layers }),
   }
 }
 
+/** What a job and a saved song have in common. */
+type Settings = Pick<Job, 'styleId' | 'bpm' | 'key' | 'seed' | 'layers'> & { length?: string | null }
+
 /** The settings of a song, so that it can be made again or changed. Older beats have none. */
-export function formOf(job: Job, styles: readonly Style[]): Form | null {
-  if (!job.styleId || !styles.some((style) => style.id === job.styleId)) return null
+export function formOf(song: Settings, styles: readonly Style[]): Form | null {
+  const style = styles.find((each) => each.id === song.styleId)
+  if (!style) return null
   return {
-    styleId: job.styleId,
-    length: job.length ?? '2min',
-    bpm: job.bpm === undefined || job.bpm === null ? '' : String(job.bpm),
-    key: job.key && (KEYS as readonly string[]).includes(job.key) ? job.key : '',
-    seed: String(job.seed),
+    styleId: style.id,
+    length: LENGTHS.find((length) => length === song.length) ?? '2min',
+    bpm: song.bpm === undefined || song.bpm === null ? '' : String(song.bpm),
+    key: song.key && (KEYS as readonly string[]).includes(song.key) ? song.key : '',
+    seed: String(song.seed),
+    layers: offered(song.layers, style),
   }
 }

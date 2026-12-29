@@ -10,6 +10,7 @@ from usul_worker.messages import (
     StoredSong,
     completed,
     failed,
+    previewed,
     progressed,
     read_request,
 )
@@ -18,7 +19,7 @@ JOB = "3f0c2b7e-6d0f-4c7a-9b53-0f6f0f1c2a11"
 
 
 def examples(kind):
-    return sorted((CONTRACTS / "examples" / "beat.job.requested.v5" / kind).glob("*.json"))
+    return sorted((CONTRACTS / "examples" / "beat.job.requested.v6" / kind).glob("*.json"))
 
 
 @pytest.mark.parametrize("path", examples("valid"), ids=lambda path: path.stem)
@@ -47,6 +48,8 @@ def test_invalid_examples_are_refused(path):
         song_body(bpm=144).replace(b"144", b"1e999"),
         # A request of the usul studio.
         json.dumps(song_message() | {"type": "beat.job.requested.v4"}).encode(),
+        # The one before there were choices.
+        json.dumps(song_message() | {"type": "beat.job.requested.v5"}).encode(),
     ],
 )
 def test_broken_bodies_are_refused(body):
@@ -72,10 +75,10 @@ def test_events_fit_their_contracts(has_loop):
         file("beat.mid", "audio/midi"),
         file("beat.wav", "audio/wav"),
         file("loop.wav", "audio/wav") if has_loop else None,
-        file("stems.zip", "application/zip"),
     )
     for event in (
         progressed(request.job_id, "GENERATING", 1),
+        previewed(request.job_id, 170, "F#", file("loop.wav", "audio/wav")),
         completed(request, stored),
         failed(request.job_id, "STORAGE_FAILED", "x" * 900, 5),
     ):

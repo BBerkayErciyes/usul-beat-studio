@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/beat.job.requested.v6.schema.json",
+  "title": "Song job requested",
+  "description": "Backend to worker. Asks for one song or loop of the rap studio. Everything needed to reproduce it is in the payload.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageId",
+    "type",
+    "occurredAt",
+    "jobId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per logical message. A redelivery keeps the same id."
+    },
+    "type": {
+      "const": "beat.job.requested.v6"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "jobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "styleId",
+        "bpm",
+        "key",
+        "length",
+        "seed",
+        "modelVersion",
+        "layers"
+      ],
+      "properties": {
+        "styleId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "Name of a file in styles/ without its extension."
+        },
+        "bpm": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 40,
+          "maximum": 240,
+          "description": "Quarter notes per minute. null: from the seed."
+        },
+        "key": {
+          "enum": [
+            "C",
+            "C#",
+            "D",
+            "D#",
+            "E",
+            "F",
+            "F#",
+            "G",
+            "G#",
+            "A",
+            "A#",
+            "B",
+            null
+          ],
+          "description": "Tonic. The mode belongs to the style. null: from the seed."
+        },
+        "length": {
+          "enum": [
+            "loop",
+            "2min",
+            "3min",
+            "4min"
+          ],
+          "description": "A loop of the hook, or a song of about this many minutes."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Unsigned 32-bit, so it survives JSON parsing in JavaScript and fits common RNG seeds."
+        },
+        "modelVersion": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "Identifies one generator release: rules, style files and sound."
+        },
+        "layers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kick",
+            "snare",
+            "hats",
+            "808",
+            "pad",
+            "atmosphere",
+            "melody",
+            "counter",
+            "texture",
+            "transitions"
+          ],
+          "description": "\"auto\": what the seed gives. \"off\": silent. Otherwise a sound that the style offers for the layer.",
+          "properties": {
+            "kick": {
+              "$ref": "#/$defs/choice"
+            },
+            "snare": {
+              "$ref": "#/$defs/choice"
+            },
+            "hats": {
+              "$ref": "#/$defs/choice"
+            },
+            "808": {
+              "$ref": "#/$defs/choice"
+            },
+            "pad": {
+              "$ref": "#/$defs/choice"
+            },
+            "atmosphere": {
+              "$ref": "#/$defs/choice"
+            },
+            "melody": {
+              "$ref": "#/$defs/choice"
+            },
+            "counter": {
+              "$ref": "#/$defs/choice"
+            },
+            "texture": {
+              "$ref": "#/$defs/choice"
+            },
+            "transitions": {
+              "$ref": "#/$defs/choice"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "choice": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    }
+  }
+}

@@ -3,12 +3,15 @@
 import hashlib
 import json
 import zipfile
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from usul_worker.beat.arrange import LENGTHS, Song, compose
+from usul_worker.beat.choice import AUTO, LAYERS, with_choices
 from usul_worker.beat.song import BAR
 from usul_worker.beat.style import Style
+from usul_worker.pieces import Bench, OneBench
 from usul_worker.song_midi import write_midi
 from usul_worker.song_render import render_hook_loop, render_loop_stems, render_song, render_stems
 from usul_worker.wav import encode_wav
@@ -29,6 +32,7 @@ class SongRequest:
     length: str  # One of LENGTHS.
     seed: int
     model_version: str
+    layers: Mapping[str, str] = field(default_factory=dict)  # Without the ones on auto.
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,7 +42,6 @@ class SongFiles:
     midi: bytes
     wav: bytes  # The song, or the loop.
     loop: bytes | None  # The loop next to a song.
-    stems: Path | None  # A zip file.
     metadata: bytes  # beat.json.
 
 
@@ -52,48 +55,72 @@ def check(request: SongRequest, style: Style) -> None:
         raise RequestError(f"there is no length {request.length}")
     if request.bpm is not None and not low <= request.bpm <= high:
         raise RequestError(f"the tempo of this style is {low} to {high}")
+    if unknown := set(request.layers) - set(LAYERS):
+        raise RequestError(f"there is no layer {min(unknown)}")
+    _composed(request, style, "loop")
 
 
-def make_song(request: SongRequest, style: Style, stems_path: Path | None) -> SongFiles:
-    """Without a path no stems are made, and beat.json names none."""
-    check(request, style)
-    chosen = {"bpm": request.bpm, "tonic": request.tonic}
-    song = compose(style, request.seed, request.length, **chosen)
-    loop_song = song if request.length == "loop" else compose(style, request.seed, "loop", **chosen)
-    midi = write_midi(song.flat())
-    loop = encode_wav(render_hook_loop(style, loop_song))
-    if request.length == "loop":
-        wav, loop = loop, None
-    else:
-        wav = encode_wav(render_song(style, song).mix)
+def _composed(request: SongRequest, style: Style, length: str) -> Song:
+    song = compose(style, request.seed, length, bpm=request.bpm, tonic=request.tonic)
+    try:
+        return with_choices(song, style, request.layers)
+    except ValueError as error:
+        raise RequestError(str(error)) from error
 
-    stems: list[str] = []
-    if stems_path is not None:
+
+class SongMaker:
+    """Makes the files of a request. What a bench has rendered once is used again."""
+
+    def __init__(self, bench: Bench | None = None) -> None:
+        self._bench = bench
+
+    def loop(self, request: SongRequest, style: Style) -> bytes:
+        return encode_wav(render_hook_loop(style, _composed(request, style, "loop"), self._bench))
+
+    def song(self, request: SongRequest, style: Style, loop: bytes) -> SongFiles:
+        """`loop` is what loop() has given for the same request."""
+        song = _composed(request, style, request.length)
+        is_loop = request.length == "loop"
+        midi = write_midi(song.flat())
+        wav = loop if is_loop else encode_wav(render_song(style, song, self._bench).mix)
+        key = KEYS[song.beat.tonic]
+        metadata = {
+            "format_version": 6,
+            "model_version": request.model_version,
+            "style": {"id": style.id, "name": style.name},
+            "seed": request.seed,
+            "bpm": song.beat.bpm,
+            "key": key,
+            "mode": style.mode,
+            "length": request.length,
+            "layers": {layer: request.layers.get(layer, AUTO) for layer in LAYERS},
+            "seconds": round(song.bars * BAR * song.flat().seconds_per_tick, 3),
+            "groove": song.beat.groove,
+            "sounds": dict(song.beat.sounds),
+            "sections": _sections(song),
+            "midi": _named(midi),
+            "wav": _named(wav),
+            "loop": None if is_loop else _named(loop),
+        }
+        content = (json.dumps(metadata, indent=2) + "\n").encode()
+        return SongFiles(song.beat.bpm, key, midi, wav, None if is_loop else loop, content)
+
+    def stems(self, request: SongRequest, style: Style, path: Path) -> list[str]:
+        """Writes a zip file and returns the names in it."""
+        song = _composed(request, style, request.length)
         render = render_loop_stems if request.length == "loop" else render_stems
-        stems = _write_stems(stems_path, render(style, song))
+        return _write_stems(path, render(style, song, self._bench))
 
-    key = KEYS[song.beat.tonic]
-    metadata = {
-        "format_version": 5,
-        "model_version": request.model_version,
-        "style": {"id": style.id, "name": style.name},
-        "seed": request.seed,
-        "bpm": song.beat.bpm,
-        "key": key,
-        "mode": style.mode,
-        "length": request.length,
-        "seconds": round(song.bars * BAR * song.flat().seconds_per_tick, 3),
-        "groove": song.beat.groove,
-        "sounds": dict(song.beat.sounds),
-        "sections": _sections(song),
-        "stems": stems,
-        "midi": _named(midi),
-        "wav": _named(wav),
-        "loop": None if loop is None else _named(loop),
-        "stems_zip": None if stems_path is None else {"sha256": sha256_of(stems_path)},
-    }
-    content = (json.dumps(metadata, indent=2) + "\n").encode()
-    return SongFiles(song.beat.bpm, key, midi, wav, loop, stems_path, content)
+    def tempo_and_key(self, request: SongRequest, style: Style) -> tuple[int, str]:
+        beat = _composed(request, style, "loop").beat
+        return beat.bpm, KEYS[beat.tonic]
+
+
+def make_song(request: SongRequest, style: Style) -> SongFiles:
+    """In this process, without keeping anything."""
+    check(request, style)
+    maker = SongMaker(OneBench())
+    return maker.song(request, style, maker.loop(request, style))
 
 
 def _write_stems(path: Path, stems) -> list[str]:

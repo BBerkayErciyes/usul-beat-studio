@@ -81,7 +81,7 @@ def write_song_test(
         for seed in song_seeds[short]:
             name = f"{short}-song-{seed}"
             song = compose(style, seed)
-            rendered = render_song(style, song)
+            rendered = render_song(style, song, backing=True)
             audio[name], hooks[name] = rendered.mix, rendered.hook
             (directory / f"{name}.mid").write_bytes(write_midi(song.flat()))
             listing["songs"].append({"name": name, "style": short, **description(song)})

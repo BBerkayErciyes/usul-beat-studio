@@ -31,6 +31,7 @@ export class Player {
   #voice: Voice | undefined
   #decoded: { key: string; buffer: AudioBuffer } | undefined
   #state: PlayerState = 'stopped'
+  #key: string | null = null
   /** Changes with every play and stop, so that a slow decode notices that it is no longer wanted. */
   #turn = 0
 
@@ -42,15 +43,24 @@ export class Player {
     return this.#state
   }
 
+  /** The file that plays or is loaded. */
+  get key(): string | null {
+    return this.#key
+  }
+
   readonly subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener)
     return () => this.#listeners.delete(listener)
   }
 
-  /** Starts at a fraction of the length. `key` names a file, which is decoded only once. */
-  async play(key: string, data: ArrayBuffer, from: number, loop: boolean): Promise<void> {
+  /**
+   * Starts at a fraction of the length. `key` names a file, which is decoded only once. A function loads the file
+   * after the click, because a browser does not wait for sound that starts later.
+   */
+  async play(key: string, data: ArrayBuffer | (() => Promise<ArrayBuffer>), from: number, loop: boolean): Promise<void> {
     this.stop()
     const turn = this.#turn
+    this.#key = key
     this.#setState('loading')
     try {
       const context = this.#open()
@@ -74,6 +84,7 @@ export class Player {
   stop(): void {
     this.#turn += 1
     this.#silence()
+    this.#key = null
     this.#setState('stopped')
   }
 
@@ -112,8 +123,9 @@ export class Player {
     return this.#context
   }
 
-  async #decode(context: AudioContext, key: string, data: ArrayBuffer): Promise<AudioBuffer> {
+  async #decode(context: AudioContext, key: string, source: ArrayBuffer | (() => Promise<ArrayBuffer>)): Promise<AudioBuffer> {
     if (this.#decoded?.key === key) return this.#decoded.buffer
+    const data = typeof source === 'function' ? await source() : source
     try {
       // decodeAudioData takes the data away from its owner, so it gets a copy.
       const buffer = await context.decodeAudioData(data.slice(0))
@@ -137,6 +149,7 @@ export class Player {
     source.onended = () => {
       if (this.#voice?.source !== source) return
       this.#voice = undefined
+      this.#key = null
       this.#setState('stopped')
     }
     source.start(startedAt, offset)

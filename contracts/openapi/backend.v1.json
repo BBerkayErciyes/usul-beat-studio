@@ -120,6 +120,97 @@
         }
       }
     },
+    "/api/v1/jobs/{id}/stems" : {
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Make the stems of a completed song",
+        "description" : "Returns at once. The field stems of the job says when they are ready.",
+        "operationId" : "stems",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "description" : "Asked for, being made, or already there",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Not completed, or made by another version",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410" : {
+            "description" : "The files of the song are gone",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/save" : {
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Save a completed song",
+        "description" : "Copies WAV, MIDI and the recipe into the folder of saved songs, where they stay until they are deleted there. Saving again changes nothing.",
+        "operationId" : "save",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Saved"
+          },
+          "409" : {
+            "description" : "Not completed",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410" : {
+            "description" : "The files of the song are gone",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/styles" : {
       "get" : {
         "tags" : [ "styles" ],
@@ -135,6 +226,64 @@
                   "items" : {
                     "$ref" : "#/components/schemas/Style"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/saved-songs" : {
+      "get" : {
+        "tags" : [ "saved songs" ],
+        "summary" : "List the saved songs, newest first",
+        "operationId" : "list_2",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SavedSongView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/saved-songs/{id}/files/{type}" : {
+      "get" : {
+        "tags" : [ "saved songs" ],
+        "summary" : "Download a file of a saved song",
+        "description" : "Supports byte ranges.",
+        "operationId" : "download",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "type",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
                 }
               }
             }
@@ -219,9 +368,9 @@
     "/api/v1/jobs/{id}/artifacts/{type}" : {
       "get" : {
         "tags" : [ "jobs" ],
-        "summary" : "Download a file of a completed job",
-        "description" : "Supports a single byte range. A request for several gets the whole file.",
-        "operationId" : "download",
+        "summary" : "Download a file of a job",
+        "description" : "The loop of a song exists before the song is completed. Supports a single byte range. A request for several gets the whole file.",
+        "operationId" : "download_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -286,6 +435,16 @@
               }
             }
           },
+          "410" : {
+            "description" : "The song was not saved, its files are gone",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "416" : {
             "description" : "The range is outside the file",
             "content" : {
@@ -295,6 +454,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/saved-songs/{id}" : {
+      "delete" : {
+        "tags" : [ "saved songs" ],
+        "summary" : "Delete a saved song and its files for good",
+        "operationId" : "delete",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
@@ -333,6 +512,17 @@
             "example" : 1,
             "maximum" : 4294967295,
             "minimum" : 0
+          },
+          "layers" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "For each layer \"auto\", \"off\" or one of the sounds that the style offers. A layer that is missing is on auto.",
+            "example" : {
+              "kick" : "kick-boom",
+              "pad" : "off"
+            }
           }
         },
         "required" : [ "styleId" ]
@@ -413,6 +603,13 @@
             "description" : "Missing for a beat of the earlier usul studio.",
             "enum" : [ "loop", "2min", "3min", "4min", null ]
           },
+          "layers" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Only the layers that are not on auto."
+          },
           "seed" : {
             "type" : "integer",
             "format" : "int64"
@@ -435,6 +632,15 @@
           "error" : {
             "$ref" : "#/components/schemas/ErrorView"
           },
+          "stems" : {
+            "type" : "string",
+            "description" : "Missing until somebody asks for the stems.",
+            "enum" : [ "MAKING", "READY", "FAILED", null ]
+          },
+          "filesDeleted" : {
+            "type" : "boolean",
+            "description" : "The song was not saved, and another one was made. It can be made again."
+          },
           "artifacts" : {
             "type" : "array",
             "items" : {
@@ -442,7 +648,22 @@
             }
           }
         },
-        "required" : [ "artifacts", "attempt", "createdAt", "id", "modelVersion", "seed", "state", "updatedAt", "version" ]
+        "required" : [ "artifacts", "attempt", "createdAt", "filesDeleted", "id", "layers", "modelVersion", "seed", "state", "updatedAt", "version" ]
+      },
+      "Layer" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "sounds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "id", "sounds" ]
       },
       "Style" : {
         "type" : "object",
@@ -458,9 +679,15 @@
           },
           "mode" : {
             "type" : "string"
+          },
+          "layers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Layer"
+            }
           }
         },
-        "required" : [ "id", "mode", "name", "tempo" ]
+        "required" : [ "id", "layers", "mode", "name", "tempo" ]
       },
       "TempoRange" : {
         "type" : "object",
@@ -475,6 +702,76 @@
           }
         },
         "required" : [ "max", "min" ]
+      },
+      "SavedFileView" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "wav", "loop", "midi" ]
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "contentType" : {
+            "type" : "string"
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "contentType", "sizeBytes", "type", "url" ]
+      },
+      "SavedSongView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "jobId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "savedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "styleId" : {
+            "type" : "string"
+          },
+          "bpm" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "length" : {
+            "type" : "string"
+          },
+          "seed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "modelVersion" : {
+            "type" : "string"
+          },
+          "layers" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Only the layers that are not on auto."
+          },
+          "files" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SavedFileView"
+            }
+          }
+        },
+        "required" : [ "bpm", "files", "id", "jobId", "key", "layers", "length", "modelVersion", "savedAt", "seed", "styleId" ]
       },
       "JobPage" : {
         "type" : "object",

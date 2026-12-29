@@ -20,14 +20,19 @@ Backend modules, checked by a test (`ModuleStructureTest`):
 
 | Module | Responsibility | May use |
 | --- | --- | --- |
-| `job` | Lifecycle, state transitions, job API | `catalog`, `storage`, `messaging` |
+| `job` | Lifecycle, state transitions, job API | `catalog`, `storage`, `messaging`, `library` |
 | `catalog` | The styles a job can use | none |
 | `storage` | Artifact access | none |
+| `library` | The folder of saved songs | none |
 | `messaging` | Outbox, inbox, publishing, consuming worker events and dead letters | none |
 
 `messaging` hands worker events to `job` through application events, so the dependency goes one way.
 
 ## Generation
+
+The worker renders in pieces: one instrument in one part of the song. A piece is stored under a hash of everything that
+decides its samples, so the song, its loop, its stems and the next version of it share pieces, and several processes
+render at once. See [the design](design/phase-5b-speed-save-choice.md).
 
 ```mermaid
 flowchart LR
@@ -54,11 +59,13 @@ sequenceDiagram
   A->>D: insert job (QUEUED) and outbox row, one transaction
   A-->>B: 202 and job id
   B->>A: open SSE stream
-  A->>Q: outbox publisher sends beat.job.requested.v5
+  A->>Q: outbox publisher sends beat.job.requested.v6
   Q->>W: deliver
   W->>Q: progressed (GENERATING)
   W->>Q: progressed (RENDERING)
-  W->>S: put beat.mid, beat.wav, loop.wav, stems.zip, then beat.json
+  W->>S: put loop.wav
+  W->>Q: previewed (tempo, key and the loop), the browser can play it
+  W->>S: put beat.mid, beat.wav, then beat.json
   W->>Q: completed (tempo, key and files)
   W->>Q: ack the request
   Q->>A: events
@@ -67,6 +74,13 @@ sequenceDiagram
 ```
 
 After `completed` the browser reads `beat.json` for the sections of the song and plays the WAV files through the backend.
+
+Stems are made when somebody asks: `POST /jobs/{id}/stems` sends `beat.stems.requested.v1`, and
+`beat.stems.finished.v1` answers with the file or an error code. The job stays `COMPLETED` meanwhile.
+
+The files of a song are deleted when the next song is completed, unless it was saved: `POST /jobs/{id}/save` copies it
+into a folder on the computer. See [ADR 0018](adr/0018-saved-songs-as-folders.md).
+
 Beats of the earlier usul studio stay in the table and can still be played and downloaded.
 
 Message formats: [contracts](../contracts/README.md). The web client is generated from the
@@ -96,7 +110,7 @@ stateDiagram-v2
 
 ## Reproducibility
 
-Each job stores the style id, tempo, key, length, seed and model version (`song-v2`, which covers rules, style files and
+Each job stores the style id, tempo, key, length, seed, the chosen layers and the model version (`song-v2`, which covers rules, style files and
 sounds). The same input gives the same MIDI bytes. For WAV this holds only with the same renderer version and platform,
 because of floating point differences. Approved songs are held by `worker/tests/test_approved.py`.
 

@@ -36,7 +36,12 @@ class WorkerEventReader {
                     // Draft 2020-12 does not check "format" unless this is enabled.
                     SchemaRegistryConfig.builder().formatAssertionsEnabled(true).build()));
     for (String type :
-        List.of(MessageTypes.PROGRESSED, MessageTypes.COMPLETED, MessageTypes.FAILED)) {
+        List.of(
+            MessageTypes.PROGRESSED,
+            MessageTypes.PREVIEWED,
+            MessageTypes.COMPLETED,
+            MessageTypes.FAILED,
+            MessageTypes.STEMS_FINISHED)) {
       try (InputStream file =
           new ClassPathResource("contracts/" + type + ".schema.json").getInputStream()) {
         schemas.put(type, registry.getSchema(file, InputFormat.JSON));
@@ -72,6 +77,14 @@ class WorkerEventReader {
       case MessageTypes.PROGRESSED ->
           new WorkerEvent.Progressed(
               jobId, payload.get("state").asString(), payload.get("attempt").asInt());
+      case MessageTypes.PREVIEWED ->
+          new WorkerEvent.Previewed(
+              jobId,
+              payload.get("bpm").asInt(),
+              payload.get("key").asString(),
+              file(jobId, payload.get("loop")));
+      case MessageTypes.STEMS_FINISHED ->
+          new WorkerEvent.StemsFinished(jobId, fileOrNull(jobId, payload.get("stems")));
       case MessageTypes.COMPLETED -> {
         JsonNode files = payload.get("artifacts");
         yield new WorkerEvent.Completed(
@@ -80,13 +93,16 @@ class WorkerEventReader {
             payload.get("key").asString(),
             file(jobId, files.get("midi")),
             file(jobId, files.get("wav")),
-            files.get("loop").isNull() ? null : file(jobId, files.get("loop")),
-            file(jobId, files.get("stems")));
+            fileOrNull(jobId, files.get("loop")));
       }
       default ->
           new WorkerEvent.Failed(
               jobId, payload.get("errorCode").asString(), payload.get("message").asString());
     };
+  }
+
+  private static WorkerEvent.StoredFile fileOrNull(UUID jobId, JsonNode artifact) {
+    return artifact.isNull() ? null : file(jobId, artifact);
   }
 
   private static WorkerEvent.StoredFile file(UUID jobId, JsonNode artifact) {

@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -26,7 +27,7 @@ from uuid import UUID, uuid4, uuid5
 
 ROOT = Path(__file__).resolve().parents[1]
 SLOW_SEED, DEADLY_SEED, QUICK_SEEDS = 1001, 1002, 2000  # See faulty_worker.py.
-REQUESTED = "beat.job.requested.v5"
+REQUESTED = "beat.job.requested.v6"
 MAX_ATTEMPTS = 5
 
 
@@ -45,6 +46,10 @@ class Stack:
         self.api = f"http://127.0.0.1:{self.ports['BACKEND_PORT']}/api/v1"
         settings = {"JOB_RETRY_MIN": "2s", "JOB_RETRY_MAX": "8s", "JOB_MAX_ATTEMPTS": str(MAX_ATTEMPTS)}
         settings["JOB_MAX_ACTIVE"] = "100"
+        # Everybody may write into it, because the container has a user of its own.
+        self.saved = Path(tempfile.mkdtemp(prefix="usul-e2e-saved-"))
+        self.saved.chmod(0o777)
+        settings["SAVED_DIR"] = self.saved.as_posix()
         self.env = os.environ | {name: str(port) for name, port in self.ports.items()} | settings
 
     def compose(self, *arguments: str, check: bool = True) -> str:
@@ -71,9 +76,13 @@ class Stack:
         )
         return int(dict(line.split("\t") for line in output.splitlines() if "\t" in line)[queue])
 
-    def request(self, path: str, body: dict | None = None, headers: dict | None = None):
+    def request(
+        self, path: str, body: dict | None = None, headers: dict | None = None, method: str | None = None
+    ):
         data = None if body is None else json.dumps(body).encode()
-        request = Request(self.api + path, data, {"Content-Type": "application/json"} | (headers or {}))
+        request = Request(
+            self.api + path, data, {"Content-Type": "application/json"} | (headers or {}), method=method
+        )
         with urlopen(request, timeout=60) as response:
             return response.status, response.headers, response.read()
 
@@ -154,12 +163,14 @@ def midi_of_this_computer(job: dict) -> str:
     program = (
         "import hashlib, json, sys\n"
         "from usul_worker.beat.arrange import compose\n"
+        "from usul_worker.beat.choice import with_choices\n"
         "from usul_worker.song_job import KEYS\n"
         "from usul_worker.song_midi import write_midi\n"
         "from usul_worker.style_file import load_style\n"
         "job = json.loads(sys.argv[1])\n"
-        "song = compose(load_style(job['styleId']), job['seed'], job['length'],\n"
-        "               bpm=job['bpm'], tonic=KEYS.index(job['key']))\n"
+        "style = load_style(job['styleId'])\n"
+        "song = compose(style, job['seed'], job['length'], bpm=job['bpm'], tonic=KEYS.index(job['key']))\n"
+        "song = with_choices(song, style, job['layers'])\n"
         "print(hashlib.sha256(write_midi(song.flat())).hexdigest())\n"
     )
     uv = ["uv"] if subprocess.run("uv --version", shell=True, capture_output=True).returncode == 0 else None
@@ -186,15 +197,31 @@ def happy(stack: Stack) -> str:
         {"seed": 42, "bpm": 144, "key": "F#"},
         # Tempo and key left to the seed. A seed below QUICK_SEEDS, so that it is rendered.
         {"seed": 7, "styleId": "hard-weight-draft", "length": "2min"},
+        # One layer changed, one off. Everything else is there already.
+        {
+            "seed": 7,
+            "styleId": "hard-weight-draft",
+            "length": "2min",
+            "layers": {"kick": "kick-boom", "pad": "off"},
+        },
     ]
+    before, seconds = None, []
     for request in requests:
+        started = time.monotonic()
         job = stack.create(**request)
         events = stack.follow(job["id"])
+        seconds.append(time.monotonic() - started)
         expect(events[-1]["state"] == "COMPLETED", f"job is completed, not {states(events)}")
         versions = [event["version"] for event in events]
         expect(versions == sorted(set(versions)), "events arrive in order")
 
-        done = events[-1]
+        song = job["length"] != "loop"
+        early = [event for event in events if event["state"] == "RENDERING" and event["artifacts"]]
+        expect(bool(early) == song, "the loop of a song can be heard while it is rendered")
+        stack.request(f"/jobs/{job['id']}/stems", method="POST")
+        wait_until(lambda job=job: stack.job(job["id"])["stems"] == "READY", "stems", 180)
+
+        done = stack.job(job["id"])
         files = {}
         for artifact in done["artifacts"]:
             _status, headers, content = stack.request(f"/jobs/{job['id']}/artifacts/{artifact['type']}")
@@ -204,7 +231,6 @@ def happy(stack: Stack) -> str:
                 expect(hashlib.sha256(content).hexdigest() == artifact["sha256"], "checksum")
                 expect(len(content) == artifact["sizeBytes"], "size")
             files[artifact["type"]] = content
-        song = done["length"] != "loop"
         wanted = {"midi", "wav", "stems", "metadata"} | ({"loop"} if song else set())
         expect(set(files) == wanted, f"files {sorted(files)}")
         expect(files["midi"][:4] == b"MThd" and files["wav"][:4] == b"RIFF", "file formats")
@@ -212,14 +238,36 @@ def happy(stack: Stack) -> str:
         made = (metadata["seed"], metadata["bpm"], metadata["key"])
         expect(made == (job["seed"], done["bpm"], done["key"]), "beat.json")
         with zipfile.ZipFile(io.BytesIO(files["stems"])) as stems:
-            expect(len(stems.namelist()) == len(metadata["stems"]) > 3, f"stems {stems.namelist()}")
+            expect(len(stems.namelist()) > 3, f"stems {stems.namelist()}")
         status, _headers, part = stack.request(
             f"/jobs/{job['id']}/artifacts/wav", headers={"Range": "bytes=100-199"}
         )
         expect(status == 206 and part == files["wav"][100:200], "range request")
         midi = hashlib.sha256(files["midi"]).hexdigest()
         expect(midi_of_this_computer(done) == midi, "same MIDI outside the container")
-    return f"{len(requests)} jobs, a loop and a song, MIDI equal outside the container"
+        if before:
+            wait_until(lambda before=before: stack.job(before)["filesDeleted"], "the song before is deleted")
+        before = job["id"]
+    times = ", ".join(f"{each:.0f} s" for each in seconds)
+    return (
+        f"{len(requests)} jobs ({times}), MIDI equal outside the container, {save_and_delete(stack, before)}"
+    )
+
+
+def save_and_delete(stack: Stack, job_id: str) -> str:
+    """A saved song outlives the next one, as files of this computer, until it is deleted."""
+    wav = stack.request(f"/jobs/{job_id}/artifacts/wav")[2]
+    expect(stack.request(f"/jobs/{job_id}/save", method="POST")[0] == 204, "saved")
+    stack.follow(stack.create(QUICK_SEEDS)["id"])
+    wait_until(lambda: stack.job(job_id)["filesDeleted"], "the files of the job are deleted")
+    [song] = json.loads(stack.request("/saved-songs")[2])
+    folder = stack.saved / song["id"]
+    names = {path.name for path in folder.iterdir()}
+    expect(names == {"song.wav", "loop.wav", "song.mid", "recipe.json"}, f"files {names}")
+    expect((folder / "song.wav").read_bytes() == wav, "the same sound")
+    stack.request(f"/saved-songs/{song['id']}", method="DELETE")
+    expect(not folder.exists() and stack.request("/saved-songs")[2] == b"[]", "deleted")
+    return "saved, kept and deleted"
 
 
 def broker_down(stack: Stack) -> str:
@@ -268,7 +316,9 @@ def duplicate(stack: Stack) -> str:
     stack.publish(job["id"], REQUESTED, body)
 
     def done() -> int:
-        return sum("Done: completed" in line for line in stack.worker_log(job["id"]))
+        return sum(
+            line.endswith(": completed") and "Done after" in line for line in stack.worker_log(job["id"])
+        )
 
     wait_until(lambda: done() == 2, "both deliveries are handled")
     wait_until(lambda: stack.queue_length("usul.backend.events") == 0, "events are handled")
@@ -335,12 +385,15 @@ def hundred_jobs(stack: Stack) -> str:
         stack.sql(f"SELECT count(*) FROM inbox WHERE message_id IN ({events})") == str(len(jobs)),
         "one completed event per job",
     )
-    for job_id in jobs:
+    left = [job_id for job_id in jobs if not stack.job(job_id)["filesDeleted"]]
+    expect(jobs[-1] in left, "the newest song keeps its files")
+    for job_id in left:
         for artifact in stack.job(job_id)["artifacts"][:2]:
             content = stack.request(f"/jobs/{job_id}/artifacts/{artifact['type']}")[2]
             expect(hashlib.sha256(content).hexdigest() == artifact["sha256"], f"files of {job_id} are intact")
     return (
-        f"{completed} completed, {kills} kills, {retried} jobs with a second attempt, all checksums correct"
+        f"{completed} completed, {kills} kills, {retried} jobs with a second attempt, "
+        f"files of {len(left)} left and intact"
     )
 
 
@@ -423,6 +476,8 @@ def main() -> int:
             print(stack.compose("logs", "--tail", "80", "backend", "worker", check=False))
         if not options.keep:
             stack.compose("down", "-v", "--timeout", "30", check=False)
+            # On Linux the files belong to the user of the container.
+            shutil.rmtree(stack.saved, ignore_errors=True)
     return int(failed)
 
 

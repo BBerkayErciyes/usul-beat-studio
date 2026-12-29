@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/beat.job.previewed.v1.schema.json",
+  "title": "Loop of a song stored",
+  "description": "Worker to backend. The loop can be played while the song is still being rendered. Not sent for a job that is a loop.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageId",
+    "type",
+    "occurredAt",
+    "jobId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per logical message. A redelivery keeps the same id."
+    },
+    "type": {
+      "const": "beat.job.previewed.v1"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "jobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bpm",
+        "key",
+        "loop"
+      ],
+      "properties": {
+        "bpm": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 240,
+          "description": "The tempo that was used."
+        },
+        "key": {
+          "enum": [
+            "C",
+            "C#",
+            "D",
+            "D#",
+            "E",
+            "F",
+            "F#",
+            "G",
+            "G#",
+            "A",
+            "A#",
+            "B"
+          ]
+        },
+        "loop": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "contentType",
+            "sizeBytes",
+            "sha256"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "pattern": "^jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/loop\\.wav$",
+              "description": "Object key derived from the job id only, so a redelivery overwrites the same object."
+            },
+            "contentType": {
+              "const": "audio/wav"
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

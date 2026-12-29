@@ -1,0 +1,10 @@
+{
+  "messageId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "type": "beat.job.previewed.v1",
+  "occurredAt": "2026-12-29T12:00:00.000Z",
+  "jobId": "3f2b8c1a-9d4e-4f6a-8b2c-1e5d7a9c0b3f",
+  "payload": {
+    "bpm": 144,
+    "key": "F"
+  }
+}

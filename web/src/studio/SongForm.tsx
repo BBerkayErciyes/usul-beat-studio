@@ -2,7 +2,8 @@ import type { FormEvent } from 'react'
 import type { Length, Style } from '../api/beatApi.ts'
 import { KEYS, LIMITS } from '../api/limits.ts'
 import { useTexts } from '../i18n/language.ts'
-import { invalidFields, type Form, type InvalidField } from '../song/form.ts'
+import { invalidFields, offered, type Form, type InvalidField } from '../song/form.ts'
+import { LayerChoices } from './LayerChoices.tsx'
 import styles from './SongForm.module.css'
 
 type Props = {
@@ -38,7 +39,7 @@ export function SongForm({ catalog, lengths, form, refused, busy, onChange, onSu
               type="radio"
               name="style"
               checked={each.id === style.id}
-              onChange={() => onChange({ ...form, styleId: each.id })}
+              onChange={() => onChange({ ...form, styleId: each.id, layers: offered(form.layers, each) })}
             />
             <strong>{each.name}</strong>
             <span>
@@ -116,6 +117,8 @@ export function SongForm({ catalog, lengths, form, refused, busy, onChange, onSu
           {invalid.has('seed') ? t.seedInvalid(LIMITS.seed.max) : t.seedHint}
         </p>
       </div>
+
+      <LayerChoices style={style} chosen={form.layers} onChange={(layers) => onChange({ ...form, layers })} />
 
       <button type="submit" className={`button button-strong ${styles.make}`} disabled={busy || invalid.size > 0}>
         {busy ? t.making : t.make}

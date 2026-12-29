@@ -1,6 +1,7 @@
 import { isFinal, type BeatApi, type FileType, type Job, type JobListener, type SongRequest } from '../api/beatApi.ts'
 import { ApiError } from '../api/errors.ts'
 import { LIMITS } from '../api/limits.ts'
+import { AUTO } from '../song/form.ts'
 import type { BeatStore, StoredBeat } from './beatStore.ts'
 import type { DemoData } from './demoData.ts'
 import { GeneratorError, type Generator } from './generator.ts'
@@ -34,7 +35,7 @@ const TYPES: Record<FileType, string> = {
 }
 const now = () => new Date().toISOString()
 
-/** The studio without a backend: the Python generator and renderer run in this browser. It makes no stems. */
+/** The studio without a backend: the Python generator and renderer run in this browser. It makes no stems and saves nothing. */
 export function demoApi({ data, generator, store }: Options): BeatApi {
   const entries = new Map<string, Entry>()
   const idsByKey = new Map<string, string>()
@@ -53,6 +54,8 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
     const work = async () => {
       await generator.load()
       if (isNew) change(entry, { state: 'GENERATING' })
+      const style = (await data()).styles.find((each) => each.id === request.styleId)
+      const layers = Object.fromEntries(style?.layers.map(({ id }) => [id, request.layers?.[id] ?? AUTO]) ?? [])
       const payload = {
         styleId: request.styleId,
         length: request.length,
@@ -60,10 +63,11 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
         key: request.key ?? null,
         seed: job.seed,
         modelVersion: job.modelVersion,
+        layers,
       }
       const song = await generator.make(JSON.stringify({ jobId: job.id, payload }))
       entry.files = filesOf(song)
-      const stored = { ...payload, length: request.length!, bpm: song.bpm, key: song.key }
+      const stored = { ...payload, layers: job.layers, length: request.length!, bpm: song.bpm, key: song.key }
       if (isNew) await store.put({ id: job.id, createdAt, request: stored })
       change(entry, {
         state: 'COMPLETED',
@@ -126,6 +130,8 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
         bpm: request.bpm,
         key: request.key,
         length: request.length ?? '2min',
+        layers: request.layers ?? {},
+        filesDeleted: false,
         seed: request.seed ?? newSeed(),
         modelVersion,
         createdAt,
@@ -186,7 +192,7 @@ function artifactsOf(files: Files): Job['artifacts'] {
 }
 
 function jobOf({ id, createdAt, request }: StoredBeat, modelVersion: string): Job {
-  const { styleId, bpm, key, length, seed } = request
+  const { styleId, bpm, key, length, seed, layers } = request
   return {
     id,
     state: 'COMPLETED',
@@ -196,6 +202,9 @@ function jobOf({ id, createdAt, request }: StoredBeat, modelVersion: string): Jo
     bpm,
     key,
     length,
+    // A song from before there were choices has none.
+    layers: layers ?? {},
+    filesDeleted: false,
     seed,
     modelVersion,
     createdAt,

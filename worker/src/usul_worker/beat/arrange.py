@@ -114,7 +114,7 @@ def music(
     return result
 
 
-def _cut(notes: tuple[Note, ...], start: int, end: int) -> tuple[Note, ...]:
+def cut(notes: tuple[Note, ...], start: int, end: int) -> tuple[Note, ...]:
     """Removes what starts between two ticks and shortens what rings into them."""
     result = []
     for note in notes:
@@ -130,7 +130,7 @@ def _cut(notes: tuple[Note, ...], start: int, end: int) -> tuple[Note, ...]:
     return tuple(result)
 
 
-def _gaps(section: Section, entry: Entry) -> tuple[Gap, ...]:
+def gaps_of(section: Section, entry: Entry) -> tuple[Gap, ...]:
     gaps = section.gaps
     if "drop" in entry.end:  # The last beat without drums and 808.
         gaps += (Gap(section.bars - 1, 12, 4, RHYTHM),)
@@ -189,22 +189,22 @@ def _part(
 
     if "fill" in entry.end and "hats" in kept:
         last = section.bars - 1
-        kept["hats"] = _cut(kept["hats"], last * BAR + 12 * STEP, total)
+        kept["hats"] = cut(kept["hats"], last * BAR + 12 * STEP, total)
         kept["hats"] += tuple(roll_notes(last, 12, FILL))
         if "snare" in kept:
             pickups = roll_notes(last, 14, replace(FILL, every=60, steps=2, tune=(0, 0)), "snare")
-            kept["snare"] = tuple(sorted(_cut(kept["snare"], last * BAR + 14 * STEP, total) + tuple(pickups)))
+            kept["snare"] = tuple(sorted(cut(kept["snare"], last * BAR + 14 * STEP, total) + tuple(pickups)))
     if section.drums_until_bar:
         _end_cleanly(kept, section.drums_until_bar)
-    for gap in _gaps(section, entry):
+    for gap in gaps_of(section, entry):
         start_tick = gap.bar * BAR + gap.step * STEP
         for name in gap.tracks:
             if name in kept:
-                kept[name] = _cut(kept[name], start_tick, start_tick + gap.steps * STEP)
+                kept[name] = cut(kept[name], start_tick, start_tick + gap.steps * STEP)
     if "roll" in entry.end:  # After the drop: the snare alone carries into the hook.
         last = section.bars - 1
         rolled = [note for step, roll in BUILD for note in roll_notes(last, step, roll, "snare")]
-        before = _cut(kept.get("snare", ()), last * BAR + 8 * STEP, total)
+        before = cut(kept.get("snare", ()), last * BAR + 8 * STEP, total)
         kept["snare"] = tuple(sorted(before + tuple(rolled)))
     return Part(
         entry.section,

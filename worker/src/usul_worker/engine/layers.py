@@ -28,13 +28,17 @@ class Part:
 
 
 class Studio:
-    def __init__(self, loop: Loop, hall_seconds: float) -> None:
+    def __init__(
+        self, loop: Loop, hall_seconds: float, rooms: tuple[np.ndarray, np.ndarray] | None = None
+    ) -> None:
         self.loop = loop
         self.per_tick = loop.seconds_per_tick
         self.length = round(loop.total_ticks * self.per_tick * SR)
         self.beat = 60 / loop.bpm
-        self.hall = dsp.impulse(hall_seconds, predelay=0.03, name="hall")
-        self.room = dsp.impulse(0.7, predelay=0.008, name="room")
+        self.hall, self.room = rooms or (
+            dsp.impulse(hall_seconds, predelay=0.03, name="hall"),
+            dsp.impulse(0.7, predelay=0.008, name="room"),
+        )
 
     def notes(self, track: str) -> tuple[Note, ...]:
         return self.loop.tracks.get(track, ())

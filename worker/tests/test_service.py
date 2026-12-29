@@ -13,7 +13,7 @@ from uuid import uuid4
 
 import pika
 import pytest
-from job_requests import song_message
+from job_requests import song_message, stems_message
 from pydantic import SecretStr
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import HttpWaitStrategy, LogMessageWaitStrategy
@@ -22,7 +22,7 @@ from usul_worker import service as service_module
 from usul_worker.config import Settings
 from usul_worker.job import JobError
 from usul_worker.service import EXCHANGE, REQUEST_QUEUE, Service
-from usul_worker.song_job import SongFiles, make_song
+from usul_worker.song_job import SongFiles, SongMaker
 from usul_worker.storage import S3Store
 
 EVENTS, DEAD = "events", "dead"
@@ -91,8 +91,9 @@ class Broker:
         channel.exchange_declare(EXCHANGE, "direct", durable=True)
         for queue in (EVENTS, DEAD):
             channel.queue_declare(queue, durable=True, arguments={"x-queue-type": "quorum"})
-        for kind in ("progressed.v1", "completed.v2", "failed.v1"):
-            channel.queue_bind(EVENTS, EXCHANGE, f"beat.job.{kind}")
+        for kind in ("job.progressed.v1", "job.previewed.v1", "job.completed.v3", "job.failed.v1"):
+            channel.queue_bind(EVENTS, EXCHANGE, f"beat.{kind}")
+        channel.queue_bind(EVENTS, EXCHANGE, "beat.stems.finished.v1")
 
     def declare_requests(self):
         """Like RabbitTopology in the backend, with a shorter delay."""
@@ -134,9 +135,8 @@ def steps(events):
     return [(event["payload"].get("state") or event["type"].split(".")[2]) for event in events]
 
 
-def fake(request, style, stems):
-    """Small files at once, with the description that the storage reads back."""
-    stems.write_bytes(b"zip")
+def fake_song(is_loop=False):
+    """Small files, with the description that the storage reads back."""
 
     def digest(content):
         return {"sha256": sha256(content).hexdigest()}
@@ -146,33 +146,44 @@ def fake(request, style, stems):
         "key": "F#",
         "midi": digest(b"midi"),
         "wav": digest(b"wav"),
-        "loop": digest(b"loop"),
-        "stems_zip": digest(b"zip"),
+        "loop": None if is_loop else digest(b"loop"),
     }
-    return SongFiles(170, "F#", b"midi", b"wav", b"loop", stems, json.dumps(metadata).encode())
+    return SongFiles(170, "F#", b"midi", b"wav", None if is_loop else b"loop", json.dumps(metadata).encode())
 
 
 class SlowMaker:
-    """Makes the fake files, later. Counts its calls."""
+    """Makes the fake files, later. Counts its songs."""
 
-    def __init__(self, seconds):
+    def __init__(self, seconds=0):
         self.seconds = seconds
         self.calls = 0
         self.started = threading.Event()
 
-    def __call__(self, *arguments):
+    def loop(self, request, style):
+        return b"loop"
+
+    def tempo_and_key(self, request, style):
+        return 170, "F#"
+
+    def song(self, request, style, loop):
         self.calls += 1
         self.started.set()
         time.sleep(self.seconds)
-        return fake(*arguments)
+        return fake_song(request.length == "loop")
+
+    def stems(self, request, style, path):
+        path.write_bytes(b"zip")
+        return ["kick"]
 
 
 @pytest.fixture
 def start(settings):
     running = []
 
-    def _start(store=None, maker=fake, **changes):
-        service = Service(settings.model_copy(update=changes), store or S3Store(settings), maker)
+    def _start(store=None, maker=None, **changes):
+        service = Service(
+            settings.model_copy(update=changes), store or S3Store(settings), maker or SlowMaker()
+        )
         thread = threading.Thread(target=service.run)
         thread.start()
         running.append((service, thread))
@@ -187,7 +198,7 @@ def start(settings):
 
 def test_request_becomes_files_and_events(broker, start, settings):
     broker.declare_requests()
-    start(maker=make_song)
+    start(maker=SongMaker())
     message = song_message()
     broker.send(message)
     events = broker.events_until("completed", timeout=120)
@@ -198,13 +209,31 @@ def test_request_becomes_files_and_events(broker, start, settings):
     store = S3Store(settings)
     artifacts = events[-1]["payload"]["artifacts"]
     assert artifacts.pop("loop") is None
-    content_types = {"midi": "audio/midi", "wav": "audio/wav", "stems": "application/zip"}
+    content_types = {"midi": "audio/midi", "wav": "audio/wav"}
     for name, content_type in content_types.items():
         artifact = artifacts[name]
         response = store._s3.get_object(Bucket=settings.s3_bucket, Key=artifact["key"])
         content = response["Body"].read()
         assert response["ContentType"] == content_type
         assert (len(content), sha256(content).hexdigest()) == (artifact["sizeBytes"], artifact["sha256"])
+
+
+def test_a_song_reports_its_loop_first_and_stems_when_asked(broker, start):
+    broker.declare_requests()
+    start()
+    message = song_message(length="2min")
+    broker.send(message)
+    events = broker.events_until("completed")
+    assert steps(events) == ["GENERATING", "RENDERING", "previewed", "completed"]
+
+    broker.send(stems_message() | {"jobId": message["jobId"]})
+    finished = json.loads(broker.next(EVENTS)[1])
+    assert finished["type"] == "beat.stems.finished.v1"
+    assert finished["payload"]["errorCode"] is None
+    assert finished["payload"]["stems"]["key"] == f"jobs/{message['jobId']}/stems.zip"
+
+    broker.send(stems_message(styleId="waltz"))
+    assert json.loads(broker.next(EVENTS)[1])["payload"] == {"stems": None, "errorCode": "INVALID_REQUEST"}
 
 
 def test_same_request_twice_is_rendered_once(broker, start):
@@ -246,8 +275,8 @@ class FailingStore:
             raise JobError("STORAGE_FAILED", "down", transient=True)
         return self._store.find(job_id)
 
-    def save(self, job_id, song):
-        return self._store.save(job_id, song)
+    def __getattr__(self, name):
+        return getattr(self._store, name)
 
 
 def test_transient_errors_are_retried_with_a_rising_delay(broker, start, settings):
@@ -294,14 +323,14 @@ def test_unreadable_request_is_dead_lettered_and_the_next_one_works(broker, star
     broker.events_until("completed")
 
 
-def test_marker_counts_only_with_every_file(settings, tmp_path):
+def test_marker_counts_only_with_every_file(settings):
     store = S3Store(settings)
     job_id = str(uuid4())
     assert store.find(job_id) is None
-    store.save(job_id, fake(None, None, tmp_path / "stems.zip"))
+    store.save(job_id, fake_song())
     found = store.find(job_id)
-    assert (found.bpm, found.wav.size, found.loop.size, found.stems.size) == (170, 3, 4, 3)
-    store._s3.delete_object(Bucket=settings.s3_bucket, Key=found.stems.key)
+    assert (found.bpm, found.wav.size, found.loop.size) == (170, 3, 4)
+    store._s3.delete_object(Bucket=settings.s3_bucket, Key=found.loop.key)
     assert store.find(job_id) is None
 
 

@@ -2,6 +2,7 @@ package io.github.bberkayerciyes.usulbeat.storage;
 
 import java.io.InputStream;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.stereotype.Component;
@@ -71,6 +72,21 @@ public class ArtifactStorage implements DisposableBean {
           request -> request.bucket(bucket).key(key).range("bytes=" + first + "-" + last));
     } catch (SdkException e) {
       throw new StorageException("cannot read " + key, e);
+    }
+  }
+
+  /** A key that does not exist is not an error. */
+  public void delete(List<String> keys) {
+    for (String key : keys) {
+      try {
+        s3.deleteObject(request -> request.bucket(bucket).key(key));
+      } catch (S3Exception e) {
+        if (e.statusCode() != 404) {
+          throw new StorageException("cannot delete " + key, e);
+        }
+      } catch (SdkException e) {
+        throw new StorageException("cannot delete " + key, e);
+      }
     }
   }
 

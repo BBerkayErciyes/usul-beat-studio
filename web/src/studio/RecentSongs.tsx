@@ -38,6 +38,7 @@ export function RecentSongs({ catalog, openId, onOpen }: Props) {
                 <span> {describe(job)} </span>
                 <span className={styles.detail}>
                   {job.state === 'COMPLETED' ? time.format(new Date(job.createdAt)) : t.states[job.state]}
+                  {job.filesDeleted && `, ${t.onlySettings}`}
                 </span>
               </button>
             </li>

@@ -68,5 +68,8 @@ Thumbs.db
 /output/
 /worker/kits/
 
+# Saved songs
+/saved/
+
 # Hypothesis
 .hypothesis/

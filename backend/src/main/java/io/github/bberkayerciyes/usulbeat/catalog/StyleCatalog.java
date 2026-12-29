@@ -62,7 +62,18 @@ public class StyleCatalog {
         id,
         (String) own.get("name"),
         new Style.TempoRange((Integer) tempo.get("min"), (Integer) tempo.get("max")),
-        (String) harmony.get("mode"));
+        (String) harmony.get("mode"),
+        layers((Map<?, ?>) inherited(own, "choices", files)));
+  }
+
+  /** In the order of the file. */
+  private static List<Style.Layer> layers(Map<?, ?> choices) {
+    return choices.entrySet().stream()
+        .map(layer ->
+            new Style.Layer(
+                (String) layer.getKey(),
+                ((List<?>) layer.getValue()).stream().map(String.class::cast).toList()))
+        .toList();
   }
 
   private static Object inherited(

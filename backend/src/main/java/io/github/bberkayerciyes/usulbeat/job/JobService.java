@@ -2,16 +2,24 @@ package io.github.bberkayerciyes.usulbeat.job;
 
 import io.github.bberkayerciyes.usulbeat.catalog.Style;
 import io.github.bberkayerciyes.usulbeat.catalog.StyleCatalog;
+import io.github.bberkayerciyes.usulbeat.library.Recipe;
+import io.github.bberkayerciyes.usulbeat.library.SongLibrary;
 import io.github.bberkayerciyes.usulbeat.messaging.Outbox;
 import io.github.bberkayerciyes.usulbeat.messaging.SongRequest;
+import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent.StoredFile;
+import io.github.bberkayerciyes.usulbeat.storage.ArtifactStorage;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -25,13 +33,28 @@ class JobService {
 
   private static final Logger LOG = LoggerFactory.getLogger(JobService.class);
 
+  private static final List<String> PLAYING =
+      List.of("kick", "snare", "hats", "808", "pad", "atmosphere", "melody");
+  // Silent on auto in some styles.
+  private static final List<String> EXTRA = List.of("counter", "texture");
+
   private final JobRepository jobs;
   private final StyleCatalog styles;
   private final Outbox outbox;
+  private final ArtifactStorage storage;
+  private final SongLibrary library;
   private final JobProperties properties;
   private final SecureRandom random = new SecureRandom();
 
-  JobService(JobRepository jobs, StyleCatalog styles, Outbox outbox, JobProperties properties) {
+  JobService(
+      JobRepository jobs,
+      StyleCatalog styles,
+      Outbox outbox,
+      ArtifactStorage storage,
+      SongLibrary library,
+      JobProperties properties) {
+    this.storage = storage;
+    this.library = library;
     this.jobs = jobs;
     this.styles = styles;
     this.outbox = outbox;
@@ -57,17 +80,91 @@ class JobService {
             properties.modelVersion(),
             now());
     jobs.insert(job, idempotencyKey, hash);
-    outbox.add(
-        new SongRequest(
-            job.id(),
+    outbox.add(request(job));
+    try (var ignored = MDC.putCloseable("jobId", job.id().toString())) {
+      LOG.info("Job created: {}, seed {}", song, job.seed());
+    }
+    return job;
+  }
+
+  private SongRequest request(Job job) {
+    SongSettings song = job.song();
+    Map<String, String> layers = new LinkedHashMap<>();
+    for (Style.Layer layer : styles.find(song.styleId()).orElseThrow().layers()) {
+      layers.put(layer.id(), song.layers().getOrDefault(layer.id(), SongSettings.AUTO));
+    }
+    return new SongRequest(
+        job.id(),
+        song.styleId(),
+        song.bpm(),
+        song.key(),
+        song.length().value(),
+        job.seed(),
+        job.modelVersion(),
+        layers);
+  }
+
+  /** Asking again while they are made, or when they exist, changes nothing. */
+  @Transactional
+  public Job requestStems(UUID id) {
+    Job job = completedSong(id);
+    if (job.stemsState() == StemsState.MAKING || job.stemsState() == StemsState.READY) {
+      return job;
+    }
+    if (!job.modelVersion().equals(properties.modelVersion())) {
+      throw ApiException.otherVersion();
+    }
+    Job asked = job.withStems(StemsState.MAKING, null, now());
+    jobs.update(asked);
+    outbox.addStems(request(asked));
+    return asked;
+  }
+
+  /**
+   * Copies the song into the library. The row stays locked meanwhile, so that its files are not
+   * deleted in the middle of it.
+   */
+  @Transactional
+  public Job save(UUID id) {
+    Job job = completedSong(id);
+    SongSettings song = job.song();
+    boolean isLoop = song.length() == SongLength.LOOP;
+    List<SongLibrary.Source> files = new ArrayList<>();
+    files.add(source(job, ArtifactType.WAV, isLoop ? "loop.wav" : "song.wav", job.files().wav()));
+    if (job.files().loop() != null) {
+      files.add(source(job, ArtifactType.LOOP, "loop.wav", job.files().loop()));
+    }
+    files.add(source(job, ArtifactType.MIDI, "song.mid", job.files().midi()));
+    library.save(
+        new Recipe(
+            id,
             song.styleId(),
             song.bpm(),
             song.key(),
             song.length().value(),
             job.seed(),
-            job.modelVersion()));
-    try (var ignored = MDC.putCloseable("jobId", job.id().toString())) {
-      LOG.info("Job created: {}, seed {}", song, job.seed());
+            job.modelVersion(),
+            song.layers()),
+        files);
+    return job;
+  }
+
+  private SongLibrary.Source source(Job job, ArtifactType type, String name, StoredFile file) {
+    return new SongLibrary.Source(
+        type.path(),
+        name,
+        type.contentType().toString(),
+        file.sha256(),
+        () -> storage.open(type.key(job.id()), 0, file.size() - 1));
+  }
+
+  private Job completedSong(UUID id) {
+    Job job = jobs.findAndLock(id).orElseThrow(ApiException::jobNotFound);
+    if (job.state() != JobState.COMPLETED || job.song() == null) {
+      throw ApiException.notCompleted();
+    }
+    if (!job.hasFiles()) {
+      throw ApiException.filesDeleted();
     }
     return job;
   }
@@ -124,6 +221,31 @@ class JobService {
           "TEMPO_OUT_OF_RANGE",
           "%d BPM is outside the range of %s: %d to %d."
               .formatted(song.bpm(), style.id(), style.tempo().min(), style.tempo().max()));
+    }
+    checkLayers(song.layers(), style);
+  }
+
+  private static void checkLayers(Map<String, String> chosen, Style style) {
+    Map<String, List<String>> offered = new HashMap<>();
+    style.layers().forEach(layer -> offered.put(layer.id(), layer.sounds()));
+    chosen.forEach((layer, sound) -> {
+      if (!offered.containsKey(layer)) {
+        throw ApiException.invalid("UNKNOWN_LAYER", "The style has no such layer.");
+      }
+      if (!sound.equals(SongSettings.OFF) && !offered.get(layer).contains(sound)) {
+        throw ApiException.invalid(
+            "UNKNOWN_SOUND",
+            "The layer %s offers auto, off, %s."
+                .formatted(layer, String.join(", ", offered.get(layer))));
+      }
+    });
+    boolean silent =
+        PLAYING.stream().allMatch(layer -> SongSettings.OFF.equals(chosen.get(layer)))
+            && EXTRA.stream()
+                .allMatch(
+                    layer -> chosen.getOrDefault(layer, SongSettings.OFF).equals(SongSettings.OFF));
+    if (silent) {
+      throw ApiException.invalid("NOTHING_TO_PLAY", "At least one layer must play.");
     }
   }
 

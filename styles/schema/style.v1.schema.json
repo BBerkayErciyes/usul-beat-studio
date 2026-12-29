@@ -472,6 +472,131 @@
           }
         }
       }
+    },
+    "choices": {
+      "description": "The sounds that a user can choose for each layer. \"auto\" and \"off\" always exist.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kick",
+        "snare",
+        "hats",
+        "808",
+        "pad",
+        "atmosphere",
+        "melody",
+        "counter",
+        "texture",
+        "transitions"
+      ],
+      "properties": {
+        "kick": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          }
+        },
+        "snare": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          }
+        },
+        "hats": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          }
+        },
+        "808": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          }
+        },
+        "pad": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "pad-warm",
+              "pad-choir"
+            ]
+          }
+        },
+        "atmosphere": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "drone",
+              "growl"
+            ]
+          }
+        },
+        "melody": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "bell",
+              "piano",
+              "brass",
+              "strings",
+              "chant",
+              "toll"
+            ]
+          }
+        },
+        "counter": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "glass",
+              "pluck"
+            ]
+          }
+        },
+        "texture": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "groan",
+              "vinyl"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "swells",
+              "impacts"
+            ]
+          }
+        }
+      }
     }
   },
   "$defs": {
