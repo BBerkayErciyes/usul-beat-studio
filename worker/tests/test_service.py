@@ -279,7 +279,7 @@ def test_permanent_errors_are_not_retried(broker, start):
     broker.send(song_message(styleId="waltz"))
     events = broker.events_until("failed")
     assert steps(events) == ["GENERATING", "failed"]
-    assert events[-1]["payload"]["errorCode"] == "UNKNOWN_STYLE"
+    assert events[-1]["payload"]["errorCode"] == "INVALID_REQUEST"
     assert events[-1]["payload"]["attempts"] == 1
 
 

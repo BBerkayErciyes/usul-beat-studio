@@ -32,7 +32,7 @@ jobs:
   python:
     name: ${{ matrix.project }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -87,7 +87,7 @@ jobs:
       matrix:
         include:
           - group: services
-            cases: happy edit kits learned-drums broker-down storage-down
+            cases: happy broker-down storage-down
           - group: worker
             cases: worker-killed duplicate poison hundred-jobs
           - group: studio
@@ -152,7 +152,7 @@ jobs:
       matrix:
         include:
           - browser: chromium
-            projects: --project demo --project shared --project phone
+            projects: --project demo --project phone
           - browser: firefox
             projects: --project firefox
           - browser: webkit

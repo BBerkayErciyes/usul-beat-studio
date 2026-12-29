@@ -86,7 +86,7 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
       )}
 
       {info && sections && sections.length > 1 && (
-        <Sections info={info} player={player} onJump={jump} />
+        <Sections info={info} player={player} ready={sound.data !== undefined} onJump={jump} />
       )}
 
       <div className={styles.controls}>
@@ -157,11 +157,13 @@ function Time({ player, seconds }: { player: Player; seconds: number | null }) {
 type SectionsProps = {
   info: SongInfo
   player: Player
+  /** Whether the file has arrived, so that there is something to jump in. */
+  ready: boolean
   onJump: (fraction: number) => void
 }
 
 /** The parts of the song, each as wide as it is long. A click continues there. */
-function Sections({ info, player, onJump }: SectionsProps) {
+function Sections({ info, player, ready, onJump }: SectionsProps) {
   const t = useTexts()
   const playhead = useRef<HTMLDivElement>(null)
   useFrame(player, (position) => {
@@ -178,6 +180,7 @@ function Sections({ info, player, onJump }: SectionsProps) {
             key={section.start}
             type="button"
             data-kind={kind}
+            disabled={!ready}
             style={{ flexGrow: section.bars }}
             aria-label={t.jumpTo(name, clockTime(section.start))}
             title={`${name} ${clockTime(section.start)}`}

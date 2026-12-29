@@ -173,3 +173,13 @@ açılır (depoda değil). Cevapları oradaki düğmeyle kopyala.
 - Tam şarkılar ve çeşitlilik: `cd worker; uv run usul-beat song-test`, sonra
   `uv run python tools/build_song_page.py ../output/song-test`. `output/song-test/index.html`. Sonuç (2026-12-29): 6 şarkı 5/5, 12 döngünün 11'i 5/5, hepsi rap için kullanılır.
 - Cila turu: `output/polish-test/index.html`. Sonuç: ______
+
+## H. Rap stüdyosu (15 dk, render bekleme dahil)
+
+http://127.0.0.1:15173. A, B ve C bölümleri eski usul stüdyosunu anlatır (etiket `usul-studio-v1`).
+
+1. Stil seç, "2 dk" ile bir şarkı yap. "Tam şarkı" ve "Loop" arasında geç, bölümlere tıkla. Sonuç: ______
+2. Aynı seed ile "4 dk". Tekrar eden bölümler sıkıyor mu? Sonuç: ______
+3. "Atmospheric Dark Trap, rich" ile bir şarkı. Sade Dark'tan iyi mi? Sonuç: ______
+4. Stem ZIP'i bir DAW'a at: parçalar birlikte doğru çalıyor mu? Sonuç: ______
+

@@ -40,11 +40,14 @@
 }
 
 /* Above the title, which has the full width on a phone. */
-.languages {
+.top {
   position: absolute;
   z-index: 1;
   top: 16px;
   right: 24px;
+}
+
+.languages {
   display: flex;
   gap: 16px;
 }

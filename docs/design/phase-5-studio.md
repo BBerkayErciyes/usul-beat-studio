@@ -56,6 +56,24 @@ Each takes the option that loses least or is easiest to change.
 | `worker` listening set, comparison, sampler and trap removed | the job path is removed, the library and its command line stay | `ml/` imports them, and deleting them loses work for no gain |
 | Style ids lose `-draft` | kept | the random streams and the approved tests are named after them |
 
+## Built
+
+Built on 2026-12-29. Measured on the development laptop with the containers, every file downloaded and its checksum
+compared:
+
+| Request | Time | Song | Stems zip |
+| --- | --- | --- | --- |
+| Dark, loop | 16 s | 3.4 MB (13 s) | 15.5 MB |
+| Dark, 2 minutes | 169 s | 31 MB (115 s) | 132 MB |
+| Hard, 4 minutes | 288 s | 67 MB (248 s) | 288 MB |
+
+The worker reached 1.6 GB of memory. Choices made while building:
+
+- An unknown style fails as `INVALID_REQUEST`: `beat.job.failed.v1` is frozen and has no code for it.
+- The demo keeps only the settings of a song and makes it again when it is opened.
+- A song plays once, a loop repeats.
+- Nothing deletes old jobs, and stems are large.
+
 ## Not in this phase
 
 Editor (phase 6), darbuka (phase 7), authentication, deployment.

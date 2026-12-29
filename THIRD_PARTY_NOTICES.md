@@ -6,22 +6,22 @@ themselves. The static demo serves all of them in one file, `THIRD_PARTY_NOTICES
 
 ## Sounds
 
-Two kits are cut from recordings. The other kits and the trap drums of the studio are synthesized by this project.
-The rap sound test uses recorded one-shots.
+The studio uses recorded one-shots, and the 808 and the instruments are synthesized by this project. The darbuka
+recordings belong to the kits of the earlier usul studio and its command line.
 
 | Recording | Used in | License |
 | --- | --- | --- |
 | Darbuka from [FreePats World Percussion](https://github.com/freepats/world-percussion) by Xavimart, Gonzalo and Roberto | `darbuka-dry` | CC0 1.0 |
 | Darbuka from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios LLC | `darbuka-deep` | CC0 1.0 |
-| Drum and percussion one-shots from [Sonic Pi](https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples), originally from Freesound | rap sound test | CC0 1.0 |
-| Claps and grand piano from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | rap sound test | CC0 1.0 |
+| Drum and percussion one-shots from [Sonic Pi](https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples), originally from Freesound | the rap studio | CC0 1.0 |
+| Claps and grand piano from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | the rap studio | CC0 1.0 |
 
 Commits, checksums and what was read: [data/manifest.yaml](data/manifest.yaml). CC0 asks for no credit, it is given
 anyway.
 
 ## Drum model
 
-`models/gmd-gru-v1.json`, the learned drum layer for 4/4, is part of the full system and of the static demo. This
+`models/gmd-gru-v1.json`, the learned drum layer for 4/4, belongs to the earlier usul studio and its command line. This
 project trained it on the [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) 1.0.0 by Google LLC,
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data was changed for training: 4/4
 beats only, quantized to 16 steps, reduced to kick, snare and two hi-hat voices. The file holds weights and no
@@ -38,6 +38,7 @@ These files are part of the build in `web/dist-demo`.
 | --- | --- | --- |
 | [Pyodide](https://github.com/pyodide/pyodide/tree/314.0.8), unchanged files of the npm package | 314.0.8 | MPL-2.0 |
 | [CPython](https://github.com/python/cpython/tree/v3.14.2) and its standard library, as built by Pyodide | 3.14.2 | PSF-2.0, with the incorporated software listed in `cpython-incorporated.txt` |
+| [NumPy](https://github.com/numpy/numpy), the wheel built by Pyodide, unchanged | 2.4.6 | BSD-3-Clause, and the licenses inside the wheel |
 | [mido](https://github.com/mido/mido) | 1.3.3 | MIT |
 | [packaging](https://github.com/pypa/packaging) | 26.4 | Apache-2.0 or BSD-2-Clause |
 | [React](https://github.com/facebook/react), React DOM and scheduler | 19.3.1 | MIT |

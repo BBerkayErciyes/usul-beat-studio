@@ -73,19 +73,22 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
 
   return (
     <div className={styles.studio}>
-      <div className={styles.languages} role="group" aria-label={t.language}>
-        {(Object.keys(LANGUAGES) as Language[]).map((each) => (
-          <button
-            key={each}
-            type="button"
-            lang={each}
-            aria-pressed={each === language}
-            onClick={() => setLanguage(each)}
-          >
-            {LANGUAGES[each]}
-          </button>
-        ))}
-      </div>
+      {/* Out of the flow, so it takes no cell of the grid. */}
+      <header className={styles.top}>
+        <div className={styles.languages} role="group" aria-label={t.language}>
+          {(Object.keys(LANGUAGES) as Language[]).map((each) => (
+            <button
+              key={each}
+              type="button"
+              lang={each}
+              aria-pressed={each === language}
+              onClick={() => setLanguage(each)}
+            >
+              {LANGUAGES[each]}
+            </button>
+          ))}
+        </div>
+      </header>
 
       <main className={styles.main}>
         {beatId && styleList ? (
