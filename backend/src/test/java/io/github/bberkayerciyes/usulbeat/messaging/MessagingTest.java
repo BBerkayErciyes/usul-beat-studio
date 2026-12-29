@@ -57,7 +57,7 @@ class MessagingTest extends BackendTest {
     Message message = receiveRequest();
     String body = new String(message.getBody(), java.nio.charset.StandardCharsets.UTF_8);
     String schema =
-        Files.readString(Path.of("../contracts/schemas/beat.job.requested.v5.schema.json"));
+        Files.readString(Path.of("../contracts/schemas/beat.job.requested.v6.schema.json"));
     assertThat(
             SchemaRegistry.withDialect(Dialects.getDraft202012())
                 .getSchema(schema, InputFormat.JSON)
@@ -88,7 +88,7 @@ class MessagingTest extends BackendTest {
   void rowLockedByAnotherInstanceIsSkipped() {
     transaction.executeWithoutResult(status -> {
       // Not committed, so no publisher can take it. SKIP LOCKED must not wait for it either.
-      insertOutboxRow("beat.job.requested.v5");
+      insertOutboxRow("beat.job.requested.v6");
       CompletableFuture.runAsync(publisher::publishPending).orTimeout(3, TimeUnit.SECONDS).join();
       assertThat(unsent()).isEqualTo(1);
     });
@@ -99,7 +99,7 @@ class MessagingTest extends BackendTest {
   @Test
   void parallelPublishersDoNotSendTwice() {
     for (int i = 0; i < 40; i++) {
-      insertOutboxRow("beat.job.requested.v5");
+      insertOutboxRow("beat.job.requested.v6");
     }
     var second = context.getAutowireCapableBeanFactory().createBean(OutboxPublisher.class);
     var runs =
@@ -161,9 +161,8 @@ class MessagingTest extends BackendTest {
     artifacts.put("midi", keyed(file, "jobs/" + foreign + "/beat.mid", "audio/midi"));
     artifacts.put("wav", keyed(file, "jobs/" + foreign + "/beat.wav", "audio/wav"));
     artifacts.put("loop", keyed(file, "jobs/" + foreign + "/loop.wav", "audio/wav"));
-    artifacts.put("stems", keyed(file, "jobs/" + foreign + "/stems.zip", "application/zip"));
     send(
-        "beat.job.completed.v2",
+        "beat.job.completed.v3",
         UUID.randomUUID(),
         id,
         Map.of(

@@ -21,6 +21,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{id}/stems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make the stems of a completed song
+         * @description Returns at once. The field stems of the job says when they are ready.
+         */
+        post: operations["stems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a completed song
+         * @description Copies WAV, MIDI and the recipe into the folder of saved songs, where they stay until they are deleted there. Saving again changes nothing.
+         */
+        post: operations["save"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/styles": {
         parameters: {
             query?: never;
@@ -30,6 +70,43 @@ export interface paths {
         };
         /** List the styles, with their tempo range */
         get: operations["list_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-songs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the saved songs, newest first */
+        get: operations["list_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-songs/{id}/files/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a file of a saved song
+         * @description Supports byte ranges.
+         */
+        get: operations["download"];
         put?: never;
         post?: never;
         delete?: never;
@@ -83,13 +160,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Download a file of a completed job
-         * @description Supports a single byte range. A request for several gets the whole file.
+         * Download a file of a job
+         * @description The loop of a song exists before the song is completed. Supports a single byte range. A request for several gets the whole file.
          */
-        get: operations["download"];
+        get: operations["download_1"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-songs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a saved song and its files for good */
+        delete: operations["delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -124,6 +218,16 @@ export interface components {
              * @example 1
              */
             seed?: number;
+            /**
+             * @description For each layer "auto", "off" or one of the sounds that the style offers. A layer that is missing is on auto.
+             * @example {
+             *       "kick": "kick-boom",
+             *       "pad": "off"
+             *     }
+             */
+            layers?: {
+                [key: string]: string;
+            };
         };
         ArtifactView: {
             /** @enum {string} */
@@ -163,6 +267,10 @@ export interface components {
              * @enum {string}
              */
             length?: "loop" | "2min" | "3min" | "4min" | null;
+            /** @description Only the layers that are not on auto. */
+            layers: {
+                [key: string]: string;
+            };
             /** Format: int64 */
             seed: number;
             modelVersion: string;
@@ -173,19 +281,59 @@ export interface components {
             /** Format: date-time */
             finishedAt?: string;
             error?: components["schemas"]["ErrorView"];
+            /**
+             * @description Missing until somebody asks for the stems.
+             * @enum {string}
+             */
+            stems?: "MAKING" | "READY" | "FAILED" | null;
+            /** @description The song was not saved, and another one was made. It can be made again. */
+            filesDeleted: boolean;
             artifacts: components["schemas"]["ArtifactView"][];
+        };
+        Layer: {
+            id: string;
+            sounds: string[];
         };
         Style: {
             id: string;
             name: string;
             tempo: components["schemas"]["TempoRange"];
             mode: string;
+            layers: components["schemas"]["Layer"][];
         };
         TempoRange: {
             /** Format: int32 */
             min: number;
             /** Format: int32 */
             max: number;
+        };
+        SavedFileView: {
+            /** @enum {string} */
+            type: "wav" | "loop" | "midi";
+            url: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        SavedSongView: {
+            id: string;
+            /** Format: uuid */
+            jobId: string;
+            /** Format: date-time */
+            savedAt: string;
+            styleId: string;
+            /** Format: int32 */
+            bpm: number;
+            key: string;
+            length: string;
+            /** Format: int64 */
+            seed: number;
+            modelVersion: string;
+            /** @description Only the layers that are not on auto. */
+            layers: {
+                [key: string]: string;
+            };
+            files: components["schemas"]["SavedFileView"][];
         };
         JobPage: {
             items: components["schemas"]["JobView"][];
@@ -302,6 +450,84 @@ export interface operations {
             };
         };
     };
+    stems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asked for, being made, or already there */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Not completed, or made by another version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The files of the song are gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not completed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The files of the song are gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_1: {
         parameters: {
             query?: never;
@@ -318,6 +544,49 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Style"][];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SavedSongView"][];
+                };
+            };
+        };
+    };
+    download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
@@ -377,7 +646,7 @@ export interface operations {
             };
         };
     };
-    download: {
+    download_1: {
         parameters: {
             query?: never;
             header?: {
@@ -419,6 +688,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The song was not saved, its files are gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description The range is outside the file */
             416: {
                 headers: {
@@ -427,6 +705,26 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

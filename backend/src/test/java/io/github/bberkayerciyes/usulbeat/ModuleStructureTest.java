@@ -12,7 +12,7 @@ class ModuleStructureTest {
   @Test
   void hasTheAgreedModules() {
     assertThat(modules.stream().map(module -> module.getIdentifier().toString()))
-        .containsExactlyInAnyOrder("job", "catalog", "storage", "messaging");
+        .containsExactlyInAnyOrder("job", "catalog", "storage", "messaging", "library");
   }
 
   @Test

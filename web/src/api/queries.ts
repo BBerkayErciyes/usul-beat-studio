@@ -8,13 +8,14 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { parseSongFile } from '../song/songFile.ts'
-import { isFinal, type Job, type SongRequest } from './beatApi.ts'
+import { isFinal, type Job, type SongLibrary, type SongRequest } from './beatApi.ts'
 import { useApi } from './context.ts'
 import { isTemporary } from './errors.ts'
 
 const RECENT_JOBS = 8
 const JOBS = ['jobs']
 const STYLES = ['styles']
+const SAVED = ['saved']
 const jobKey = (id: string) => ['job', id]
 
 export function createQueryClient(): QueryClient {
@@ -85,6 +86,8 @@ export function useJob(id: string | null) {
     queryKey: jobKey(id ?? ''),
     queryFn: id === null ? skipToken : async ({ signal }) => newest(client, await api.getJob(id, signal)),
     staleTime: Infinity,
+    // A completed job has no event stream any more.
+    refetchInterval: ({ state }) => (state.data?.stems === 'MAKING' ? 2000 : false),
     ...untilItAnswers,
   })
   const isOpen = query.data !== undefined && !isFinal(query.data)
@@ -94,7 +97,10 @@ export function useJob(id: string | null) {
     const stop = api.followJob(id, {
       onJob: (job) => {
         store(client, job)
-        if (isFinal(job)) void client.invalidateQueries({ queryKey: JOBS })
+        if (!isFinal(job)) return
+        void client.invalidateQueries({ queryKey: JOBS })
+        // The files of the song before are gone now, unless it was saved.
+        void client.invalidateQueries({ queryKey: ['job'], predicate: ({ queryKey }) => queryKey[1] !== id })
       },
       onConnection: setConnected,
       // Asking once more puts the reason into the query.
@@ -122,17 +128,50 @@ export function useCreateSong(onCreated: (id: string) => void) {
   })
 }
 
-/** What beat.json says about a completed song. Null for an older beat. */
+/** Asks for the stems. The job says when they are there. */
+export function useMakeStems(makeStems: (id: string) => Promise<Job>) {
+  const client = useQueryClient()
+  return useMutation({ mutationFn: makeStems, onSuccess: (job) => store(client, job) })
+}
+
+export function useSavedSongs(library: SongLibrary) {
+  return useQuery({
+    queryKey: SAVED,
+    queryFn: ({ signal }) => library.list(signal),
+    staleTime: Infinity,
+    ...untilItAnswers,
+  })
+}
+
+export function useSaveSong(library: SongLibrary) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (job: Job) => library.save(job),
+    onSuccess: () => client.invalidateQueries({ queryKey: SAVED }),
+  })
+}
+
+export function useDeleteSaved(library: SongLibrary) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => library.delete(id),
+    // Also after a failure: the song can be gone already.
+    onSettled: () => client.invalidateQueries({ queryKey: SAVED }),
+  })
+}
+
+/** What beat.json says about a completed song. Null for an older beat. It comes after the loop. */
 export function useSongInfo(job: Job) {
   const api = useApi()
+  const hasInfo = job.artifacts.some(({ type }) => type === 'metadata')
   return useQuery({
     queryKey: ['info', job.id],
-    queryFn: async ({ signal }) => parseSongFile(await api.loadFile(job, 'metadata', signal)),
+    queryFn: hasInfo ? async ({ signal }) => parseSongFile(await api.loadFile(job, 'metadata', signal)) : skipToken,
     staleTime: Infinity,
   })
 }
 
-/** The files of a completed job never change. */
+/** The files of a job never change. */
 export function useSound(job: Job, type: 'wav' | 'loop') {
   const api = useApi()
   return useQuery({

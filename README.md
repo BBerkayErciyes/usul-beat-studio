@@ -1,7 +1,8 @@
 # usul-beat-studio
 
 A web app that makes rap beats. Pick a style, a tempo, a key, a seed and a length, press one button, and get a full song
-with its 8 bar loop, a MIDI file and stems.
+with its 8 bar loop, a MIDI file and, on request, stems. Every layer, from the kick to the transitions, can be left to the
+seed, turned off or given another sound.
 
 ![The studio with a finished song: its parts as blocks, play, and the downloads](docs/screenshots/studio.png)
 
@@ -43,8 +44,9 @@ flowchart LR
   mq --> worker["worker<br/>Python"]
   worker -->|"progressed, completed, failed"| mq
   mq --> backend
-  worker -->|"MIDI, WAV, loop, stems"| s3[(SeaweedFS, S3 API)]
+  worker -->|"MIDI, WAV, loop, stems on request"| s3[(SeaweedFS, S3 API)]
   backend -->|read| s3
+  backend -->|save| saved[/"saved/ on this computer"/]
 ```
 
 Details: [architecture](docs/architecture.md), [design](docs/design/rap-beat-maker.md), [decisions](docs/adr).
@@ -71,11 +73,12 @@ CI runs all of the tests.
 
 - **Judged by one listener.** The first songs and loops were approved by ear; the later changes, the longer lengths and
   the rich variant have not been heard yet.
-- **No editor.** A song cannot be changed yet, only made again with another seed. The
+- **No editor.** The sounds of a song can be changed, its notes cannot. The
   [design](docs/design/rap-beat-maker.md#7-phases) plans one.
 - **No authentication.** All ports are published on 127.0.0.1 only. Do not make them reachable from other machines.
 - **The demo makes less:** loops and 2 minute songs, no stems. No test can hear, and Safari is open.
-- Stems are large: about 130 MB for 2 minutes and 290 MB for 4, and nothing deletes old jobs.
+- **Unsaved songs are temporary.** Their files are deleted when the next song is ready, only the settings stay. Saved ones
+  are in `saved/`, about 25 MB for 2 minutes.
 
 ## Repository
 

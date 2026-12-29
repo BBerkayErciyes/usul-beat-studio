@@ -73,6 +73,13 @@ class JobEvents {
     } else {
       LOG.info("{} -> {}, attempt {}", before.state(), after.state(), after.attempt());
     }
+    if (before.state() != JobState.COMPLETED && after.state() == JobState.COMPLETED) {
+      // Not when the song was requested: until now the one before could still be heard and saved.
+      jobs.expireFilesBefore(after);
+    }
+    if (after.stemsState() == StemsState.READY && !after.filesState().available()) {
+      jobs.expireFiles(after.id());
+    }
     events.publishEvent(new JobChanged(after));
   }
 

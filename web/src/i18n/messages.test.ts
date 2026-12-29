@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { ApiError, toError, UnreachableError } from '../api/errors.ts'
 import { DecodeError } from '../audio/player.ts'
@@ -59,6 +59,21 @@ describe('failed jobs', () => {
     expect(failed('WORKER_CRASHED').sameSeed).toBe(false)
     expect(failed('SOMETHING_NEW')).toMatchObject({ code: 'SOMETHING_NEW', sameSeed: true })
   })
+})
+
+test('every layer and sound that a style offers has a name in both languages', () => {
+  const files = readdirSync('../styles').filter((name) => name.endsWith('.yaml'))
+  const lines = files.flatMap((name) => {
+    const block = readFileSync(`../styles/${name}`, 'utf8').match(/^choices:\r?\n((?: +.+\r?\n)+)/m)?.[1] ?? ''
+    return [...block.matchAll(/^ +"?(\w+)"?: \[(.+)\]/gm)]
+  })
+  expect(lines.length).toBeGreaterThanOrEqual(20)
+  for (const [, layer, sounds] of lines) {
+    for (const texts of [en, tr]) {
+      expect(texts.layerNames[layer], layer).toBeTruthy()
+      for (const sound of sounds.split(', ')) expect(texts.soundNames[sound], sound).toBeTruthy()
+    }
+  }
 })
 
 test('both languages have the same codes', () => {

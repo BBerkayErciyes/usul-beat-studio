@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { execSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 
-/** A song is rendered with all its stems, which takes some minutes. */
+/** A song takes about a minute, and more on a small computer. */
 const SONG_TIMEOUT = 360_000
 
 const length = (page: Page, name: string) => page.getByRole('group', { name: 'Length' }).getByText(name)
@@ -41,6 +41,8 @@ test('makes a loop, plays it and gives its files', async ({ page }) => {
   expect(wav.name).toBe('dark-atmos-draft-144bpm-F-seed5-loop.wav')
   expect(wav.content.subarray(0, 4).toString()).toBe('RIFF')
   expect((await download(page, 'MIDI')).content.subarray(0, 4).toString()).toBe('MThd')
+  await page.getByRole('button', { name: 'Make stems' }).click()
+  await expect(page.getByRole('link', { name: 'Stems (ZIP)' })).toBeVisible({ timeout: 120_000 })
   expect((await download(page, 'Stems (ZIP)')).content.subarray(0, 2).toString()).toBe('PK')
   expect(await accessibility(page)).toEqual([])
 })
@@ -48,8 +50,15 @@ test('makes a loop, plays it and gives its files', async ({ page }) => {
 test('makes a full song, and switches between it and its loop', async ({ page }) => {
   test.setTimeout(SONG_TIMEOUT + 60_000)
   await make(page, '2 min', '6')
+  // The loop comes first, and goes on when the song arrives.
+  await expect(page.getByText('The loop is ready. The full song is being rendered')).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByRole('link', { name: 'Song WAV' })).toBeHidden()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(stop(page)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Song WAV' })).toBeVisible({ timeout: SONG_TIMEOUT })
   await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible()
+  await expect(stop(page)).toBeVisible()
+  await page.getByRole('group', { name: 'What to play' }).getByText('Full song').click()
 
   const parts = page.getByRole('group', { name: 'Parts of the song' })
   await expect(parts.getByRole('button')).toHaveCount(8)
@@ -67,6 +76,39 @@ test('makes a full song, and switches between it and its loop', async ({ page })
   await page.getByRole('button', { name: 'Use these settings' }).click()
   await expect(seedField(page)).toHaveValue('6')
   expect(await accessibility(page)).toEqual([])
+})
+
+test('keeps a saved song until it is deleted, and an unsaved one until the next', async ({ page }) => {
+  test.setTimeout(300_000)
+  const saved = page.getByRole('region', { name: 'Saved songs' })
+  await make(page, 'Loop', '11')
+  await page.getByRole('button', { name: 'Save song' }).click({ timeout: 120_000 })
+  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled()
+  await expect(saved.getByRole('listitem')).toHaveCount(1)
+
+  // The same song with one layer changed.
+  await page.getByRole('button', { name: 'Use these settings' }).click()
+  await page.getByText('Layers all on auto').click()
+  await page.getByRole('combobox', { name: 'Kick' }).selectOption('Boom')
+  await page.getByRole('combobox', { name: 'Pad' }).selectOption('off')
+  await page.getByRole('button', { name: 'Make song' }).click()
+  await expect(page.getByText('Kick: Boom, Pad: off')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save song' })).toBeVisible({ timeout: 120_000 })
+
+  const recent = page.getByRole('region', { name: 'Recent songs' })
+  await recent.getByRole('button').nth(1).click()
+  await expect(page.getByText('The files of this song were deleted')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Make it again' })).toBeVisible()
+
+  await saved.getByRole('button', { name: /^Play/ }).click()
+  await expect(saved.getByRole('button', { name: /^Stop/ })).toBeVisible()
+  const [file] = await Promise.all([page.waitForEvent('download'), saved.getByRole('link', { name: /WAV/ }).click()])
+  expect((await readFile(await file.path())).subarray(0, 4).toString()).toBe('RIFF')
+  expect(await accessibility(page)).toEqual([])
+
+  await saved.getByRole('button', { name: /^Delete/ }).click()
+  await saved.getByRole('button', { name: 'Yes, delete' }).click()
+  await expect(saved.getByText('Songs that you save stay here')).toBeVisible()
 })
 
 test('shows the song and the settings side by side on a wide screen', async ({ page }) => {

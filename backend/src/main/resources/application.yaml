@@ -74,6 +74,7 @@ usul:
     queued-timeout: "${JOB_QUEUED_TIMEOUT:30m}"
     running-timeout: "${JOB_RUNNING_TIMEOUT:20m}"
     watchdog-interval: 30s
+    cleanup-interval: 5s
     metrics-interval: 5s
     stream-heartbeat: 15s
     stream-max-age: 30m
@@ -85,6 +86,8 @@ usul:
     outbox-interval: 500ms
     outbox-pause: 2s
     confirm-timeout: 5s
+  library:
+    directory: "${SAVED_DIR:../saved}"
   storage:
     endpoint: "http://${S3_HOST:127.0.0.1}:${S3_PORT:18333}"
     region: us-east-1

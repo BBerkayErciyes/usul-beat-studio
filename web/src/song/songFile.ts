@@ -24,7 +24,7 @@ export function parseSongFile(data: ArrayBuffer): SongInfo | null {
     seconds: number
     sections: { name: string; start_seconds: number; bars: number }[]
   }
-  if (file.format_version !== 5) return null
+  if (file.format_version !== 5 && file.format_version !== 6) return null
   const { bpm, key, mode, seconds, sections } = file
   return {
     bpm,

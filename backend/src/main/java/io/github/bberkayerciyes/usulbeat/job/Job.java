@@ -25,11 +25,18 @@ record Job(
     @Nullable Instant finishedAt,
     @Nullable String errorCode,
     @Nullable String errorDetail,
-    @Nullable Files files) {
+    @Nullable Files files,
+    FilesState filesState,
+    @Nullable StemsState stemsState) {
 
-  /** Null for a file that the job does not have. */
+  /**
+   * Null for a file that the job does not have. While a song is rendered, only the loop is there.
+   */
   record Files(
-      StoredFile midi, StoredFile wav, @Nullable StoredFile loop, @Nullable StoredFile stems) {}
+      @Nullable StoredFile midi,
+      @Nullable StoredFile wav,
+      @Nullable StoredFile loop,
+      @Nullable StoredFile stems) {}
 
   static Job queued(UUID id, SongSettings song, long seed, String modelVersion, Instant now) {
     return new Job(
@@ -47,21 +54,49 @@ record Job(
         null,
         null,
         null,
+        null,
+        FilesState.TEMPORARY,
         null);
   }
 
   Job progressedTo(JobState next, int newAttempt, Instant now) {
+    Instant started = startedAt == null ? now : startedAt;
+    return with(next, newAttempt, song, now, started, null, null, null, files, null);
+  }
+
+  /** The state stays: only the loop can be heard now. */
+  Job previewedWith(int bpm, String key, StoredFile loop, Instant now) {
+    Files preview = new Files(null, null, loop, null);
     return with(
-        next, newAttempt, song, now, startedAt == null ? now : startedAt, null, null, null, null);
+        state, attempt, song.with(bpm, key), now, startedAt, null, null, null, preview, null);
   }
 
   Job completedWith(int bpm, String key, Files newFiles, Instant now) {
-    SongSettings used = new SongSettings(song.styleId(), bpm, key, song.length());
-    return with(JobState.COMPLETED, attempt, used, now, startedAt, now, null, null, newFiles);
+    return with(
+        JobState.COMPLETED,
+        attempt,
+        song.with(bpm, key),
+        now,
+        startedAt,
+        now,
+        null,
+        null,
+        newFiles,
+        newFiles.stems() == null ? null : StemsState.READY);
   }
 
   Job failedWith(String code, String detail, Instant now) {
-    return with(JobState.FAILED, attempt, song, now, startedAt, now, code, detail, null);
+    return with(JobState.FAILED, attempt, song, now, startedAt, now, code, detail, null, null);
+  }
+
+  /** A completed job stays completed, whatever happens to its stems. */
+  Job withStems(StemsState next, @Nullable StoredFile stems, Instant now) {
+    Files all = new Files(files.midi(), files.wav(), files.loop(), stems);
+    return with(state, attempt, song, now, startedAt, finishedAt, null, null, all, next);
+  }
+
+  boolean hasFiles() {
+    return state == JobState.COMPLETED && filesState.available();
   }
 
   private Job with(
@@ -73,7 +108,8 @@ record Job(
       Instant finished,
       String code,
       String detail,
-      Files newFiles) {
+      Files newFiles,
+      StemsState newStems) {
     return new Job(
         id,
         next,
@@ -89,6 +125,8 @@ record Job(
         finished,
         code,
         detail,
-        newFiles);
+        newFiles,
+        filesState,
+        newStems);
   }
 }

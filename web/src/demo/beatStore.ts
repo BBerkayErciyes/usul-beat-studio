@@ -9,7 +9,7 @@ export type StoredBeat = {
   /** ISO 8601, so the order of the texts is the order in time. */
   createdAt: string
   /** With the tempo, key and seed that were used. */
-  request: Required<SongRequest>
+  request: Required<Omit<SongRequest, 'layers'>> & Pick<SongRequest, 'layers'>
 }
 
 export interface BeatStore {

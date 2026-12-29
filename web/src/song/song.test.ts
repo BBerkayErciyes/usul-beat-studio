@@ -2,10 +2,19 @@ import { describe, expect, test } from 'vitest'
 import type { Style } from '../api/beatApi.ts'
 import { fileName } from '../api/beatApi.ts'
 import { job } from '../test/fixtures.ts'
-import { formOf, initialForm, invalidFields, toRequest } from './form.ts'
+import { formOf, initialForm, invalidFields, offered, toRequest } from './form.ts'
 import { clockTime, parseSongFile, sectionKind } from './songFile.ts'
 
-const DARK: Style = { id: 'dark-atmos-draft', name: 'Dark', tempo: { min: 136, max: 152 }, mode: 'harmonic_minor' }
+const DARK: Style = {
+  id: 'dark-atmos-draft',
+  name: 'Dark',
+  tempo: { min: 136, max: 152 },
+  mode: 'harmonic_minor',
+  layers: [
+    { id: 'kick', sounds: ['kick-round', 'kick-boom'] },
+    { id: '808', sounds: ['round'] },
+  ],
+}
 const file = (content: object) => new TextEncoder().encode(JSON.stringify(content)).buffer
 
 describe('the form', () => {
@@ -24,17 +33,28 @@ describe('the form', () => {
     expect(invalidFields({ ...initialForm([DARK]), seed: '4294967295' }, DARK)).toEqual([])
   })
 
+  test('sends the layers that are not on auto', () => {
+    const layers = { kick: 'kick-boom', '808': 'off' }
+    expect(toRequest({ ...initialForm([DARK]), layers })).toEqual({ styleId: DARK.id, length: '2min', layers })
+    expect(formOf(job({ layers }), [DARK])?.layers).toEqual(layers)
+  })
+
+  test('keeps only what the other style offers too', () => {
+    const chosen = { kick: 'kick-boom', '808': 'weight', pad: 'off' }
+    expect(offered(chosen, DARK)).toEqual({ kick: 'kick-boom' })
+  })
+
   test('takes the settings of a song, but not of an earlier beat', () => {
-    expect(formOf(job(), [DARK])).toEqual({ styleId: DARK.id, length: '2min', bpm: '144', key: 'F', seed: '7' })
+    expect(formOf(job(), [DARK])).toEqual({ styleId: DARK.id, length: '2min', bpm: '144', key: 'F', seed: '7', layers: {} })
     expect(formOf(job({ styleId: undefined, usulId: 'roman-9-8-2223' }), [DARK])).toBeNull()
   })
 })
 
 describe('beat.json', () => {
-  test('gives the sections with their place', () => {
+  test.each([5, 6])('gives the sections with their place, format %i', (format_version) => {
     const info = parseSongFile(
       file({
-        format_version: 5,
+        format_version,
         bpm: 144,
         key: 'F',
         mode: 'phrygian',

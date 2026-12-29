@@ -12,18 +12,23 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 @Repository
 class JobRepository {
 
+  private static final TypeReference<Map<String, String>> LAYERS = new TypeReference<>() {};
   private static final String OPEN = "state IN ('QUEUED', 'GENERATING', 'RENDERING')";
   // Any fixed number. It is the name of the lock.
   private static final long CREATE_LOCK = 7_309_454_022L;
 
   private final JdbcClient jdbc;
+  private final JsonMapper json;
 
-  JobRepository(JdbcClient jdbc) {
+  JobRepository(JdbcClient jdbc, JsonMapper json) {
     this.jdbc = jdbc;
+    this.json = json;
   }
 
   record Keyed(UUID jobId, String requestHash) {}
@@ -38,8 +43,9 @@ class JobRepository {
     jdbc.sql(
             """
             INSERT INTO job (id, state, attempt, version, style_id, tempo_bpm, song_key, song_length,
-              seed, model_version, idempotency_key, request_hash, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              layers, files_state, seed, model_version, idempotency_key, request_hash, created_at,
+              updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """)
         .params(
             job.id(),
@@ -50,6 +56,8 @@ class JobRepository {
             song.bpm(),
             song.key(),
             song.length().value(),
+            json.writeValueAsString(song.layers()),
+            job.filesState().name(),
             job.seed(),
             job.modelVersion(),
             idempotencyKey,
@@ -70,7 +78,8 @@ class JobRepository {
                   error_code = :code, error_detail = :detail, tempo_bpm = :bpm, song_key = :key,
                   midi_size = :midiSize, midi_sha256 = :midiSha, wav_size = :wavSize,
                   wav_sha256 = :wavSha, loop_size = :loopSize, loop_sha256 = :loopSha,
-                  stems_size = :stemsSize, stems_sha256 = :stemsSha
+                  stems_size = :stemsSize, stems_sha256 = :stemsSha,
+                  stems_state = :stemsState
                 WHERE id = :id
                 """)
             .param("state", job.state().name())
@@ -83,6 +92,7 @@ class JobRepository {
             .param("detail", job.errorDetail())
             .param("bpm", tempo(job))
             .param("key", job.song() == null ? null : job.song().key())
+            .param("stemsState", job.stemsState() == null ? null : job.stemsState().name())
             .param("id", job.id());
     statement = file(statement, "midi", files == null ? null : files.midi());
     statement = file(statement, "wav", files == null ? null : files.wav());
@@ -106,16 +116,13 @@ class JobRepository {
   }
 
   Optional<Job> find(UUID id) {
-    return jdbc.sql("SELECT * FROM job WHERE id = ?")
-        .param(id)
-        .query(JobRepository::map)
-        .optional();
+    return jdbc.sql("SELECT * FROM job WHERE id = ?").param(id).query(this::map).optional();
   }
 
   Optional<Job> findAndLock(UUID id) {
     return jdbc.sql("SELECT * FROM job WHERE id = ? FOR UPDATE")
         .param(id)
-        .query(JobRepository::map)
+        .query(this::map)
         .optional();
   }
 
@@ -133,11 +140,40 @@ class JobRepository {
             SELECT * FROM job
             WHERE (state = 'QUEUED' AND updated_at < ?)
               OR (state IN ('GENERATING', 'RENDERING') AND updated_at < ?)
+              OR (stems_state = 'MAKING' AND updated_at < ?)
             ORDER BY updated_at LIMIT 100 FOR UPDATE SKIP LOCKED
             """)
-        .params(timestamp(queuedBefore), timestamp(runningBefore))
-        .query(JobRepository::map)
+        .params(timestamp(queuedBefore), timestamp(runningBefore), timestamp(queuedBefore))
+        .query(this::map)
         .list();
+  }
+
+  /** Marks the files of every earlier song that has ended. */
+  void expireFilesBefore(Job job) {
+    jdbc.sql(
+            """
+            UPDATE job SET files_state = 'EXPIRED', version = version + 1
+            WHERE files_state = 'TEMPORARY' AND state IN ('COMPLETED', 'FAILED')
+              AND created_at < ? AND id <> ?
+            """)
+        .params(timestamp(job.createdAt()), job.id())
+        .update();
+  }
+
+  /** After the files were deleted, a late stems file would be left behind: delete once more. */
+  void expireFiles(UUID id) {
+    jdbc.sql("UPDATE job SET files_state = 'EXPIRED' WHERE id = ?").param(id).update();
+  }
+
+  List<UUID> findExpiredAndLock() {
+    return jdbc.sql(
+            "SELECT id FROM job WHERE files_state = 'EXPIRED' LIMIT 20 FOR UPDATE SKIP LOCKED")
+        .query(UUID.class)
+        .list();
+  }
+
+  void markFilesDeleted(UUID id) {
+    jdbc.sql("UPDATE job SET files_state = 'DELETED' WHERE id = ?").param(id).update();
   }
 
   List<Job> list(JobState state, int limit, long offset) {
@@ -150,7 +186,7 @@ class JobRepository {
         .param("state", name)
         .param("limit", limit)
         .param("offset", offset)
-        .query(JobRepository::map)
+        .query(this::map)
         .list();
   }
 
@@ -178,7 +214,7 @@ class JobRepository {
     return counts;
   }
 
-  private static Job map(ResultSet rs, int row) throws SQLException {
+  private Job map(ResultSet rs, int row) throws SQLException {
     String styleId = rs.getString("style_id");
     SongSettings song =
         styleId == null
@@ -187,13 +223,16 @@ class JobRepository {
                 styleId,
                 rs.getObject("tempo_bpm", Integer.class),
                 rs.getString("song_key"),
-                SongLength.of(rs.getString("song_length")));
+                SongLength.of(rs.getString("song_length")),
+                json.readValue(rs.getString("layers"), LAYERS));
     UsulBeat usul =
         styleId != null
             ? null
             : new UsulBeat(
                 rs.getString("usul_id"), rs.getInt("tempo_bpm"), rs.getString("tempo_unit"));
-    StoredFile midi = file(rs, "midi");
+    var files =
+        new Job.Files(file(rs, "midi"), file(rs, "wav"), file(rs, "loop"), file(rs, "stems"));
+    String stems = rs.getString("stems_state");
     return new Job(
         rs.getObject("id", UUID.class),
         JobState.valueOf(rs.getString("state")),
@@ -209,9 +248,9 @@ class JobRepository {
         instant(rs, "finished_at"),
         rs.getString("error_code"),
         rs.getString("error_detail"),
-        midi == null
-            ? null
-            : new Job.Files(midi, file(rs, "wav"), file(rs, "loop"), file(rs, "stems")));
+        files.midi() == null && files.loop() == null ? null : files,
+        FilesState.valueOf(rs.getString("files_state")),
+        stems == null ? null : StemsState.valueOf(stems));
   }
 
   private static StoredFile file(ResultSet rs, String name) throws SQLException {

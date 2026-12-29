@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -24,12 +25,16 @@ record JobView(
         @Nullable String key,
     @Schema(description = "Missing for a beat of the earlier usul studio.")
         @Nullable SongLength length,
+    @Schema(description = "Only the layers that are not on auto.") Map<String, String> layers,
     long seed,
     String modelVersion,
     Instant createdAt,
     Instant updatedAt,
     @Nullable Instant finishedAt,
     @Nullable ErrorView error,
+    @Schema(description = "Missing until somebody asks for the stems.") @Nullable StemsState stems,
+    @Schema(description = "The song was not saved, and another one was made. It can be made again.")
+        boolean filesDeleted,
     List<ArtifactView> artifacts) {
 
   record ErrorView(String code, String message) {}
@@ -53,6 +58,7 @@ record JobView(
         song == null ? Integer.valueOf(job.usul().bpm()) : song.bpm(),
         song == null ? null : song.key(),
         song == null ? null : song.length(),
+        song == null ? Map.of() : song.layers(),
         job.seed(),
         job.modelVersion(),
         job.createdAt(),
@@ -61,7 +67,9 @@ record JobView(
         job.errorCode() == null
             ? null
             : new ErrorView(job.errorCode(), FailureCodes.text(job.errorCode())),
-        job.state() == JobState.COMPLETED ? artifacts(job) : List.of());
+        job.stemsState(),
+        !job.filesState().available(),
+        artifacts(job));
   }
 
   private static List<ArtifactView> artifacts(Job job) {

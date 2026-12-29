@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Job, Length, SongRequest } from '../api/beatApi.ts'
+import { useApi } from '../api/context.ts'
 import { ApiError } from '../api/errors.ts'
 import { LENGTHS } from '../api/limits.ts'
 import { useCreateSong, useRetry, useStyles } from '../api/queries.ts'
@@ -10,6 +11,7 @@ import { formOf, initialForm, toRequest, type Form, type InvalidField } from '..
 import { Notice } from './Notice.tsx'
 import { openBeat, usePlace } from './place.ts'
 import { RecentSongs } from './RecentSongs.tsx'
+import { SavedSongs } from './SavedSongs.tsx'
 import { SongForm } from './SongForm.tsx'
 import { SongView } from './SongView.tsx'
 import styles from './Studio.module.css'
@@ -31,6 +33,7 @@ type Props = { introduction?: ReactNode; lengths?: readonly Length[] }
 
 export function Studio({ introduction, lengths = LENGTHS }: Props) {
   const { t, language, setLanguage } = useLanguage()
+  const { library } = useApi()
   const retry = useRetry()
   const catalog = useStyles()
   const { beatId } = usePlace()
@@ -138,6 +141,7 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
               onChange={change}
               onSubmit={() => make(toRequest(form))}
             />
+            {library && <SavedSongs library={library} catalog={styleList} player={player} onReuse={change} />}
             <RecentSongs
               catalog={styleList}
               openId={beatId}

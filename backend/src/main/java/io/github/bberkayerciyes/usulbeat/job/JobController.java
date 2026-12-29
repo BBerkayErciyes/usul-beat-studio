@@ -8,6 +8,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -69,6 +71,31 @@ class JobController {
     return ResponseEntity.accepted()
         .location(URI.create(PATH + "/" + job.id()))
         .body(JobView.of(job));
+  }
+
+  @PostMapping("/{id}/stems")
+  @Operation(
+      summary = "Make the stems of a completed song",
+      description = "Returns at once. The field stems of the job says when they are ready.")
+  @ApiResponse(responseCode = "202", description = "Asked for, being made, or already there")
+  @ApiResponse(responseCode = "409", description = "Not completed, or made by another version")
+  @ApiResponse(responseCode = "410", description = "The files of the song are gone")
+  ResponseEntity<JobView> stems(@PathVariable UUID id) {
+    return accepted(service.requestStems(id));
+  }
+
+  @PostMapping("/{id}/save")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(
+      summary = "Save a completed song",
+      description =
+          "Copies WAV, MIDI and the recipe into the folder of saved songs, where they stay until"
+              + " they are deleted there. Saving again changes nothing.")
+  @ApiResponse(responseCode = "204", description = "Saved")
+  @ApiResponse(responseCode = "409", description = "Not completed")
+  @ApiResponse(responseCode = "410", description = "The files of the song are gone")
+  void save(@PathVariable UUID id) {
+    service.save(id);
   }
 
   @GetMapping("/{id}")

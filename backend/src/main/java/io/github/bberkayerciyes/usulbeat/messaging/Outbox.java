@@ -26,6 +26,16 @@ public class Outbox {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void add(SongRequest request) {
+    add(request, MessageTypes.REQUESTED);
+  }
+
+  /** Asks for the stems of a song that exists. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void addStems(SongRequest request) {
+    add(request, MessageTypes.STEMS_REQUESTED);
+  }
+
+  private void add(SongRequest request, String type) {
     Map<String, Object> payload = new LinkedHashMap<>();
     payload.put("styleId", request.styleId());
     // The mapper leaves out null, but the contract asks for it.
@@ -34,7 +44,8 @@ public class Outbox {
     payload.put("length", request.length());
     payload.put("seed", request.seed());
     payload.put("modelVersion", request.modelVersion());
-    add(request.jobId(), MessageTypes.REQUESTED, payload);
+    payload.put("layers", request.layers());
+    add(request.jobId(), type, payload);
   }
 
   private void add(UUID jobId, String type, Map<String, Object> payload) {

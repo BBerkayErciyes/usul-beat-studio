@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent;
 import io.github.bberkayerciyes.usulbeat.messaging.WorkerEvent.StoredFile;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,7 +19,7 @@ class JobTransitionsTest {
   private static final Instant NOW = CREATED.plusSeconds(10);
   private static final StoredFile FILE = new StoredFile(1, "ab");
   private static final WorkerEvent COMPLETED =
-      new WorkerEvent.Completed(ID, 144, "F", FILE, FILE, null, FILE);
+      new WorkerEvent.Completed(ID, 144, "F", FILE, FILE, null);
   private static final WorkerEvent FAILED = new WorkerEvent.Failed(ID, "STORAGE_FAILED", "text");
 
   @ParameterizedTest
@@ -55,7 +56,7 @@ class JobTransitionsTest {
     Job job = job(state, 1);
     Job completed = JobTransitions.apply(job, COMPLETED, NOW).orElseThrow();
     assertThat(completed.state()).isEqualTo(JobState.COMPLETED);
-    assertThat(completed.files()).isEqualTo(new Job.Files(FILE, FILE, null, FILE));
+    assertThat(completed.files()).isEqualTo(new Job.Files(FILE, FILE, null, null));
     assertThat(completed.song().bpm()).isEqualTo(144);
     assertThat(completed.song().key()).isEqualTo("F");
     assertThat(completed.finishedAt()).isEqualTo(NOW);
@@ -74,6 +75,40 @@ class JobTransitionsTest {
     assertThat(JobTransitions.apply(job, FAILED, NOW)).isEmpty();
     assertThat(JobTransitions.apply(job, new WorkerEvent.DeadLettered(ID, "x"), NOW)).isEmpty();
     assertThat(JobTransitions.timeOut(job, NOW)).isEmpty();
+  }
+
+  @Test
+  void aPreviewKeepsTheStateAndComesOnce() {
+    Job job = job(JobState.RENDERING, 1);
+    var preview = new WorkerEvent.Previewed(ID, 144, "F", FILE);
+    Job heard = JobTransitions.apply(job, preview, NOW).orElseThrow();
+    assertThat(heard.state()).isEqualTo(JobState.RENDERING);
+    assertThat(heard.files()).isEqualTo(new Job.Files(null, null, FILE, null));
+    assertThat(heard.song().key()).isEqualTo("F");
+    assertThat(JobTransitions.apply(heard, preview, NOW)).isEmpty();
+    assertThat(heard.progressedTo(JobState.RENDERING, 2, NOW).files().loop()).isEqualTo(FILE);
+  }
+
+  @Test
+  void stemsChangeOnlyWhileTheyAreMade() {
+    Job job = job(JobState.COMPLETED, 1);
+    var made = new WorkerEvent.StemsFinished(ID, FILE);
+    assertThat(JobTransitions.apply(job, made, NOW)).isEmpty();
+
+    Job asked = job.withStems(StemsState.MAKING, null, NOW);
+    Job ready = JobTransitions.apply(asked, made, NOW).orElseThrow();
+    assertThat(ready.stemsState()).isEqualTo(StemsState.READY);
+    assertThat(ready.files().stems()).isEqualTo(FILE);
+    assertThat(ready.finishedAt()).isEqualTo(job.finishedAt());
+
+    for (var lost :
+        java.util.List.of(
+            JobTransitions.apply(asked, new WorkerEvent.StemsFinished(ID, null), NOW),
+            JobTransitions.apply(asked, new WorkerEvent.DeadLettered(ID, "x"), NOW),
+            JobTransitions.timeOut(asked, NOW))) {
+      assertThat(lost.orElseThrow().state()).isEqualTo(JobState.COMPLETED);
+      assertThat(lost.orElseThrow().stemsState()).isEqualTo(StemsState.FAILED);
+    }
   }
 
   @Test
@@ -99,7 +134,7 @@ class JobTransitionsTest {
   }
 
   private static Job job(JobState state, int attempt) {
-    var song = new SongSettings("dark-atmos-draft", null, null, SongLength.TWO_MINUTES);
+    var song = new SongSettings("dark-atmos-draft", null, null, SongLength.TWO_MINUTES, Map.of());
     Job queued = Job.queued(ID, song, 7, "song-v2", CREATED);
     return switch (state) {
       case QUEUED -> queued;
@@ -107,7 +142,7 @@ class JobTransitionsTest {
       case COMPLETED ->
           queued
               .progressedTo(JobState.RENDERING, attempt, CREATED)
-              .completedWith(144, "F", new Job.Files(FILE, FILE, null, FILE), NOW);
+              .completedWith(144, "F", new Job.Files(FILE, FILE, null, null), NOW);
       case FAILED ->
           queued.progressedTo(JobState.RENDERING, attempt, CREATED).failedWith("X", "x", NOW);
     };

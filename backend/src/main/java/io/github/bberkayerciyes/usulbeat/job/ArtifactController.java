@@ -35,13 +35,16 @@ class ArtifactController {
 
   @GetMapping(JobController.PATH + "/{id}/artifacts/{type}")
   @Operation(
-      summary = "Download a file of a completed job",
-      description = "Supports a single byte range. A request for several gets the whole file.")
+      summary = "Download a file of a job",
+      description =
+          "The loop of a song exists before the song is completed. Supports a single byte range. A"
+              + " request for several gets the whole file.")
   @ApiResponse(
       responseCode = "200",
       content = @Content(mediaType = "*/*", schema = @Schema(type = "string", format = "binary")))
   @ApiResponse(responseCode = "206", description = "The requested range")
   @ApiResponse(responseCode = "409", description = "The job is not completed")
+  @ApiResponse(responseCode = "410", description = "The song was not saved, its files are gone")
   @ApiResponse(responseCode = "416", description = "The range is outside the file")
   ResponseEntity<InputStreamResource> download(
       @PathVariable UUID id,
@@ -50,10 +53,13 @@ class ArtifactController {
       @RequestHeader(name = HttpHeaders.IF_RANGE, required = false) String ifRange,
       HttpMethod method) {
     Job job = service.get(id);
-    if (job.state() != JobState.COMPLETED) {
-      throw ApiException.artifactNotReady(job.state());
+    if (!job.filesState().available()) {
+      throw ApiException.filesDeleted();
     }
     if (!type.isOf(job)) {
+      if (job.state() != JobState.COMPLETED) {
+        throw ApiException.artifactNotReady(job.state());
+      }
       throw ApiException.noSuchArtifact();
     }
 

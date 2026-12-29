@@ -6,6 +6,7 @@ export type Job = Schemas['JobView']
 export type JobState = Job['state']
 export type SongRequest = Schemas['CreateJobRequest']
 export type Length = NonNullable<SongRequest['length']>
+export type SavedSong = Schemas['SavedSongView']
 export type FileType = Schemas['ArtifactView']['type']
 
 export type JobListener = {
@@ -26,13 +27,27 @@ export interface BeatApi {
   /** Reports every newer version of the job until it is final. Returns the function that stops it. */
   followJob(id: string, listener: JobListener): () => void
   loadFile(job: Job, type: FileType, signal?: AbortSignal): Promise<ArrayBuffer>
+  /** Asks for the stems of a completed song. Missing where they cannot be made. */
+  makeStems?(id: string): Promise<Job>
+  /** Missing where songs cannot be saved. */
+  library?: SongLibrary
+}
+
+/** Songs that are kept until somebody deletes them. */
+export interface SongLibrary {
+  /** Newest first. */
+  list(signal?: AbortSignal): Promise<readonly SavedSong[]>
+  save(job: Job): Promise<void>
+  delete(id: string): Promise<void>
+  /** The sound of the whole song. */
+  loadSong(song: SavedSong): Promise<ArrayBuffer>
 }
 
 export function isFinal(job: Job): boolean {
   return job.state === 'COMPLETED' || job.state === 'FAILED'
 }
 
-/** Address of a file for a download link. Only a completed job has files. */
+/** Address of a file for a download link. The loop of a song comes first, the rest when it is completed. */
 export function fileUrl(job: Job, type: FileType): string | undefined {
   return job.artifacts.find((artifact) => artifact.type === type)?.url
 }

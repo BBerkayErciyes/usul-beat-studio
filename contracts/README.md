@@ -8,16 +8,22 @@ source of truth. Neither side keeps its own copy.
 
 | Message | Direction | Meaning |
 | --- | --- | --- |
-| `beat.job.requested.v5` | backend to worker | Make one song or loop from a style, a seed and, if chosen, tempo and key |
+| `beat.job.requested.v6` | backend to worker | Make one song or loop from a style, a seed, the choice for every layer and, if chosen, tempo and key |
 | `beat.job.progressed.v1` | worker to backend | Job entered `GENERATING` or `RENDERING` |
-| `beat.job.completed.v2` | worker to backend | MIDI, WAV, loop and stems are stored, terminal |
+| `beat.job.previewed.v1` | worker to backend | The loop of a song is stored, the song is still being rendered |
+| `beat.job.completed.v3` | worker to backend | MIDI, WAV and loop are stored, terminal |
 | `beat.job.failed.v1` | worker to backend | No more attempts, terminal |
+| `beat.stems.requested.v1` | backend to worker | Make the stems of a completed song |
+| `beat.stems.finished.v1` | worker to backend | The stems are stored, or could not be made |
 
-`beat.file.v5` is not a message. It describes `beat.json`, which the worker writes and the web page reads.
+`beat.file.v6` is not a message. It describes `beat.json`, which the worker writes and the web page reads.
 
 The usul studio (tag `usul-studio-v1`) used `beat.job.requested.v1` to `v4`, `beat.render.requested.v1` to `v3`,
 `beat.job.completed.v1` and `beat.file.v2` to `v4`. They stay here, unchanged and deprecated. Nothing sends them, and the
 worker rejects them.
+
+`beat.job.requested.v5`, `beat.job.completed.v2` and `beat.file.v5` were the first ones of the rap studio, and are
+deprecated too.
 
 ## Layout
 

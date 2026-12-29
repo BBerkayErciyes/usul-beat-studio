@@ -15,6 +15,9 @@ COPY styles ../styles
 COPY contracts/schemas ../contracts/schemas
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev
 ENV PATH=/app/worker/.venv/bin:$PATH
+# The cache of rendered instruments, a volume in docker-compose.yml.
+RUN install -d -o 10001 -g 10001 /pieces
+ENV WORKER_PIECES_DIR=/pieces
 USER 10001:10001
 EXPOSE 9100
 ENTRYPOINT ["python", "-m", "usul_worker.service"]

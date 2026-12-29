@@ -1,5 +1,6 @@
 package io.github.bberkayerciyes.usulbeat.job;
 
+import io.github.bberkayerciyes.usulbeat.library.LibraryException;
 import io.github.bberkayerciyes.usulbeat.storage.StorageException;
 import java.util.List;
 import java.util.Map;
@@ -97,6 +98,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   ResponseEntity<Object> storageDown(StorageException e) {
     LOG.error("Storage failed", e);
     return unavailable("STORAGE_UNAVAILABLE", "The files cannot be read at the moment.");
+  }
+
+  @ExceptionHandler
+  ResponseEntity<Object> libraryBroken(LibraryException e) {
+    LOG.error("Library failed", e);
+    return unavailable("LIBRARY_UNAVAILABLE", "The folder of saved songs cannot be used.");
   }
 
   @ExceptionHandler({

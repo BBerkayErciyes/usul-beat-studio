@@ -1,6 +1,7 @@
 # Phase 5b: speed, saved songs, a choice for every layer
 
-Plan written on 2026-12-29 before building, after the studio of [phase 5](phase-5-studio.md) was used for the first time.
+Planned on 2026-12-29 before building, after the first use of the studio of [phase 5](phase-5-studio.md), and corrected
+where it was built differently.
 Sound quality is not touched: the same notes give the same samples, however they are rendered.
 
 ## 1. Speed
@@ -24,7 +25,7 @@ a job renders every stem twice (once for the song, once for the zip), one after 
 | `beat.job.requested.v6` | v5 and `layers` |
 | `beat.job.previewed.v1` | tempo, key and the loop file, while the job is still rendering |
 | `beat.job.completed.v3` | v2 without stems |
-| `beat.stems.requested.v1`, `beat.stems.completed.v1` | the settings of a completed job; the zip, or an error code |
+| `beat.stems.requested.v1`, `beat.stems.finished.v1` | the settings of a completed job; the zip, or an error code |
 
 ## 2. Saved songs
 
@@ -32,8 +33,9 @@ a job renders every stem twice (once for the song, once for the zip), one after 
   checksums) to `saved/<date>-<style>-seed<seed>-<id>/`. The folder is next to the code, ignored by git, and is the only
   truth: the list in the page is what is in the folder. It survives an empty database.
 - The recipe is written last. A folder without one is not shown and not touched.
-- **Unsaved songs.** When a new song is requested, the files of earlier songs are deleted from the storage. Their row stays:
-  that is the recipe in the history, and one press makes the song again. A saved song plays from its folder.
+- **Unsaved songs.** When a new song is completed, the files of earlier songs are deleted from the storage. Not when it is
+  requested, as planned first: a song that fails must not cost the one before. The row stays: that is the recipe in the
+  history, and one press makes the song again. A saved song plays from its folder.
 - Only songs made after this change are deleted. Songs that were made before there was a save button keep their files.
 - Nothing deletes a saved song but the delete button, which asks first.
 

@@ -21,6 +21,12 @@ async function read<T>(request: Promise<Answer<T>>): Promise<T> {
   return data
 }
 
+/** For answers without a body. */
+async function done(request: Promise<Answer<unknown>>): Promise<void> {
+  const { error, response } = await connect(request)
+  if (!response.ok) throw toError(response.status, error)
+}
+
 async function load(url: string, signal?: AbortSignal): Promise<Response> {
   const response = await connect(fetch(url, { signal }))
   if (!response.ok) throw toError(response.status, await response.json().catch(() => undefined))
@@ -58,6 +64,17 @@ export function httpApi(): BeatApi {
       const url = fileUrl(job, type)
       if (!url) throw new Error(`Job ${job.id} has no ${type} file`)
       return connect((await load(url, signal)).arrayBuffer())
+    },
+    makeStems: (id) => read(client.POST('/api/v1/jobs/{id}/stems', { params: { path: { id } } })),
+    library: {
+      list: (signal) => read(client.GET('/api/v1/saved-songs', { signal })),
+      save: ({ id }) => done(client.POST('/api/v1/jobs/{id}/save', { params: { path: { id } } })),
+      delete: (id) => done(client.DELETE('/api/v1/saved-songs/{id}', { params: { path: { id } } })),
+      loadSong: async (song) => {
+        const file = song.files.find(({ type }) => type === 'wav')
+        if (!file) throw new Error(`Saved song ${song.id} has no sound`)
+        return connect((await load(file.url)).arrayBuffer())
+      },
     },
   }
 }

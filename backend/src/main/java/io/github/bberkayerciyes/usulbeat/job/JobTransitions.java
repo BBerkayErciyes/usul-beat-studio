@@ -14,9 +14,14 @@ final class JobTransitions {
 
   static Optional<Job> apply(Job job, WorkerEvent event, Instant now) {
     if (job.state().isTerminal()) {
-      return Optional.empty();
+      return stems(job, event, now);
     }
     return switch (event) {
+      case WorkerEvent.Previewed preview ->
+          job.files() == null
+              ? Optional.of(job.previewedWith(preview.bpm(), preview.key(), preview.loop(), now))
+              : Optional.empty();
+      case WorkerEvent.StemsFinished ignored -> Optional.empty();
       case WorkerEvent.Progressed progressed -> progress(job, progressed, now);
       // A progress event can be lost or late, so a result is accepted from every open state.
       case WorkerEvent.Completed completed ->
@@ -28,11 +33,29 @@ final class JobTransitions {
     };
   }
 
+  /** The only thing that still changes after the end. */
+  private static Optional<Job> stems(Job job, WorkerEvent event, Instant now) {
+    if (job.stemsState() != StemsState.MAKING) {
+      return Optional.empty();
+    }
+    return switch (event) {
+      case WorkerEvent.StemsFinished(var id, var file) ->
+          Optional.of(
+              job.withStems(file == null ? StemsState.FAILED : StemsState.READY, file, now));
+      case WorkerEvent.DeadLettered dead ->
+          Optional.of(job.withStems(StemsState.FAILED, null, now));
+      default -> Optional.empty();
+    };
+  }
+
   private static Job.Files files(WorkerEvent.Completed event) {
-    return new Job.Files(event.midi(), event.wav(), event.loop(), event.stems());
+    return new Job.Files(event.midi(), event.wav(), event.loop(), null);
   }
 
   static Optional<Job> timeOut(Job job, Instant now) {
+    if (job.stemsState() == StemsState.MAKING) {
+      return Optional.of(job.withStems(StemsState.FAILED, null, now));
+    }
     return job.state().isTerminal()
         ? Optional.empty()
         : Optional.of(

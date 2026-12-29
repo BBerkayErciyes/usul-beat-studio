@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { fileName, fileUrl, type FileType, type Job } from '../api/beatApi.ts'
-import { useRetry, useSongInfo, useSound } from '../api/queries.ts'
+import { fileName, fileUrl, isFinal, type FileType, type Job } from '../api/beatApi.ts'
+import { useApi } from '../api/context.ts'
+import { useMakeStems, useRetry, useSongInfo, useSound } from '../api/queries.ts'
 import type { Player } from '../audio/player.ts'
 import { useTexts } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
@@ -10,23 +11,30 @@ import { PlayButton } from './PlayButton.tsx'
 import styles from './SongPlayer.module.css'
 import { useSpaceKey } from './useSpaceKey.ts'
 
+/** The player can also play a saved song. */
+const isOwn = (player: Player, job: Job) => player.key?.startsWith(`${job.id}:`) ?? false
+
 type Props = { job: Job; player: Player; volume: number; onVolume: (volume: number) => void }
 type Version = 'song' | 'loop'
 
 const DOWNLOADS: readonly FileType[] = ['wav', 'loop', 'midi', 'stems']
 
-/** Plays a completed song or its loop, and offers its files. */
+/** Plays a song or its loop, and offers its files. While a song is rendered there is only the loop. */
 export function SongPlayer({ job, player, volume, onVolume }: Props) {
   const t = useTexts()
   const retry = useRetry()
+  const { makeStems } = useApi()
   // A song job has both. A loop job, and a beat of the earlier studio, have one file, which is a loop.
-  const hasBoth = job.artifacts.some((artifact) => artifact.type === 'loop')
-  const [chosen, setChosen] = useState<Version>('song')
+  const hasLoop = fileUrl(job, 'loop') !== undefined
+  const hasWav = fileUrl(job, 'wav') !== undefined
+  const hasBoth = hasLoop && hasWav
+  // Who has started with the loop goes on with it when the song is ready.
+  const [chosen, setChosen] = useState<Version>(hasWav ? 'song' : 'loop')
   const version: Version = hasBoth ? chosen : 'loop'
-  const type = hasBoth && version === 'loop' ? 'loop' : 'wav'
+  const type = hasLoop && version === 'loop' ? 'loop' : 'wav'
   const sound = useSound(job, type)
   const info = useSongInfo(job).data
-  const state = useSyncExternalStore(player.subscribe, () => player.state)
+  const state = useSyncExternalStore(player.subscribe, () => (isOwn(player, job) ? player.state : 'stopped'))
   const [failure, setFailure] = useState<unknown>(null)
   /** Where the next play starts, as a fraction. */
   const from = useRef(0)
@@ -57,11 +65,11 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
     else play(fraction)
   }
 
-  const sections = version === 'song' || !hasBoth ? info?.sections : undefined
+  const sections = version === 'song' || !hasLoop ? info?.sections : undefined
   const downloads = DOWNLOADS.flatMap((each) => {
     const url = fileUrl(job, each)
     if (!url) return []
-    const label = each === 'wav' && !hasBoth ? (job.length === 'loop' ? t.loopWav : t.beatWav) : t.files[each as 'wav']
+    const label = each === 'wav' && !hasLoop ? (job.length === 'loop' ? t.loopWav : t.beatWav) : t.files[each as 'wav']
     return [{ type: each, url, label }]
   })
 
@@ -86,12 +94,12 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
       )}
 
       {info && sections && sections.length > 1 && (
-        <Sections info={info} player={player} ready={sound.data !== undefined} onJump={jump} />
+        <Sections info={info} job={job} player={player} ready={sound.data !== undefined} onJump={jump} />
       )}
 
       <div className={styles.controls}>
         <PlayButton state={state} ready={sound.data !== undefined} onClick={toggle} />
-        <Time player={player} seconds={info && (version === 'song' || !hasBoth) ? info.seconds : null} />
+        <Time job={job} player={player} seconds={info && (version === 'song' || !hasLoop) ? info.seconds : null} />
         <label className={styles.volume}>
           {t.volume}
           <input
@@ -125,18 +133,42 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
               </a>
             </li>
           ))}
+          {makeStems && isFinal(job) && job.styleId && !fileUrl(job, 'stems') && (
+            <li>
+              <MakeStems job={job} makeStems={makeStems} />
+            </li>
+          )}
         </ul>
       </div>
     </div>
   )
 }
 
-/** The position of the player, asked again for every frame. */
-function useFrame(player: Player, show: (position: number) => void) {
+/** Stems take a while and many megabytes, so they are made only for those who want them. */
+function MakeStems({ job, makeStems }: { job: Job; makeStems: (id: string) => Promise<Job> }) {
+  const t = useTexts()
+  const ask = useMakeStems(makeStems)
+  const isMaking = job.stems === 'MAKING' || ask.isPending
+  return (
+    <>
+      <button type="button" className="button" disabled={isMaking} onClick={() => ask.mutate(job.id)}>
+        {isMaking ? t.makingStems : t.makeStems}
+      </button>
+      {ask.error ? (
+        <Notice message={messageOf(ask.error, t)} />
+      ) : (
+        job.stems === 'FAILED' && !isMaking && <Notice message={t.stemsFailed} />
+      )}
+    </>
+  )
+}
+
+/** The position of the player in this song, asked again for every frame. */
+function useFrame(job: Job, player: Player, show: (position: number) => void) {
   useEffect(() => {
     let frame = 0
     const draw = () => {
-      show(player.position() ?? 0)
+      show((isOwn(player, job) && player.position()) || 0)
       frame = requestAnimationFrame(draw)
     }
     draw()
@@ -144,9 +176,9 @@ function useFrame(player: Player, show: (position: number) => void) {
   })
 }
 
-function Time({ player, seconds }: { player: Player; seconds: number | null }) {
+function Time({ job, player, seconds }: { job: Job; player: Player; seconds: number | null }) {
   const text = useRef<HTMLSpanElement>(null)
-  useFrame(player, (position) => {
+  useFrame(job, player, (position) => {
     if (text.current && seconds !== null) {
       text.current.textContent = `${clockTime(position * seconds)} / ${clockTime(seconds)}`
     }
@@ -155,6 +187,7 @@ function Time({ player, seconds }: { player: Player; seconds: number | null }) {
 }
 
 type SectionsProps = {
+  job: Job
   info: SongInfo
   player: Player
   /** Whether the file has arrived, so that there is something to jump in. */
@@ -163,10 +196,10 @@ type SectionsProps = {
 }
 
 /** The parts of the song, each as wide as it is long. A click continues there. */
-function Sections({ info, player, ready, onJump }: SectionsProps) {
+function Sections({ job, info, player, ready, onJump }: SectionsProps) {
   const t = useTexts()
   const playhead = useRef<HTMLDivElement>(null)
-  useFrame(player, (position) => {
+  useFrame(job, player, (position) => {
     if (playhead.current) playhead.current.style.left = `${position * 100}%`
   })
 

@@ -30,6 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
       "usul.jobs.max-active=3",
       "usul.jobs.watchdog-interval=1h",
       "usul.jobs.stream-heartbeat=300ms",
+      "usul.jobs.cleanup-interval=200ms",
+      "usul.library.directory=target/saved-songs",
       "usul.messaging.max-attempts=2",
       "usul.messaging.retry-min=100ms",
       "usul.messaging.retry-max=100ms",
@@ -121,9 +123,8 @@ public abstract class BackendTest {
     artifacts.put("wav", artifact(jobId, "beat.wav", "audio/wav", wavSize));
     artifacts.put(
         "loop", loopSize == null ? null : artifact(jobId, "loop.wav", "audio/wav", loopSize));
-    artifacts.put("stems", artifact(jobId, "stems.zip", "application/zip", 10));
     send(
-        "beat.job.completed.v2",
+        "beat.job.completed.v3",
         messageId,
         jobId,
         Map.of(
@@ -164,7 +165,7 @@ public abstract class BackendTest {
     return jdbc.sql("SELECT reason FROM dead_letter ORDER BY id").query(String.class).list();
   }
 
-  private static Map<String, Object> artifact(UUID jobId, String name, String type, long size) {
+  protected static Map<String, Object> artifact(UUID jobId, String name, String type, long size) {
     return Map.of(
         "key", "jobs/" + jobId + "/" + name, "contentType", type, "sizeBytes", size, "sha256", SHA);
   }

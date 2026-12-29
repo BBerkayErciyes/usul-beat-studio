@@ -102,6 +102,10 @@ services:
       JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-5}
       JOB_RETRY_MIN: ${JOB_RETRY_MIN:-5s}
       JOB_RETRY_MAX: ${JOB_RETRY_MAX:-60s}
+      SAVED_DIR: /saved
+    volumes:
+      # Saved songs are ordinary files of this computer, so they outlive the containers.
+      - ${SAVED_DIR:-./saved}:/saved
     ports:
       - "127.0.0.1:${BACKEND_PORT:-18080}:8080"
     depends_on:
@@ -135,6 +139,11 @@ services:
       JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-5}
       # Inside the Compose network only, the port is not published.
       WORKER_METRICS_HOST: 0.0.0.0
+      WORKER_PROCESSES: ${WORKER_PROCESSES:-4}
+      WORKER_PIECES_MB: ${WORKER_PIECES_MB:-2000}
+    volumes:
+      # Rendered instruments, used again when a song changes a little. Can be deleted at any time.
+      - worker-pieces:/pieces
     # The worker finishes its job within 25 seconds.
     stop_grace_period: 30s
     depends_on:
@@ -169,6 +178,7 @@ services:
       start_interval: 1s
 
 volumes:
+  worker-pieces:
   postgres-data:
   rabbitmq-data:
   seaweedfs-data:

@@ -46,7 +46,7 @@ class ArtifactTest extends BackendTest {
       // Another test created it.
     }
     id = createJob();
-    for (String name : new String[] {"beat.mid", "beat.wav", "stems.zip", "beat.json"}) {
+    for (String name : new String[] {"beat.mid", "beat.wav", "beat.json"}) {
       s3.putObject(
           request -> request.bucket("usul-artifacts").key("jobs/" + id + "/" + name),
           RequestBody.fromString(CONTENT));
@@ -56,12 +56,7 @@ class ArtifactTest extends BackendTest {
   }
 
   @ParameterizedTest
-  @CsvSource({
-    "midi,audio/midi,.mid",
-    "wav,audio/wav,.wav",
-    "stems,application/zip,-stems.zip",
-    "metadata,application/json,.json"
-  })
+  @CsvSource({"midi,audio/midi,.mid", "wav,audio/wav,.wav", "metadata,application/json,.json"})
   void downloadHasTypeNameAndLength(String type, String contentType, String ending) {
     get(type, null)
         .expectStatus()
@@ -147,7 +142,7 @@ class ArtifactTest extends BackendTest {
   @Test
   void jobShowsItsArtifacts() {
     var artifacts = job(id).get("artifacts");
-    assertThat(artifacts.size()).isEqualTo(4);
+    assertThat(artifacts.size()).isEqualTo(3);
     assertThat(artifacts.get(0).get("url").asString()).isEqualTo(url("midi"));
     assertThat(artifacts.get(0).get("sha256").asString()).isEqualTo(SHA);
   }
