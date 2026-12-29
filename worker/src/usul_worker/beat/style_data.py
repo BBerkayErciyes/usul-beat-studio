@@ -1,6 +1,20 @@
 """The data of a style file as objects. Standard library only: the browser reads the same data as JSON."""
 
-from usul_worker.beat.style import Bass, Entry, Gap, Groove, Music, Roll, Section, Style
+from usul_worker.beat.style import (
+    Bass,
+    Comp,
+    Entry,
+    Gap,
+    Groove,
+    Music,
+    Palette,
+    Progression,
+    Roll,
+    Section,
+    Style,
+    Writing,
+)
+from usul_worker.beat.writing import CHORDS, SCALES
 
 
 def _tuples(value):
@@ -8,6 +22,12 @@ def _tuples(value):
 
 
 def _bass(data: dict) -> Bass:
+    if "figures" in data:
+        figures = tuple(
+            tuple((step, steps, degree, "slide" in rest) for step, steps, degree, *rest in figure)
+            for figure in data["figures"]
+        )
+        return Bass((), 0, 0, 0, 1, {}, (), 0, {}, figures)
     return Bass(
         cells=_tuples(data.get("cells", [])),
         follow_chance=data["follow_chance"],
@@ -46,7 +66,31 @@ def _groove(data: dict) -> Groove:
         colour=data.get("colour", "main"),
         kick_min_steps=data.get("kick_min_steps", 1),
         levels=data.get("levels", {}),
+        swing=data.get("swing", 0),
     )
+
+
+def _writing(data: dict) -> Writing:
+    progressions = []
+    for each in data["progressions"]:
+        chords = tuple((root, kind) for root, kind in each["chords"])
+        if each["mode"] not in SCALES or any(kind not in CHORDS for _, kind in chords):
+            raise ValueError(f"a scale or a chord that does not exist: {each}")
+        progressions.append(Progression(each["mode"], chords))
+    palettes = tuple(
+        Palette(**{key: tuple(value) if isinstance(value, list) else value for key, value in each.items()})
+        for each in data["palettes"]
+    )
+    rhythms = {name: _tuples(notes) for name, notes in data["rhythms"].items()}
+    comps = {
+        name: tuple(Comp(s, n, v, str(w)) for s, n, v, w in hits) for name, hits in data["comps"].items()
+    }
+    for palette in palettes:
+        if missing := set(palette.rhythms) - set(rhythms) | set(palette.comps) - set(comps):
+            raise ValueError(f"a palette names patterns that do not exist: {sorted(missing)}")
+        if bool(palette.keys) != bool(palette.comps):
+            raise ValueError(f"keys and comps belong together: {palette}")
+    return Writing(tuple(progressions), rhythms, comps, palettes, tuple(data["beds"]))
 
 
 def _music(data: dict) -> Music:
@@ -88,12 +132,15 @@ def parse_style(data: dict, style_id: str) -> Style:
     unnamed = {entry["section"] for each in arrangements for entry in each} - set(data["sections"])
     if unnamed:
         raise ValueError(f"the arrangement names sections that do not exist: {sorted(unnamed)}")
-    music = {name: _music(each) for name, each in data["music"].items()}
+    writing = _writing(data["writing"]) if "writing" in data else None
+    if (writing is None) != ("music" in data):
+        raise ValueError("a style has either finished music or the material to write it")
+    music = {name: _music(each) for name, each in data.get("music", {}).items()}
     unformed = {each.form for each in music.values() if each.form} - set(forms)
     if unformed:
         raise ValueError(f"music names forms that do not exist: {sorted(unformed)}")
     uncoloured = {groove.colour for groove in grooves.values()} - set(music)
-    if uncoloured:
+    if uncoloured and writing is None:
         raise ValueError(f"grooves name music that does not exist: {sorted(uncoloured)}")
     return Style(
         id=data["id"],
@@ -101,12 +148,12 @@ def parse_style(data: dict, style_id: str) -> Style:
         streams=data.get("streams", data["id"]),
         tempo=(data["tempo"]["min"], data["tempo"]["max"]),
         mode=data["harmony"]["mode"],
-        reference_tonic=data["harmony"]["reference_tonic"],
-        chord_roots=tuple(data["harmony"]["chord_roots"]),
+        reference_tonic=data["harmony"].get("reference_tonic", 0),
+        chord_roots=tuple(data["harmony"].get("chord_roots", ())),
         bass_range=tuple(data["bass_range"]),
         grooves=grooves,
         bass_patches=patches,
-        pads=tuple(data["pads"]),
+        pads=tuple(data.get("pads", [])),
         music=music,
         sections={
             name: Section(
@@ -137,6 +184,7 @@ def parse_style(data: dict, style_id: str) -> Style:
         longer={length: _entries(each) for length, each in data.get("longer", {}).items()},
         hall_seconds=data["mix"]["hall_seconds"],
         lufs=data["mix"]["lufs"],
+        writing=writing,
         choices={layer: tuple(ids) for layer, ids in data.get("choices", {}).items()},
         forms={
             name: {length: _entries(entries) for length, entries in form.items()}

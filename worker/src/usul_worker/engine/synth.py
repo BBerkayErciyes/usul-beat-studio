@@ -3,7 +3,8 @@
 The numbers are start values. See docs/design/rap-beat-maker.md for what has been judged by ear.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 from functools import cache
 from itertools import pairwise
 
@@ -70,6 +71,18 @@ def wave(shape: str, frequency: np.ndarray, start: float = 0.0) -> np.ndarray:
     return low + (table[index + 1] - low) * position
 
 
+def stereo_wave(
+    shape: str, frequency: float, length: int, cents: Sequence[float], width: float
+) -> np.ndarray:
+    """Detuned copies of a wave, spread from one side to the other. Frames x 2."""
+    result = np.zeros((length, 2))
+    for number, cent in enumerate(cents):
+        pan = width * (2 * number / max(len(cents) - 1, 1) - 1)
+        steady = np.full(length, frequency * 2 ** (cent / 1200))
+        result += dsp.stereo(wave(shape, steady, 0.31 * number % 1), pan) / np.sqrt(len(cents))
+    return result
+
+
 def circular_sine(frequency: np.ndarray) -> np.ndarray:
     """A tone over the whole loop. Its pitch is moved by a hair so that it ends where it started."""
     total = frequency.sum() / SR
@@ -83,6 +96,43 @@ def lfo(length: int, periods: int, low: float, high: float, start: float = 0.0) 
 
 
 # 808
+
+
+@dataclass(frozen=True)
+class Phrase:
+    """Bass notes that are played in one breath: the first one, and those that it slides to."""
+
+    start: int
+    pitch: np.ndarray  # Frame by frame, up to the end of its release.
+    level: float
+
+
+BASS_RELEASE = 0.02
+
+
+def phrases_of(notes: Sequence[Note], length: int, per_tick: float, glide_seconds: float) -> Iterator[Phrase]:
+    phrases: list[list[Note]] = []
+    for note in sorted(notes):
+        if note.slide and phrases:
+            phrases[-1].append(note)
+        else:
+            phrases.append([note])
+    for number, phrase in enumerate(phrases):
+        start, _ = span(phrase[0], per_tick)
+        last_start, last_length = span(phrase[-1], per_tick)
+        total = last_start + last_length - start
+        following = phrases[(number + 1) % len(phrases)][0]
+        gap = (span(following, per_tick)[0] - start) % length or length
+        total = min(total + dsp.frames(BASS_RELEASE), gap)
+        pitch = np.full(total, float(phrase[0].pitch))
+        for before, note in pairwise(phrase):
+            at = span(note, per_tick)[0] - start
+            glide = min(dsp.frames(glide_seconds), total - at)
+            pitch[at:] = note.pitch
+            pitch[at : at + glide] = before.pitch + (note.pitch - before.pitch) * (
+                (1 - np.cos(np.linspace(0, np.pi, glide))) / 2
+            )
+        yield Phrase(start, pitch, level(phrase[0]))
 
 
 def bass(
@@ -101,36 +151,16 @@ def bass(
 
     The level falls with `decay` seconds towards `sustain`. `drop` is how far above its note the pitch starts.
     """
-    phrases: list[list[Note]] = []
-    for note in sorted(notes):
-        if note.slide and phrases:
-            phrases[-1].append(note)
-        else:
-            phrases.append([note])
-
     result = np.zeros(length)
-    release = dsp.frames(0.02)
-    for number, phrase in enumerate(phrases):
-        start, _ = span(phrase[0], per_tick)
-        last_start, last_length = span(phrase[-1], per_tick)
-        total = last_start + last_length - start
-        following = phrases[(number + 1) % len(phrases)][0]
-        gap = (span(following, per_tick)[0] - start) % length or length
-        total = min(total + release, gap)
-        pitch = np.full(total, float(phrase[0].pitch))
-        for before, note in pairwise(phrase):
-            at = span(note, per_tick)[0] - start
-            glide = min(dsp.frames(glide_seconds), total - at)
-            pitch[at:] = note.pitch
-            pitch[at : at + glide] = before.pitch + (note.pitch - before.pitch) * (
-                (1 - np.cos(np.linspace(0, np.pi, glide))) / 2
-            )
+    for phrase in phrases_of(notes, length, per_tick, glide_seconds):
+        pitch, total = phrase.pitch, len(phrase.pitch)
         time = times(total)
         # A short drop from above gives the start its edge.
         phase = 2 * np.pi * cycles(hz(pitch) * (1 + drop * np.exp(-time / 0.007)))
         tone = np.sin(phase) + 0.1 * np.sin(2 * phase)
-        envelope = dsp.ramps(total, 0.004, release / SR) * (sustain + (1 - sustain) * np.exp(-time / decay))
-        dsp.add(result, start, tone * envelope * level(phrase[0]) ** 0.5)
+        envelope = dsp.ramps(total, 0.004, dsp.frames(BASS_RELEASE) / SR)
+        envelope = envelope * (sustain + (1 - sustain) * np.exp(-time / decay))
+        dsp.add(result, phrase.start, tone * envelope * phrase.level**0.5)
 
     bias = 0.12
     result = dsp.saturated(result, lambda x: np.tanh(drive * x + bias) - np.tanh(bias))
@@ -476,6 +506,13 @@ KICKS = {
     "kick-knock": (84, 260, 0.008, 0.045, 2.6, 0.40),
     "kick-boom": (40, 75, 0.045, 0.40, 1.3, 0.0),
     "kick-crunch": (56, 170, 0.020, 0.13, 6.0, 0.28),
+    "kick-thud": (64, 55, 0.030, 0.095, 1.4, 0.03),
+    "kick-tight": (74, 150, 0.011, 0.065, 2.2, 0.30),
+    "kick-sub": (37, 45, 0.050, 0.50, 1.1, 0.0),
+    "kick-dirt": (49, 150, 0.024, 0.21, 10.0, 0.16),
+    "kick-rubber": (57, 250, 0.034, 0.15, 1.7, 0.04),
+    "kick-tape": (52, 90, 0.026, 0.16, 3.6, 0.05),
+    "kick-stomp": (44, 210, 0.016, 0.26, 4.0, 0.22),
 }
 # Hz of the body, Hz of its drop, its decay, level of the rattle, its band, its decay.
 SNARES = {
@@ -484,6 +521,16 @@ SNARES = {
     "snare-tight": (215, 70, 0.040, 0.60, 1800, 9500, 0.055),
     "snare-crisp": (195, 60, 0.050, 0.80, 2500, 11000, 0.10),
     "snare-fat": (128, 45, 0.140, 0.90, 400, 4200, 0.19),
+    "snare-snap": (250, 95, 0.032, 0.75, 2300, 10500, 0.065),
+    "snare-ring": (208, 30, 0.170, 0.40, 1600, 8500, 0.10),
+    "snare-dusty": (172, 40, 0.070, 0.85, 500, 4800, 0.13),
+    "snare-paper": (230, 40, 0.025, 1.10, 1100, 3600, 0.06),
+}
+# Seconds after the first hand, decay of the room, middle and width of the band.
+CLAPS = {
+    "clap-tight": ((0.0, 0.008), 0.055, 1700, 1.0),
+    "clap-room": ((0.0, 0.013, 0.024, 0.037), 0.20, 1050, 0.8),
+    "clap-tape": ((0.0, 0.010, 0.019), 0.10, 900, 1.3),
 }
 # Seconds, decay, high pass, low pass or 0, factor on the frequencies of the six oscillators.
 HATS = {
@@ -495,6 +542,11 @@ HATS = {
     "hat-open-modular": (0.35, 0.12, 7000, 0, 1.0),
     "hat-tick": (0.025, 0.004, 10000, 0, 1.9),
     "hat-wash": (0.28, 0.085, 4000, 8000, 0.7),
+    "hat-foil": (0.06, 0.012, 8000, 0, 1.22),
+    "hat-steel": (0.11, 0.030, 7500, 0, 1.6),
+    "hat-dust": (0.08, 0.018, 4500, 7200, 0.82),
+    "hat-chip": (0.05, 0.010, 5500, 9000, 2.3),
+    "hat-open-dark": (0.40, 0.13, 5000, 8200, 0.85),
 }
 
 
@@ -568,6 +620,14 @@ def synth_drum(sound: str) -> np.ndarray:
         body = np.sin(2 * np.pi * cycles(tone + drop * np.exp(-time / 0.015))) * np.exp(-time / body_decay)
         rattle = dsp.filtered_once(_noise(sound, total), dsp.high_pass(low), dsp.low_pass(high), tail=0)
         mono = body + rattling * rattle * np.exp(-time / rattle_decay)
+    elif sound in CLAPS:
+        hands, decay, middle, width = CLAPS[sound]
+        total = dsp.frames(max(0.3, 3 * decay))
+        time = times(total)
+        envelope = 0.55 * np.exp(-time / decay)
+        for delay in hands:
+            envelope += np.where(time >= delay, np.exp(-np.maximum(time - delay, 0) / 0.004), 0)
+        mono = dsp.filtered_once(_noise(sound, total) * envelope, dsp.band_pass(middle, width), tail=0)
     elif kind == "clap":
         total = dsp.frames(0.35)
         time = times(total)

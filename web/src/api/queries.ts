@@ -12,7 +12,7 @@ import { isFinal, type Job, type SongLibrary, type SongRequest } from './beatApi
 import { useApi } from './context.ts'
 import { isTemporary } from './errors.ts'
 
-const RECENT_JOBS = 8
+const RECENT_JOBS = 12
 const JOBS = ['jobs']
 const STYLES = ['styles']
 const SAVED = ['saved']

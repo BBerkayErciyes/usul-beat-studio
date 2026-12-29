@@ -123,18 +123,63 @@ sources:
     license: CC0-1.0
     commercial_use: true
     attribution: >-
-      Claps and grand piano from the Versilian Community Sample Library by Versilian Studios LLC, CC0 1.0. CC0 asks for
-      no credit, it is given anyway.
-    checksum: sha256:94df5d3f07e7c91a8e73b7f36ad946c251061a06a1a0fed7c3be1cfcd1d868e7
+      Claps, pianos, kalimba, vibraphone, marimba, harp, lute stop, FM piano, snare drums, hi-hats, shaker and congas
+      from the Versilian Community Sample Library by Versilian Studios LLC, CC0 1.0. CC0 asks for no credit, it is
+      given anyway.
+    checksum: sha256:12649e294eefb05eafbf9b32cbf0a91dc42391687a3e4742fafcfd9074441478
     files:
+      Chordophones/Composite Chordophones/Concert Harp/KSHarp_A4_mf1.wav: sha256:3665f3975cad4a33f46784aa4f896f4b4319ba2b7831e892d975bc38c9f09f23
+      Chordophones/Composite Chordophones/Concert Harp/KSHarp_D4_mf1.wav: sha256:ebfde8aab4411019e37e3426f4dd88d6a52a38c2d0261d7f10ec63d8ff584dc7
+      Chordophones/Composite Chordophones/Concert Harp/KSHarp_E5_mf1.wav: sha256:95dd9ddb0bd15bee7687906e00f25aafcaa43020cc9501f0e8b6cabf0e9a53ec
+      Chordophones/Composite Chordophones/Concert Harp/KSHarp_G3_mf1.wav: sha256:62600eb1b37bc2829ca65351f7ca7e506c9ae472abd5bea0765a8b8fa7df2772
       Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_C4_vl2_rr1.wav: sha256:9c2020587943a86dec7a8b7178cdac1c254c4f3dfc016bb27acdef1af292827f
       Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_C5_vl2_rr1.wav: sha256:167d625aeb78f0d64491d6cb8b0436302f63bd0dd4c2e21180460ef568e4faea
       Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_E4_vl2_rr1.wav: sha256:df2dcee59e5a5d4f8a816eec041e876eab901ac4aa60c408fe82f873cb292bb5
       Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_E5_vl2_rr1.wav: sha256:1c6d4ab5b8298a0b0858dab0d01d08af3cbc580c941fa4b2eff7ba76ff51f947
-      Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_G#4_vl2_rr1.wav: sha256:5af09c48cb511796a5c526aa4efdac6257c7525656a673a20c22d2d420fa589f
+      "Chordophones/Zithers/Grand Piano, Steinway B/NoSus/JHPiano_NoSus_Close_G#4_vl2_rr1.wav": sha256:5af09c48cb511796a5c526aa4efdac6257c7525656a673a20c22d2d420fa589f
+      "Chordophones/Zithers/Harpsichord, English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_A#2_rr1.wav": sha256:95645f28777edb001b0fd62513434fdff3e6a1e4f3f7254641a19f4617e3376d
+      "Chordophones/Zithers/Harpsichord, English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_A#3_rr1.wav": sha256:114126217ca42490e92ee67aed7c82b98a0ae242fe741692b16b595350197423
+      Chordophones/Zithers/Harpsichord, English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_E3_rr1.wav: sha256:1d757b94d039d3decfea093fc335db8a84feb8f6bea3639d064ec3ffa89d2011
+      Chordophones/Zithers/Harpsichord, English/Sustains/Lute/ZuckermannKitHarpsi_Lute_Sus_E4_rr1.wav: sha256:2fecd9086870ff46f0cf6e5a19e076e12e232432d9fedde903507dedabac6307
+      "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#2.wav": sha256:0bdf66b89c2cd8042118b2cf9898aab334820fff7538b8553655a3d11d2ba107
+      "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#3.wav": sha256:dc314226819e7af0768cd7fc08933f5e5b550083145e05af630fd7556f4d3913
+      "Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_C#4.wav": sha256:4e668e75c3922c79ef06bd46806224dbf8dbfa0be1569847a1cd17e573a967ec
+      Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G1.wav: sha256:063bb787069c29489410b5cb7b7d14740b2cf331840a5de254fe5f1b33de7cbf
+      Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G2.wav: sha256:3f422ce7ab1bc85a238d3b19f3d07789009cc4e0080f66d97f6036ce5b4618f4
+      Chordophones/Zithers/Upright Piano, Knight/Sustains/Player_vl1_rr1_G3.wav: sha256:ad3b8eddf0de3a09fb584915222ac8da91fa229680b0e4285e62f9974746da86
+      Electrophones/TX81Z/FM Piano/FMPiano_C4_vl2.wav: sha256:7578fbb7b8203d1cfdcff1f3cbb74f158e183d810faa52dfb3656114e33fa595
+      Electrophones/TX81Z/FM Piano/FMPiano_E3_vl2.wav: sha256:f950e18183502e94637fb0fcad09c39f3d67ea5be26673e2de55b7bd34198d30
+      Electrophones/TX81Z/FM Piano/FMPiano_E5_vl2.wav: sha256:71dc680134a6b8da7204cc57d4e7085bf39e1eece3fd480492a929e40a8c2525
+      "Electrophones/TX81Z/FM Piano/FMPiano_G#2_vl2.wav": sha256:629441d4ff0de4ab03009d985b8b1961d66d80b73faf9f40fabe78bc46df13cb
+      "Electrophones/TX81Z/FM Piano/FMPiano_G#4_vl2.wav": sha256:fceb186ca57ae8c15666e2e23a066e0c5be5d63dc569136b2b136142923bb16e
+      Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_B3_k3_vl3_rr2.wav: sha256:d35e8f5773ee989511e376876d9698e0027f44a754eb9e001de01abb29b19808
+      "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_C#3_k7_vl3_rr2.wav": sha256:3ba8ac79db31fbdb68f907de7c59da0c64ae48bc75350a4f7f0c957f72c420cc
+      "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_D#4_k13_vl3_rr2.wav": sha256:25cee2aabafa43a0acac052a93f95e43b61f12686c0b0f47176f80a06e10deee
+      "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_F#3_k5_vl3_rr2.wav": sha256:b1f9bbb8a3860306aab71c9fcbeff5ed9cf17a123eef0381380fb20f0e3daa95
+      "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_F#4_k14_vl3_rr2.wav": sha256:534754f601c2a16577bd26e87b8c8241b5d76c53a01ed196e54bf53f22cea7bc
       Idiophones/Struck Idiophones/Claps/Clap_rr1.wav: sha256:4c9f3fe4a34733b9be6ed9ce5e5aad48b19c1029ae9c6dd1b96294a847539e3f
       Idiophones/Struck Idiophones/Claps/Clap_rr3.wav: sha256:e8c13dc41f31b479f8e3ec49e9dfc49c17d299cce36eedb657fe170f0e6fcb44
+      Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_Close_rr1_Mid.wav: sha256:4e4dbb4ddbeea653f95c2c229685fd5966ed9492fb8489d89d19dbd864f1a6b4
+      Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitC_v2_rr1_Mid.wav: sha256:e1fb54c9a030800038abcebbed1c056fb74bdeec627315f3cd5fd893c6e6b031
+      Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitC_v4_rr1_Mid.wav: sha256:ccaf3b3a353c22d7aac00c261229c42a1ef083285069f4c76dbafba454b46edd
+      Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitLoose_rr1_Mid.wav: sha256:1cc4aca0edbac1fb1027cff990f5fd1c52870daf4a2b0aee9e501af1c1a4d26d
+      Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitO_rr1_Mid.wav: sha256:fa492ec14cc6924b43ad5fcf9e9a0f406d926998835bde2eb5847cd15ad25be7
+      Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_B2_med_01.wav: sha256:4d0ffc47858d0c4545191eef3240d470c40df1c090841c0fb2ae2f47900794ee
+      Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C4_med_01.wav: sha256:3e88c006eef05e8f7891f8f6027042006199a4ec3b53a0ad7308f9782a52d4df
+      Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_F3_med_01.wav: sha256:a493b31ac2e588ed961c522a66b790acc584b59a08918bd7193d6e6fa8df4756
+      Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_G4_med_01.wav: sha256:278e738d8214cdc192e63c3350b1e464a72c86dc135ddf0c5ce035569be66c71
+      Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerDouble_Down_rr1.wav: sha256:0df7c271e1dba4de7304f7df81886390dd9ae698bfdd6df570026af4f2223574
+      Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A4_v2_rr1_Main.wav: sha256:fb507c5cb2f2023289fdf1384092f3c5e13f03a2b5b1c39f6792cc57aa77d58d
+      Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C3_v2_rr1_Main.wav: sha256:83950902ab4323f372bbf81b924fc05c6bd0ea42c9742db44464d562c20414bf
+      Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_D4_v2_rr1_Main.wav: sha256:aa5626038a653de08057e1dae8a7160b12f2ce26c85a525bc545b8d14843ce80
+      Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_G3_v2_rr1_Main.wav: sha256:ecd350b0fec96ce465a185c44a9c3b2ee966d6b56784c27c17d42e9b5d887882
       LICENSE: sha256:a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499
+      Membranophones/Struck Membranophones/Conga/Conga_HitN_v2_rr1_Sum.wav: sha256:13d322c0e7a830cdbcbdc5a6e05566dfe3f5a073b7b82a3262d3f6fc10f96764
+      Membranophones/Struck Membranophones/Conga/Tumba_HitN_v3_rr1_Sum.wav: sha256:ac94b311b5e0f5cfbb27bda691cde3ef5bb8afb1b7c7bf5b7c736e6a1714f411
+      Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_HitSN_v6_rr1_Mid.wav: sha256:ca0ee01347176a65f9d7e361203a61e736fa14acb2a743df355a4bded1ee40bd
+      Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_HitSN_v9_rr1_Mid.wav: sha256:ea0adea05227c09002fb7305613cb2877003dc3ba3467d3b2d60c20f5664d59a
+      Membranophones/Struck Membranophones/Snare Drum, Modern 2/Snare3M_HitSN_v5_rr1_Mid.wav: sha256:1dcbe1fc020415838a307820cd2d334effe9583612e16a3625fa4ec67f5783e2
+      Membranophones/Struck Membranophones/Snare Drum, Modern 2/Snare3M_Xstick_v2_rr1_Mid.wav: sha256:fad304d674fa84a73ec89235aa1b811c91edf155bed108315b68fbd69f652fce
     notes: >-
       LICENSE (CC0 1.0) and README read at this commit on 2026-12-28. The library is published as a whole under CC0, it
       has no page per file. Claps and soft piano notes without pedal. The project owner accepted this on

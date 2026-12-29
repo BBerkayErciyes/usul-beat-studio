@@ -6,7 +6,7 @@ import { tr } from '../i18n/tr.ts'
 export const STUDIO_TEXTS: Record<Language, Texts> = {
   en: {
     ...en,
-    noRecent: 'Your songs will be listed here. Their settings are kept in this browser only.',
+    historyHint: 'What you made before. The settings are kept in this browser only. Opening one makes it again.',
     states: { ...en.states, QUEUED: 'Waiting for the generator', GENERATING: 'Writing and rendering the song' },
     making: 'Preparing',
     slow: 'This takes longer than usual. A song of two minutes can take some minutes in a browser.',
@@ -19,7 +19,7 @@ export const STUDIO_TEXTS: Record<Language, Texts> = {
       ...en.problems,
       JOB_NOT_FOUND: {
         title: 'This song is not in this browser',
-        text: 'The demo knows songs only where they were made. Make a new one, or open one from the recent songs.',
+        text: 'The demo knows songs only where they were made. Make a new one, or open one from the history.',
       },
     },
     failures: {
@@ -29,7 +29,7 @@ export const STUDIO_TEXTS: Record<Language, Texts> = {
   },
   tr: {
     ...tr,
-    noRecent: 'Şarkıların burada listelenecek. Ayarları yalnızca bu tarayıcıda saklanır.',
+    historyHint: 'Daha önce yaptıkların. Ayarları yalnızca bu tarayıcıda saklanır. Birini açınca yeniden yapılır.',
     states: { ...tr.states, QUEUED: 'Üreticiyi bekliyor', GENERATING: 'Şarkı yazılıp seslendiriliyor' },
     making: 'Hazırlanıyor',
     slow: 'Bu, normalden uzun sürüyor. İki dakikalık bir şarkı tarayıcıda birkaç dakika sürebilir.',
@@ -42,7 +42,7 @@ export const STUDIO_TEXTS: Record<Language, Texts> = {
       ...tr.problems,
       JOB_NOT_FOUND: {
         title: 'Bu şarkı bu tarayıcıda yok',
-        text: 'Demo, şarkıları yalnızca yapıldıkları yerde bilir. Yeni bir tane yap veya son şarkılardan birini aç.',
+        text: 'Demo, şarkıları yalnızca yapıldıkları yerde bilir. Yeni bir tane yap veya geçmişten birini aç.',
       },
     },
     failures: {

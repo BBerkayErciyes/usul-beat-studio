@@ -17,7 +17,14 @@ class StyleCatalogTest {
   void theStylesOfTheRepositoryAreOffered() {
     assertThat(catalog.all())
         .extracting(Style::id)
-        .containsExactly("dark-atmos-draft", "dark-atmos-rich-draft", "hard-weight-draft");
+        .containsExactly(
+            "boom-bap-draft",
+            "dark-atmos-draft",
+            "dark-atmos-rich-draft",
+            "drill-draft",
+            "hard-weight-draft",
+            "melodic-trap-draft",
+            "memphis-phonk-draft");
   }
 
   @Test

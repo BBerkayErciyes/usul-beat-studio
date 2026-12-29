@@ -13,7 +13,7 @@ from itertools import pairwise
 import numpy as np
 
 from usul_worker.beat.song import BAR, STEP, Note
-from usul_worker.engine import synth
+from usul_worker.engine import instruments, synth
 from usul_worker.engine.dsp import SR
 
 ASPECTS = ("kick", "808", "hats", "snare", "sounds")
@@ -87,7 +87,7 @@ def sound_distance(first: np.ndarray, second: np.ndarray) -> float:
 
 @cache
 def drum(name: str) -> np.ndarray:
-    return synth.synth_drum(name)[:, 0]
+    return instruments.drum(name)[:, 0]
 
 
 @cache
@@ -97,6 +97,9 @@ def bass_note(patch: tuple[tuple[str, float], ...]) -> np.ndarray:
     if "glide" in values:
         values["glide_seconds"] = values.pop("glide")
     note = Note(0, 2 * BAR, 28, 120)
+    voice = values.pop("voice", "808")
+    if voice != "808":
+        return instruments.bass(voice, [note], 2 * SR, 1 / (2 * BAR), **values)
     return synth.bass([note], 2 * SR, 1 / (2 * BAR), **values)
 
 

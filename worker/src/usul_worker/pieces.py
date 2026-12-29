@@ -12,12 +12,16 @@ from typing import Any, Protocol
 import numpy as np
 
 from usul_worker.beat.song import BAR, Loop, Note
-from usul_worker.engine import dsp, layers
+from usul_worker.engine import dsp, instruments, layers
 from usul_worker.engine.dsp import SR
 from usul_worker.engine.layers import Layer, Studio
 
 TAIL_BARS = 2
-PADS = {"pad-warm": layers.warm_pad, "pad-choir": layers.choir_pad}
+PADS = {
+    "pad-warm": layers.warm_pad,
+    "pad-choir": layers.choir_pad,
+    **{name: layers.pad(name) for name in instruments.PADS},
+}
 # The lanes of the kit that a drum track plays.
 LANES = {"kick": ("kick",), "snare": ("snare", "clap"), "hats": ("closed_hat", "open_hat"), "percussion": ()}
 DRUM_LAYERS = {
@@ -43,8 +47,10 @@ LAYERS: Mapping[str, Layer] = {
     "pluck": layers.soft_pluck,
     "vinyl": layers.vinyl,
 }
+# Tracks that any instrument can play. The song names it.
+PLAYED = ("lead", "keys", "second")
 # The track whose hits an instrument makes room for. It is part of the piece.
-KICKED = ("808", "pad", "atmosphere", "brass", "strings", "choir", "horns", "pulse", "chant")
+KICKED = ("808", "pad", "atmosphere", "brass", "strings", "choir", "horns", "pulse", "chant", "keys")
 DUCKED_BY = {"hats": "snare", **dict.fromkeys(KICKED, "kick")}
 # These know no note lengths and would go on into the tail.
 ENDLESS = ("atmosphere", "vinyl")
@@ -88,6 +94,8 @@ class Piece:
             return layers.bass(**sound)
         if self.track == "pad":
             return PADS.get(sound["pad"], layers.warm_pad)
+        if self.track in PLAYED:
+            return layers.played(self.track, sound["instrument"])
         return LAYERS[self.track]
 
     def render(self) -> np.ndarray:

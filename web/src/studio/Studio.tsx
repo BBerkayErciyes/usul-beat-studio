@@ -10,9 +10,9 @@ import { messageOf } from '../i18n/messages.ts'
 import { formOf, initialForm, toRequest, type Form, type InvalidField } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
 import { openBeat, usePlace } from './place.ts'
-import { RecentSongs } from './RecentSongs.tsx'
 import { SavedSongs } from './SavedSongs.tsx'
 import { SongForm } from './SongForm.tsx'
+import { CurrentSong, History } from './SongList.tsx'
 import { SongView } from './SongView.tsx'
 import styles from './Studio.module.css'
 
@@ -57,6 +57,11 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
 
   function make(request: SongRequest) {
     create.mutate({ request, key: crypto.randomUUID() })
+    showSong()
+  }
+
+  function open(id: string) {
+    openBeat(id)
     showSong()
   }
 
@@ -141,15 +146,9 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
               onChange={change}
               onSubmit={() => make(toRequest(form))}
             />
+            <CurrentSong catalog={styleList} openId={beatId} onOpen={open} />
             {library && <SavedSongs library={library} catalog={styleList} player={player} onReuse={change} />}
-            <RecentSongs
-              catalog={styleList}
-              openId={beatId}
-              onOpen={(id) => {
-                openBeat(id)
-                showSong()
-              }}
-            />
+            <History catalog={styleList} openId={beatId} onOpen={open} />
           </>
         )}
       </aside>

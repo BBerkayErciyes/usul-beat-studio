@@ -10,6 +10,7 @@ from dataclasses import replace
 from usul_worker.beat.arrange import Part, Song, cut, gaps_of, shift_of
 from usul_worker.beat.song import BAR, STEP, Note
 from usul_worker.beat.style import Style
+from usul_worker.beat.writing import written_for
 
 LAYERS = (
     "kick",
@@ -31,10 +32,10 @@ _TRACKS = {
     "snare": ("snare", "percussion"),
     "hats": ("hats",),
     "808": ("808",),
-    "pad": ("pad", "choir", "strings", "horns"),
+    "pad": ("pad", "choir", "strings", "horns", "keys"),
     "atmosphere": ("atmosphere", "growl"),
-    "melody": ("melody", "brass", "piano", "chant", "toll", "pulse"),
-    "counter": ("counter", "pluck"),
+    "melody": ("melody", "brass", "piano", "chant", "toll", "pulse", "lead"),
+    "counter": ("counter", "pluck", "second"),
     "texture": ("groan", "vinyl"),
     "transitions": (),
 }
@@ -47,8 +48,43 @@ _MELODIES = {
     "strings": ("strings", 50),
     "chant": ("chant", 55),
     "toll": ("toll", 53),
+    # These share a track: the song says which of them plays.
+    "kalimba": ("lead", 70),
+    "vibes": ("lead", 70),
+    "harp": ("lead", 67),
+    "marimba": ("lead", 68),
+    "lute": ("lead", 66),
+    "e-piano": ("lead", 64),
+    "felt-piano": ("lead", 62),
+    "music-box": ("lead", 74),
+    "celesta": ("lead", 72),
+    "nylon": ("lead", 62),
+    "clean-guitar": ("lead", 62),
+    "palm-guitar": ("lead", 58),
+    "pizzicato": ("lead", 64),
+    "synth-pluck": ("lead", 67),
+    "cowbell": ("lead", 70),
+    "flute": ("lead", 72),
+    "reed": ("lead", 64),
+    "muted-horn": ("lead", 65),
+    "violin": ("lead", 69),
+    "vox": ("lead", 67),
+    "sine-lead": ("lead", 72),
+    "square-lead": ("lead", 67),
+    "saw-lead": ("lead", 67),
+    "organ": ("lead", 62),
 }
-_COUNTERS = {"glass": ("counter", 76), "pluck": ("pluck", 72)}
+_COUNTERS = {
+    "glass": ("counter", 76),
+    "pluck": ("pluck", 72),
+    "flute": ("second", 76),
+    "violin": ("second", 74),
+    "vox": ("second", 70),
+    "sine-lead": ("second", 74),
+    "bowed-glass": ("second", 74),
+    "music-box": ("second", 78),
+    "muted-horn": ("second", 67),
+}
 _ANSWERING = ("hook", "break", "switch")  # Sections with room for a second melody, by the start of the name.
 _SWELLS, _HITS = ("riser", "reverse", "swell"), ("impact", "boom", "crash")
 
@@ -63,8 +99,13 @@ def with_choices(song: Song, style: Style, chosen: Mapping[str, str]) -> Song:
             raise ValueError(f"this style has no sound {sound} for the layer {layer}")
     if not chosen:
         return song
+    style = written_for(style, song.beat.seed)
 
     sounds = {_KINDS[layer]: sound for layer, sound in chosen.items() if layer in _KINDS and sound != OFF}
+    for layer, known in (("melody", _MELODIES), ("counter", _COUNTERS)):
+        track, _ = known.get(chosen.get(layer, AUTO), ("", 0))
+        if track in ("lead", "second"):
+            sounds[track] = chosen[layer]
     octaves = _octaves(song, style, chosen.get("melody", AUTO))
     parts = []
     for part in song.parts:
@@ -155,6 +196,7 @@ def _tracks(part: Part, song: Song, style: Style, chosen: Mapping[str, str], oct
     counter = chosen.get("counter", OFF)
     if counter != OFF and part.name.startswith(_ANSWERING) and playing:
         name, middle = _COUNTERS[counter]
+        drop(*(each for each in _TRACKS["counter"] if each != name))
         written(name, lambda: _answer(part, style, melody, middle))
     # In the order in which the style lists them, so that sums do not depend on the choice.
     order = [name for name in part.tracks if name in tracks]
@@ -180,7 +222,7 @@ def _tones(part: Part, lowest: int, step: int, steps: int, every: int = 8) -> li
 
 
 def _chord(part: Part, style: Style, number: int) -> tuple[int, ...]:
-    """Two bars of harmony: the chord that the style has written, or its root and fifth."""
+    """The chord with this number: as the style has written it, or its root and fifth."""
     of = style.music[style.grooves[part.beat.groove].colour]
     chords = of.beds.get("pad", ())
     if chords:
@@ -191,9 +233,10 @@ def _chord(part: Part, style: Style, number: int) -> tuple[int, ...]:
 
 
 def _chords(part: Part, style: Style) -> list[Note]:
+    each = 8 // len(style.chord_roots)  # Bars of a chord.
     return [
-        Note(2 * number * BAR, 2 * BAR, pitch, 100)
-        for number in range((part.section.bars + 1) // 2)
+        Note(each * number * BAR, each * BAR, pitch, 100)
+        for number in range((part.section.bars + each - 1) // each)
         for pitch in _chord(part, style, number)
     ]
 
@@ -204,7 +247,7 @@ def _answer(part: Part, style: Style, melody: tuple[Note, ...], middle: int) -> 
     for number in range(part.section.bars // 2):
         busy = [sum(note.tick // BAR == 2 * number + bar for note in melody) for bar in (0, 1)]
         bar = 2 * number + (1 if busy[1] <= busy[0] else 0)
-        high, low = sorted(_chord(part, style, number))[:-3:-1]
+        high, low = sorted(_chord(part, style, bar // (8 // len(style.chord_roots))))[:-3:-1]
         octave = _nearest_octave([high, low], middle)
         for step, steps, pitch in ((4, 4, high), (8, 6, low)):
             notes.append(Note(bar * BAR + step * STEP, steps * STEP, pitch + octave, 84))

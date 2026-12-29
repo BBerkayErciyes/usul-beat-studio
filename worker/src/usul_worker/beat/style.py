@@ -18,6 +18,10 @@ class Roll:
     tune: tuple[float, float]  # Half steps, from, to.
 
 
+# A note of a bass figure: step within two bars, steps, degree over the chord or "lead", slide.
+Written = tuple[float, float, int | str, bool]
+
+
 @dataclass(frozen=True)
 class Bass:
     cells: tuple[Cell, ...]  # Where notes start. Empty: they follow the kicks.
@@ -29,6 +33,8 @@ class Bass:
     slide_at: tuple[int, ...]  # Steps within the two bars of a chord.
     slide_chance: float
     slide_to: Mapping[str, float]
+    # Finished figures of two bars instead of all of the above. A song has two: the second one answers.
+    figures: tuple[tuple[Written, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -53,6 +59,7 @@ class Groove:
     # A kick that starts sooner after the one before is left out. The 808 is written before that.
     kick_min_steps: int = 1
     levels: Mapping[str, float] = field(default_factory=dict)  # dB on top of the mix, by track.
+    swing: float = 0.0  # How late every second 16th note is, as a part of a step. It moves all tracks.
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +106,9 @@ class Entry:
 
 @dataclass(frozen=True)
 class Music:
-    """The hand-written harmony and motifs, as MIDI notes in the reference key. Generated ones are phase 3."""
+    """Harmony and motifs as MIDI notes in the reference key: from the style file, or from beat/writing.py. A
+    note can have a velocity as its last number.
+    """
 
     beds: Mapping[str, tuple[tuple[int, ...], ...]]  # Track: chords, one for two bars.
     motif_track: str
@@ -109,6 +118,54 @@ class Music:
     form: str = ""  # The arrangement of its songs. Empty: the one of the style.
     hall_seconds: float = 0  # 0: the hall of the style.
     levels: Mapping[str, float] = field(default_factory=dict)  # dB on top of the mix, by track.
+    opening: int | None = None  # The motif a song starts with. None: the seed picks one.
+    instruments: Mapping[str, str] = field(default_factory=dict)  # Of lead, keys and second.
+
+
+@dataclass(frozen=True)
+class Progression:
+    mode: str
+    chords: tuple[tuple[int, str], ...]  # Half steps above the tonic, kind. 4 or 8 of them.
+
+    def chord_at(self, bar: int) -> tuple[int, str]:
+        return self.chords[bar * len(self.chords) // 8]
+
+
+@dataclass(frozen=True, slots=True)
+class Comp:
+    """One hit of a chord instrument. `voices`: all, top (without the lowest), or the number of one note."""
+
+    step: float  # Within two bars.
+    steps: float
+    velocity: int
+    voices: str
+
+
+@dataclass(frozen=True)
+class Palette:
+    """Instruments that go together. An empty text: the layer is not there."""
+
+    lead: str
+    middle: int  # The MIDI note around which the lead plays.
+    keys: str = ""
+    comps: tuple[str, ...] = ()
+    pad: str = ""
+    second: str = ""
+    second_middle: int = 72
+    rhythms: tuple[str, ...] = ()  # Empty: all of the style.
+    hall_seconds: float = 0
+    levels: Mapping[str, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Writing:
+    """The material that beat/writing.py makes the music of a song from."""
+
+    progressions: tuple[Progression, ...]
+    rhythms: Mapping[str, tuple[tuple[float, float], ...]]  # (step, steps) of two bars.
+    comps: Mapping[str, tuple[Comp, ...]]
+    palettes: tuple[Palette, ...]
+    beds: tuple[str, ...]  # atmosphere, growl, vinyl: what always plays under it.
 
 
 @dataclass(frozen=True)
@@ -134,6 +191,7 @@ class Style:
     forms: Mapping[str, Mapping[str, tuple[Entry, ...]]] = field(default_factory=dict)
     # The sounds that can be chosen for each layer, see beat/choice.py.
     choices: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    writing: Writing | None = None  # None: the music is finished.
 
     def arrangement_of(self, colour: str, length: str) -> tuple[Entry, ...]:
         form = self.music[colour].form

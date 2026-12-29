@@ -91,7 +91,7 @@ class SongMaker:
             "seed": request.seed,
             "bpm": song.beat.bpm,
             "key": key,
-            "mode": style.mode,
+            "mode": song.beat.mode,
             "length": request.length,
             "layers": {layer: request.layers.get(layer, AUTO) for layer in LAYERS},
             "seconds": round(song.bars * BAR * song.flat().seconds_per_tick, 3),

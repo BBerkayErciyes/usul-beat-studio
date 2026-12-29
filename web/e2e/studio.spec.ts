@@ -95,8 +95,12 @@ test('keeps a saved song until it is deleted, and an unsaved one until the next'
   await expect(page.getByText('Kick: Boom, Pad: off')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save song' })).toBeVisible({ timeout: 120_000 })
 
-  const recent = page.getByRole('region', { name: 'Recent songs' })
-  await recent.getByRole('button').nth(1).click()
+  // The song before is not in the list any more, only in the history.
+  await expect(page.getByRole('region', { name: 'Current song' }).getByRole('listitem')).toHaveCount(1)
+  const history = page.getByRole('group').filter({ hasText: 'History, settings only' })
+  await expect(history.getByRole('button').first()).toBeHidden()
+  await page.getByText('History, settings only').click()
+  await history.getByRole('button').first().click()
   await expect(page.getByText('The files of this song were deleted')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Make it again' })).toBeVisible()
 
@@ -120,6 +124,19 @@ test('shows the song and the settings side by side on a wide screen', async ({ p
   expect(main.x).toBe(0)
   expect(main.width).toBeGreaterThan(900)
   expect([side.x, side.y]).toEqual([main.width, 0])
+})
+
+test('makes a loop of a new style, with the scale of its seed', async ({ page }) => {
+  await page.goto('/')
+  for (const name of ['Drill', 'Melodic Trap', 'Memphis Phonk', 'Boom Bap']) {
+    await page.getByRole('radio', { name }).check()
+  }
+  await length(page, 'Loop').click()
+  await seedField(page).fill('2')
+  await page.getByRole('button', { name: 'Make song' }).click()
+  await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByRole('heading', { name: 'Boom Bap' })).toBeVisible()
+  await expect(page.getByText(/^\d\d BPM · [A-G][#b]? [a-z ]+ · seed 2 · Loop$/)).toBeVisible()
 })
 
 test('does not send a tempo outside the style', async ({ page }) => {

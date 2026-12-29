@@ -173,6 +173,7 @@ açılır (depoda değil). Cevapları oradaki düğmeyle kopyala.
 - Tam şarkılar ve çeşitlilik: `cd worker; uv run usul-beat song-test`, sonra
   `uv run python tools/build_song_page.py ../output/song-test`. `output/song-test/index.html`. Sonuç (2026-12-29): 6 şarkı 5/5, 12 döngünün 11'i 5/5, hepsi rap için kullanılır.
 - Cila turu: `output/polish-test/index.html`. Sonuç: ______
+- Yeni stiller ve çeşitlilik (9 dk): `output/variety-test/index.html`, yapan: `uv run python tools/build_variety_page.py ../output/variety-test`. Sonuç: ______
 
 ## H. Rap stüdyosu (15 dk, render bekleme dahil)
 
