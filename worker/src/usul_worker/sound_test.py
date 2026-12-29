@@ -3,7 +3,7 @@
 `usul-beat sound-test` writes them. The numbers are start values, see docs/design/rap-beat-maker.md.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,7 +36,7 @@ HARD_KIT = {"kick": "kick-slam", "snare": "snare-slam", "clap": "clap-2", "close
 class Take:
     """A loop, its layers, and variants that replace (or with None remove) some of them."""
 
-    loop: str
+    loop: Callable[[], Loop]
     folder: str
     name: str  # Of the main file.
     hall_seconds: float
@@ -81,7 +81,7 @@ def _hard(motif: str, part: Part, **others: Part) -> dict[str, Part]:
 
 TAKES = {
     "dark": Take(
-        "dark",
+        LOOPS["dark"],
         "dark",
         "1-main",
         3.4,
@@ -95,7 +95,7 @@ TAKES = {
         },
     ),
     "hard-a": Take(
-        "hard-a",
+        LOOPS["hard-a"],
         "hard",
         "A-weight",
         2.6,
@@ -108,7 +108,7 @@ TAKES = {
         ),
     ),
     "hard-b": Take(
-        "hard-b",
+        LOOPS["hard-b"],
         "hard",
         "B-machine",
         1.6,
@@ -122,7 +122,7 @@ TAKES = {
         ),
     ),
     "hard-c": Take(
-        "hard-c",
+        LOOPS["hard-c"],
         "hard",
         "C-void",
         5.0,
@@ -148,7 +148,7 @@ class Rendered:
 
 
 def studio(take: Take) -> Studio:
-    return Studio(LOOPS[take.loop](), take.hall_seconds)
+    return Studio(take.loop(), take.hall_seconds)
 
 
 def render(take: Take) -> Rendered:
