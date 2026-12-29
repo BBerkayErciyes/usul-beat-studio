@@ -81,13 +81,21 @@ class JobRepository {
             .param("finished", timestamp(job.finishedAt()))
             .param("code", job.errorCode())
             .param("detail", job.errorDetail())
-            .param("bpm", job.song() == null ? job.usul().bpm() : job.song().bpm())
+            .param("bpm", tempo(job))
             .param("key", job.song() == null ? null : job.song().key())
             .param("id", job.id());
     statement = file(statement, "midi", files == null ? null : files.midi());
     statement = file(statement, "wav", files == null ? null : files.wav());
     statement = file(statement, "loop", files == null ? null : files.loop());
     file(statement, "stems", files == null ? null : files.stems()).update();
+  }
+
+  /** Null while the seed has not chosen the tempo. A conditional expression would unbox it. */
+  private static Integer tempo(Job job) {
+    if (job.song() == null) {
+      return job.usul().bpm();
+    }
+    return job.song().bpm();
   }
 
   private static JdbcClient.StatementSpec file(

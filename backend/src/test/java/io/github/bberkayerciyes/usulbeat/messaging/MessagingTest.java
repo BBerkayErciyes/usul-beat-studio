@@ -118,6 +118,14 @@ class MessagingTest extends BackendTest {
   }
 
   @Test
+  void progressOfAJobWhoseSeedChoosesTheTempoIsSaved() {
+    UUID id = createJob("{\"styleId\": \"dark-atmos-draft\"}");
+    sendProgress(id, "GENERATING", 1);
+    awaitEventsHandled(1);
+    assertThat(job(id).get("state").asString()).isEqualTo("GENERATING");
+  }
+
+  @Test
   void duplicateEventChangesTheJobOnce() {
     UUID id = createJob();
     UUID messageId = UUID.randomUUID();
