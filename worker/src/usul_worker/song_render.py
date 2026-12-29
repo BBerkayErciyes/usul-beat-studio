@@ -1,0 +1,206 @@
+"""Audio of the rhythm loops and of the full songs of the rap studio.
+
+A part of a song is rendered as a loop that ends in two bars of silence, so that nothing comes back at its
+start and its reverb can ring into the next part. The parts are then laid after each other. A part that is
+played twice with the same notes is rendered once.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+import numpy as np
+
+from usul_worker.beat.arrange import Part, Song
+from usul_worker.beat.rap import RHYTHM, Beat, generate
+from usul_worker.beat.song import BAR, Loop
+from usul_worker.beat.style import Style
+from usul_worker.engine import dsp, layers, mix, synth
+from usul_worker.engine.dsp import SR
+from usul_worker.engine.layers import Layer, Studio
+from usul_worker.engine.sounds import sound
+
+TAIL_BARS = 2
+MASTER_LUFS = -10.0  # Of a loop and of the hook of a song. Intro and verse stay quieter.
+HEADROOM_DB = -4.0
+MUSIC = ("pad", "atmosphere", "melody", "brass", "groan")
+PADS = {"pad-warm": layers.warm_pad, "pad-choir": layers.choir_pad}
+OPENED_HZ, CLOSED_HZ = 9000, 260
+# Peaks of the transition sounds against the peak of the hook.
+RISER, REVERSE, IMPACT, CRASH = 0.2, 0.2, 0.5, 0.22
+
+
+def _kit(beat: Beat) -> Mapping[str, str]:
+    main = beat.sounds["snare"]
+    return {
+        "kick": beat.sounds["kick"],
+        "snare": main,
+        "clap": main if main.startswith("clap") else "clap-1",
+        "closed_hat": beat.sounds["hat"],
+        "open_hat": "hat-open-modular",
+    }
+
+
+def _layer(track: str, style: Style, beat: Beat, pad: str) -> Layer:
+    kit = _kit(beat)
+    if track == "808":
+        patch = dict(style.bass_patches[beat.sounds["808"]])
+        if "glide" in patch:
+            patch["glide_seconds"] = patch.pop("glide")
+        return layers.bass(**patch)
+    return {
+        "kick": layers.kick(kit),
+        "snare": layers.snare(kit),
+        "hats": layers.hats(kit),
+        "percussion": layers.percussion(kit),
+        "pad": PADS.get(pad, layers.warm_pad),
+        "atmosphere": layers.drone,
+        "melody": layers.bell_melody,
+        "brass": layers.brass_motif,
+        "groan": layers.metal_groan,
+    }[track]
+
+
+@dataclass(frozen=True)
+class Audio:
+    mix: np.ndarray  # Frames x 2, mastered.
+    # What is neither drums nor 808, before the master: where a voice would have to fight.
+    backing: np.ndarray
+    hook: slice  # The frames of the first hook.
+
+
+def _frames(bars: float, per_tick: float) -> int:
+    return round(bars * BAR * per_tick * SR)
+
+
+def _raw_stems(style: Style, song: Song, part: Part) -> dict[str, np.ndarray]:
+    loop = Loop(
+        part.name,
+        part.name,
+        part.beat.bpm,
+        part.section.bars + TAIL_BARS,
+        part.tracks,
+    )
+    studio = Studio(loop, style.hall_seconds)
+    stems = {}
+    for track in part.tracks:
+        stem = _layer(track, style, part.beat, song.pad)(studio)
+        if track == "atmosphere":  # The drone knows no note lengths: end it with the part.
+            end = _frames(part.section.bars, studio.per_tick)
+            gain = np.zeros(len(stem))
+            gain[:end] = dsp.ramps(end, 0.02, 0.4)
+            stem = stem * gain[:, None]
+        stems[track] = stem.astype(np.float32)
+    return stems
+
+
+def _ramp(length: int, start: int, end: int, first: float, last: float) -> np.ndarray:
+    """A frequency that is `first` until `start`, moves evenly in octaves to `last` and stays."""
+    part = np.clip((np.arange(length) - start) / max(end - start, 1), 0, 1)
+    return first * (last / first) ** part
+
+
+def _bus(part: Part, stems: Mapping[str, np.ndarray], gains: Mapping[str, float], per_tick: float):
+    """The sum of a part with what its section and its place in the song do to it, and the backing alone."""
+    end = _frames(part.section.bars, per_tick)
+    length = next(iter(stems.values())).shape[0]
+    drums, backing = np.zeros((length, 2)), np.zeros((length, 2))
+    for track, stem in stems.items():
+        audio = stem * gains[track]
+        if part.section.voice_room and track in MUSIC:
+            audio = dsp.filtered(audio, dsp.peak(2200, -6, 0.6)) * dsp.db(-2)
+        (backing if track in MUSIC else drums)[:] += audio
+
+    if part.section.filter:
+        first, last = (CLOSED_HZ, OPENED_HZ) if part.section.filter == "opens" else (OPENED_HZ, CLOSED_HZ)
+        cutoff = _ramp(length, 0, end, first, last)
+        backing = dsp.swept(backing, cutoff, lambda f: dsp.low_pass(f, 0.9))
+
+    bus = drums + backing
+    if "sweep" in part.entry.end:
+        rising = _ramp(length, end - _frames(2, per_tick), end, 20, 700)
+        bus = dsp.swept(bus, rising, lambda f: dsp.high_pass(f, 0.9))
+        backing = dsp.swept(backing, rising, lambda f: dsp.high_pass(f, 0.9))
+    if "stop" in part.entry.end:
+        beat = _frames(0.25, per_tick)
+        bus = synth.tape_stop(bus, end - beat, beat)
+        bus[end:] = 0
+        backing[end - beat :] = 0
+    return bus, backing
+
+
+def _transitions(style: Style, song: Song, total: int, per_tick: float, reference: float) -> np.ndarray:
+    result = np.zeros((total, 2))
+    cymbal = sound("crash")
+    riser = synth.riser(_frames(2, per_tick) / SR, 48 + song.beat.tonic)
+    crash = dsp.filtered_once(cymbal, dsp.low_pass(6000), tail=0.1)
+    for part in song.parts:
+        start = _frames(part.start_bar, per_tick)
+        end = _frames(part.start_bar + part.section.bars, per_tick)
+        # A placed sound must not wrap to the other end of the song.
+        for name, audio, at, level in (
+            ("riser", riser, end - len(riser), RISER),
+            ("reverse", cymbal[::-1], end - len(cymbal), REVERSE),
+        ):
+            if name in part.entry.end:
+                dsp.add(result, max(at, 0), audio[max(-at, 0) :] * (level * reference))
+        for name, audio, level in (("impact", synth.impact(), IMPACT), ("crash", crash, CRASH)):
+            if name in part.entry.start:
+                dsp.add(result, start, audio[: total - start] * (level * reference / np.abs(audio).max()))
+    hall = dsp.impulse(style.hall_seconds, predelay=0.03, name="hall")
+    result = dsp.filtered(result, dsp.high_pass(35))
+    return result + 0.2 * dsp.reverb(result, hall, dsp.high_pass(280), dsp.low_pass(7500))
+
+
+def render_song(style: Style, song: Song) -> Audio:
+    per_tick = song.flat().seconds_per_tick
+    total = _frames(song.bars + TAIL_BARS, per_tick)
+
+    cache: dict[tuple, dict[str, np.ndarray]] = {}
+    raw = []
+    for part in song.parts:
+        key = (part.section.other_groove, part.section.bars, tuple(sorted(part.tracks.items())))
+        if key not in cache:
+            cache[key] = _raw_stems(style, song, part)
+        raw.append(cache[key])
+
+    # One gain per instrument, taken from the hook, or from the switch for the sounds that only it has.
+    gains: dict[bool, dict[str, float]] = {False: {}, True: {}}
+    order = sorted(range(len(song.parts)), key=lambda i: song.parts[i].name not in ("hook", "switch"))
+    for index in order:
+        part = song.parts[index]
+        end = _frames(part.section.bars, per_tick)
+        for track, stem in raw[index].items():
+            bank = gains[part.section.other_groove]
+            if track not in bank:
+                bank[track] = dsp.db(style.lufs[track] - mix.measured(stem[:end].astype(float)))
+
+    premix, backing = np.zeros((total, 2)), np.zeros((total, 2))
+    hook = None
+    for part, stems in zip(song.parts, raw, strict=True):
+        bus, behind = _bus(part, stems, gains[part.section.other_groove], per_tick)
+        start = _frames(part.start_bar, per_tick)
+        length = min(len(bus), total - start)
+        premix[start : start + length] += bus[:length]
+        backing[start : start + length] += behind[:length]
+        if hook is None and part.name == "hook":
+            hook = slice(start, start + _frames(part.section.bars, per_tick))
+    assert hook is not None
+
+    reference = float(np.abs(premix[hook]).max())
+    premix += _transitions(style, song, total, per_tick, reference)
+    gain = dsp.db(HEADROOM_DB) / reference
+    premix *= gain
+    backing *= gain
+    drive = mix.drive_for(premix[hook], MASTER_LUFS)
+    return Audio(mix.master(premix, drive), backing, hook)
+
+
+def render_loop(style: Style, seed: int) -> np.ndarray:
+    """Drums and 808 of the hook alone, one round of the loop."""
+    beat = generate(style, seed)
+    tracks = {name: notes for name, notes in beat.tracks.items() if name in RHYTHM and notes}
+    studio = Studio(Loop(f"{beat.style_id}-{seed}", "loop", beat.bpm, 8, tracks), style.hall_seconds)
+    stems = [mix.at_loudness(_layer(track, style, beat, "")(studio), style.lufs[track]) for track in tracks]
+    premix = np.sum(stems, axis=0)
+    premix *= dsp.db(HEADROOM_DB) / np.abs(premix).max()
+    return mix.master(premix, mix.drive_for(premix, MASTER_LUFS))
