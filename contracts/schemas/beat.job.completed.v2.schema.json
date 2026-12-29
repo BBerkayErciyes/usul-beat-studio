@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/beat.job.completed.v2.schema.json",
+  "title": "Song job completed",
+  "description": "Worker to backend. Terminal. Sent only after all files are stored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageId",
+    "type",
+    "occurredAt",
+    "jobId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per logical message. A redelivery keeps the same id."
+    },
+    "type": {
+      "const": "beat.job.completed.v2"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "jobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seed",
+        "modelVersion",
+        "bpm",
+        "key",
+        "artifacts"
+      ],
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Unsigned 32-bit, so it survives JSON parsing in JavaScript and fits common RNG seeds."
+        },
+        "modelVersion": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "Identifies one generator release: rules, weights and usul templates. The sound is covered by the kit and the mix preset."
+        },
+        "bpm": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 240,
+          "description": "The tempo that was used."
+        },
+        "key": {
+          "enum": [
+            "C",
+            "C#",
+            "D",
+            "D#",
+            "E",
+            "F",
+            "F#",
+            "G",
+            "G#",
+            "A",
+            "A#",
+            "B"
+          ]
+        },
+        "artifacts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "midi",
+            "wav",
+            "loop",
+            "stems"
+          ],
+          "properties": {
+            "midi": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "contentType",
+                "sizeBytes",
+                "sha256"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/beat\\.mid$",
+                  "description": "Object key derived from the job id only, so a redelivery overwrites the same object."
+                },
+                "contentType": {
+                  "const": "audio/midi"
+                },
+                "sizeBytes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "wav": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "contentType",
+                "sizeBytes",
+                "sha256"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/beat\\.wav$",
+                  "description": "Object key derived from the job id only, so a redelivery overwrites the same object."
+                },
+                "contentType": {
+                  "const": "audio/wav"
+                },
+                "sizeBytes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            },
+            "loop": {
+              "description": "null if the job was a loop: then wav is the loop.",
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "contentType",
+                    "sizeBytes",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/loop\\.wav$",
+                      "description": "Object key derived from the job id only, so a redelivery overwrites the same object."
+                    },
+                    "contentType": {
+                      "const": "audio/wav"
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              ]
+            },
+            "stems": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "contentType",
+                "sizeBytes",
+                "sha256"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^jobs/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/stems\\.zip$",
+                  "description": "Object key derived from the job id only, so a redelivery overwrites the same object."
+                },
+                "contentType": {
+                  "const": "application/zip"
+                },
+                "sizeBytes": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

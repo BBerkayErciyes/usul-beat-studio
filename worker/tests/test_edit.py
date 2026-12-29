@@ -7,14 +7,14 @@ import numpy as np
 import pytest
 from beats import DARBUKA, ROMAN, USULS, beats, make_beat
 from hypothesis import given, settings
-from job_requests import render_body, render_message
+from job_requests import read_old, render_body, render_message
 from jsonschema import Draft202012Validator
 
 from usul_worker.beat.edit import MAX_EVENTS, edited_beat, track_of
 from usul_worker.beat.model import Mix, NoteEvent, ParameterError, Role, Stroke, StrokeMix, Track
 from usul_worker.export import encode_beat
 from usul_worker.kit_bundle import bundle
-from usul_worker.messages import SCHEMA_DIR, InvalidMessageError, read_request
+from usul_worker.messages import SCHEMA_DIR
 from usul_worker.midi import read_notes, write_midi
 from usul_worker.pitch import tuned
 from usul_worker.sampler import Sampler
@@ -36,7 +36,7 @@ def hit(grid_tick, stroke=Stroke.TEK, velocity=100, offset=0):
 @pytest.mark.parametrize("groove", [0, 1])
 def test_unchanged_edit_gives_the_same_bytes(usul_id, groove, kit):
     beat = make_beat(usul_id, seed=5, density=1, groove=groove)
-    request = read_request(render_body(beat))
+    request = read_old(render_body(beat))
     again = edited_beat(
         USULS[usul_id],
         request.parameters(),
@@ -168,8 +168,8 @@ def test_mix_outside_the_limits_is_refused(mix):
 def test_message_with_a_double_stroke_in_the_mix_is_refused():
     control = {"stroke": "dum", "gainDb": 0, "semitones": 0, "muted": False}
     message = render_message(make_beat(), {"darbukaSemitones": 0, "strokes": [control, control]})
-    with pytest.raises(InvalidMessageError, match="twice"):
-        read_request(json.dumps(message).encode())
+    with pytest.raises(ParameterError, match="twice"):
+        read_old(json.dumps(message).encode())
 
 
 def test_kit_bundle_has_the_takes_of_the_sampler(kit):

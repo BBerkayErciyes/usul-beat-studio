@@ -10,7 +10,6 @@ import signal
 import sys
 import threading
 import time
-from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
 
@@ -19,19 +18,16 @@ from pika.exceptions import AMQPError
 from prometheus_client import start_http_server
 
 from usul_worker import metrics
-from usul_worker.beat.model import GENERATOR_VERSION
-from usul_worker.catalog import catalog, service_kit
 from usul_worker.config import Settings
-from usul_worker.job import BeatStore, JobError, JobProcessor
+from usul_worker.job import JobError, JobProcessor, Maker, SongStore
 from usul_worker.messages import Event, InvalidMessageError, failed, read_request
-from usul_worker.sampler import Sampler
+from usul_worker.song_job import SONG_VERSION, make_song
 from usul_worker.storage import S3Store
 
 LOG = logging.getLogger(__name__)
 
 EXCHANGE = "usul.messages"
 REQUEST_QUEUE = "usul.worker.requests"
-KIT_RETRY_DELAY = 5
 HEARTBEAT = 30
 CONFIRM_TIMEOUT = 15
 MAX_RECONNECT_DELAY = 15
@@ -105,17 +101,11 @@ class Current:
     started: float
 
 
-def service_sampler(kit_id: str) -> Sampler:
-    return Sampler(service_kit(kit_id))
-
-
 class Service:
-    def __init__(
-        self, settings: Settings, store: BeatStore, sampler_for: Callable[[str], Sampler] = service_sampler
-    ) -> None:
+    def __init__(self, settings: Settings, store: SongStore, maker: Maker = make_song) -> None:
         self._settings = settings
         self._store = store
-        self._sampler_for = sampler_for
+        self._maker = maker
         self._stop = threading.Event()
         self._current: Current | None = None
 
@@ -124,7 +114,6 @@ class Service:
 
     def run(self) -> None:
         """Consume until stop() is called. Connects again whenever the connection is lost."""
-        threading.Thread(target=self._share_kits, name="kits", daemon=True).start()
         delay = 1
         while not self._stop.is_set():
             started = time.monotonic()
@@ -137,19 +126,6 @@ class Service:
                 delay = 1
             self._stop.wait(delay)
             delay = min(delay * 2, MAX_RECONNECT_DELAY)
-
-    def _share_kits(self) -> None:
-        """Puts every kit into the storage, so a person who edits a beat can hear another kit at once."""
-        while not self._stop.is_set():
-            try:
-                self._store.keep_kit_list({kit_id: service_kit(kit_id) for kit_id in catalog().kits})
-                LOG.info("The kits are in the storage")
-                return
-            except JobError:
-                self._stop.wait(KIT_RETRY_DELAY)
-            except Exception:
-                LOG.exception("The kits cannot be prepared")
-                return
 
     def _wait_for_lost_job(self) -> None:
         """A job survives its connection. It must end before the next one starts in another thread."""
@@ -183,7 +159,7 @@ class Service:
             consumer = channel.basic_consume(
                 REQUEST_QUEUE, lambda *delivery: self._on_request(publisher, *delivery)
             )
-            LOG.info("Waiting for requests, %s", GENERATOR_VERSION)
+            LOG.info("Waiting for requests, %s", SONG_VERSION)
             metrics.CONNECTED.set(1)
             while not self._stop.wait(0.5):
                 self._exit_if_job_hangs()
@@ -242,11 +218,10 @@ class Service:
             return "rejected"
 
         _job_id.set(request.job_id)
-        kind = "edited" if request.edit else "generated"
-        LOG.info("Attempt %d: %s, %s, seed %d", attempt, request.usul_id, kind, request.seed)
+        LOG.info("Attempt %d: %s, %s, seed %d", attempt, request.style_id, request.length, request.seed)
         try:
             try:
-                JobProcessor(self._store, self._sampler_for, publisher.publish).process(request, attempt)
+                JobProcessor(self._store, publisher.publish, self._maker).process(request, attempt)
                 outcome = "completed"
             except JobError as error:
                 LOG.warning(

@@ -13,6 +13,8 @@ MESSAGES = [
     "beat.job.requested.v2",
     "beat.job.requested.v3",
     "beat.job.requested.v4",
+    "beat.job.requested.v5",
+    "beat.job.completed.v2",
     "beat.job.progressed.v1",
     "beat.job.completed.v1",
     "beat.job.failed.v1",
@@ -21,7 +23,7 @@ MESSAGES = [
     "beat.render.requested.v3",
 ]
 # Not messages. test_edit.py checks real files against the newest one.
-FILES = ["beat.file.v2", "beat.file.v3", "beat.file.v4"]
+FILES = ["beat.file.v2", "beat.file.v3", "beat.file.v4", "beat.file.v5"]
 
 
 def load(path):

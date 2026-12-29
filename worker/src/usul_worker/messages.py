@@ -9,20 +9,14 @@ from uuid import UUID, uuid5
 
 from jsonschema import Draft202012Validator
 
-from usul_worker.beat.model import ParameterError
-from usul_worker.beat.request import JobRequest, request_of
 from usul_worker.config import REPO_ROOT
+from usul_worker.song_job import KEYS, SongRequest
 
 SCHEMA_DIR = REPO_ROOT / "contracts" / "schemas"
 
-REQUESTED = "beat.job.requested.v4"
-RENDER_REQUESTED = "beat.render.requested.v3"
-# Older versions can still be in the queue when a new version starts. v3 and render v2 have no drums,
-# v2 and render v1 also no kit.
-REQUESTS_BEFORE = ("beat.job.requested.v3", "beat.job.requested.v2")
-RENDERS_BEFORE = ("beat.render.requested.v2", "beat.render.requested.v1")
+REQUESTED = "beat.job.requested.v5"
 PROGRESSED = "beat.job.progressed.v1"
-COMPLETED = "beat.job.completed.v1"
+COMPLETED = "beat.job.completed.v2"
 FAILED = "beat.job.failed.v1"
 
 
@@ -39,9 +33,13 @@ class StoredFile:
 
 
 @dataclass(frozen=True, slots=True)
-class StoredBeat:
+class StoredSong:
+    bpm: int
+    key: str
     midi: StoredFile
     wav: StoredFile
+    loop: StoredFile | None  # None: the job was a loop, wav is it.
+    stems: StoredFile
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,33 +52,44 @@ class Event:
     body: bytes
 
 
-def read_request(body: bytes) -> JobRequest:
+def read_request(body: bytes) -> SongRequest:
     try:
         message = json.loads(body, parse_constant=_no_constant)
-        type_ = message.get("type") if isinstance(message, dict) else None
-        known = type_ in (RENDER_REQUESTED, *REQUESTS_BEFORE, *RENDERS_BEFORE)
-        validator = _validator(type_ if known else REQUESTED)
+        validator = _validator(REQUESTED)
         problems = [f"{error.json_path}: {error.message}" for error in validator.iter_errors(message)]
     except (ValueError, OverflowError, RecursionError) as error:
         raise InvalidMessageError(f"not a JSON message: {error}") from error
     if problems:
         raise InvalidMessageError("; ".join(problems)[:1000])
 
-    try:
-        return request_of(message, is_edit=type_ in (RENDER_REQUESTED, *RENDERS_BEFORE))
-    except ParameterError as error:
-        raise InvalidMessageError(str(error)) from error
+    payload = message["payload"]
+    return SongRequest(
+        job_id=str(UUID(message["jobId"])),
+        style_id=payload["styleId"],
+        bpm=None if payload["bpm"] is None else int(payload["bpm"]),
+        tonic=None if payload["key"] is None else KEYS.index(payload["key"]),
+        length=payload["length"],
+        seed=int(payload["seed"]),
+        model_version=payload["modelVersion"],
+    )
 
 
 def progressed(job_id: str, state: str, attempt: int) -> Event:
     return _event(PROGRESSED, job_id, f"progressed:{attempt}:{state}", {"state": state, "attempt": attempt})
 
 
-def completed(request: JobRequest, stored: StoredBeat) -> Event:
+def completed(request: SongRequest, stored: StoredSong) -> Event:
     payload = {
         "seed": request.seed,
         "modelVersion": request.model_version,
-        "artifacts": {"midi": _artifact(stored.midi), "wav": _artifact(stored.wav)},
+        "bpm": stored.bpm,
+        "key": stored.key,
+        "artifacts": {
+            "midi": _artifact(stored.midi),
+            "wav": _artifact(stored.wav),
+            "loop": None if stored.loop is None else _artifact(stored.loop),
+            "stems": _artifact(stored.stems),
+        },
     }
     return _event(COMPLETED, request.job_id, "completed", payload)
 
