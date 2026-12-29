@@ -184,7 +184,8 @@ def happy(stack: Stack) -> str:
     expect(len(styles) == 3, f"three styles, not {styles}")
     requests = [
         {"seed": 42, "bpm": 144, "key": "F#"},
-        {"seed": None, "styleId": "hard-weight-draft", "length": "2min"},
+        # Tempo and key left to the seed. A seed below QUICK_SEEDS, so that it is rendered.
+        {"seed": 7, "styleId": "hard-weight-draft", "length": "2min"},
     ]
     for request in requests:
         job = stack.create(**request)
