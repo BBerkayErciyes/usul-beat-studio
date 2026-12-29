@@ -1,7 +1,7 @@
 # Robustness of the studio
 
 A search for faults in the page, the demo, the backend and the worker, by reading the code. Every fault below has a test that failed before
-the fix. No sound and no contract changes.
+the fix, except the message that stayed. No sound and no contract changes.
 
 ## Fixed
 
