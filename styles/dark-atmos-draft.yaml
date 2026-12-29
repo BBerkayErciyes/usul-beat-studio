@@ -464,6 +464,7 @@ pads: [pad-warm, pad-choir]
 # What a user can choose for each layer instead of what the seed gives. A choice changes no other layer.
 choices:
   rhythm: [classic, bounce, void, triplet, drill, drive, double_time, slow_motion, shuffle, dembow, displaced, stop_and_go, broken_beat]
+  finish: [polished]
   kick: [kick-round, kick-deep, kick-punch, kick-long, kick-knock, kick-boom, kick-crunch, kick-slam, kick-heavy, kick-thud, kick-tight, kick-sub, kick-dirt, kick-rubber, kick-tape, kick-stomp]
   snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, snare-live, snare-crack, snare-wood, snare-bright, snare-snap, snare-ring, snare-dusty, snare-paper, rim-live, clap-1, clap-wide, clap-hands, clap-tight, clap-room, clap-tape]
   hats: [hat-short, hat-silk, hat-thin, hat-grain, hat-dark, hat-tick, hat-wash, hat-live, hat-stick, hat-pedal, hat-bright, hat-foil, hat-steel, hat-dust, hat-chip]

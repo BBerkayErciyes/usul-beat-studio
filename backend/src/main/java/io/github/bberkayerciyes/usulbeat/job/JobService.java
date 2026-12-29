@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,8 +38,10 @@ class JobService {
       List.of("kick", "snare", "hats", "808", "pad", "atmosphere", "melody");
   // Silent on auto in some styles.
   private static final List<String> EXTRA = List.of("counter", "texture");
+
   // Which groove plays. It is chosen as a layer is, but it cannot be off.
-  private static final String RHYTHM = "rhythm";
+  /** These are always decided: silence is not one of their values. */
+  private static final Set<String> NEVER_OFF = Set.of("rhythm", "finish");
 
   private final JobRepository jobs;
   private final StyleCatalog styles;
@@ -234,7 +237,7 @@ class JobService {
       if (!offered.containsKey(layer)) {
         throw ApiException.invalid("UNKNOWN_LAYER", "The style has no such layer.");
       }
-      boolean canBeOff = !layer.equals(RHYTHM);
+      boolean canBeOff = !NEVER_OFF.contains(layer);
       if (!(canBeOff && sound.equals(SongSettings.OFF)) && !offered.get(layer).contains(sound)) {
         throw ApiException.invalid(
             "UNKNOWN_SOUND",

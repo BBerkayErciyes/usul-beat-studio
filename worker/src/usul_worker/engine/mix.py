@@ -48,18 +48,20 @@ def master(premix: np.ndarray, drive_db: float) -> np.ndarray:
     return loop / over if over > 1 else loop
 
 
-def drive_for(premix: np.ndarray, lufs: float) -> float:
+def drive_for(premix: np.ndarray, lufs: float, corrections: int = 1) -> float:
     """The gain before the master that gives this loudness. The limiter takes a part of every step back.
 
-    The search runs without the oversampling and the true peak, which hardly move the loudness. One step with
-    the whole master corrects what they do move.
+    The search runs without the oversampling and the true peak, which hardly move the loudness. Steps
+    with the whole master correct what they do move.
     """
     base = _prepared(premix)
     drive = lufs - measured(premix)
     for _ in range(4):
         rough = dsp.limited(_soft_clip(base * dsp.db(drive)), dsp.db(CEILING_DB - 0.3))
         drive += lufs - measured(rough)
-    return drive + lufs - measured(master(premix, drive))
+    for _ in range(corrections):
+        drive += lufs - measured(master(premix, drive))
+    return drive
 
 
 def total(stems: Mapping[str, np.ndarray]) -> np.ndarray:

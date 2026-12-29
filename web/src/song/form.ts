@@ -5,6 +5,11 @@ export const AUTO = 'auto'
 export const OFF = 'off'
 /** Which groove plays. It is sent as a layer, but has a field of its own and cannot be off. */
 export const RHYTHM = 'rhythm'
+/** The mix: plain on auto, or polished. The same is true for it. */
+export const FINISH = 'finish'
+export const POLISHED = 'polished'
+/** What is sent with the layers and is none. */
+export const NOT_LAYERS: readonly string[] = [RHYTHM, FINISH]
 
 /** Only the layers that are not on auto. */
 export type Layers = Readonly<Record<string, string>>
@@ -29,7 +34,7 @@ export function offered(layers: Layers, style: Style): Layers {
   return Object.fromEntries(
     Object.entries(layers).filter(([layer, sound]) => {
       const sounds = style.layers.find(({ id }) => id === layer)?.sounds
-      return sounds && ((sound === OFF && layer !== RHYTHM) || sounds.includes(sound))
+      return sounds && ((sound === OFF && !NOT_LAYERS.includes(layer)) || sounds.includes(sound))
     }),
   )
 }

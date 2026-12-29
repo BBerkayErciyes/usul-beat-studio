@@ -41,6 +41,8 @@ export const en = {
   off: 'off',
   rhythm: 'Rhythm',
   rhythmHint: 'Changes drums and 808 only. To compare rhythms on one melody, keep the seed.',
+  finish: 'Finished mix',
+  finishHint: 'Clearer, wider and more even. Off: the mix as it was.',
   rhythmNames: {
     head_nod: 'Head nod',
     stumble: 'Stumble',
@@ -97,6 +99,7 @@ export const en = {
   } as Readonly<Record<string, string>>,
   layerNames: {
     rhythm: 'Rhythm',
+    finish: 'Mix',
     kick: 'Kick',
     snare: 'Snare and clap',
     hats: 'Hats',
@@ -109,6 +112,7 @@ export const en = {
     transitions: 'Transitions',
   } as Readonly<Record<string, string>>,
   soundNames: {
+    polished: 'Finished',
     'kick-round': 'Round',
     'kick-deep': 'Deep',
     'kick-punch': 'Punch',
