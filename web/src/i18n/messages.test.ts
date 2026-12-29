@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { ApiError, toError, UnreachableError } from '../api/errors.ts'
-import { DecodeError } from '../audio/loopPlayer.ts'
-import { MidiError } from '../beat/midi.ts'
+import { DecodeError } from '../audio/player.ts'
 import { job } from '../test/fixtures.ts'
 import { en } from './en.ts'
 import { failureOf, messageOf } from './messages.ts'
@@ -46,7 +45,6 @@ describe('answers of the server', () => {
 
 test('files that cannot be used', () => {
   expect(messageOf(new DecodeError(), en)).toBe(en.decodeFailed)
-  expect(messageOf(new MidiError(), en)).toBe(en.strokesUnreadable)
 })
 
 describe('failed jobs', () => {
@@ -55,7 +53,7 @@ describe('failed jobs', () => {
     expect(tr.failures[code]?.text).toBeTruthy()
   })
 
-  test('the next try repeats the beat only when the beat was not the reason', () => {
+  test('the next try repeats the seed only when the song was not the reason', () => {
     const failed = (code: string) => failureOf(job({ state: 'FAILED', error: { code, message: '' } }), en)
     expect(failed('STORAGE_FAILED').sameSeed).toBe(true)
     expect(failed('WORKER_CRASHED').sameSeed).toBe(false)
@@ -66,5 +64,5 @@ describe('failed jobs', () => {
 test('both languages have the same codes', () => {
   expect(Object.keys(tr.problems)).toEqual(Object.keys(en.problems))
   expect(Object.keys(tr.failures)).toEqual(Object.keys(en.failures))
-  expect(Object.keys(tr.rhythms)).toEqual(Object.keys(en.rhythms))
+  expect(Object.keys(tr.sectionNames)).toEqual(Object.keys(en.sectionNames))
 })

@@ -45,31 +45,35 @@ async function start({ python, core, bytes }: Extract<ToWorker, { type: 'start' 
   // The files of Pyodide stay as they are, so the bundler must not touch this import.
   const { loadPyodide } = (await import(/* @vite-ignore */ `${python}pyodide.mjs`)) as typeof import('pyodide')
   const [pyodide, files]: [PyodideAPI, ArrayBuffer] = await Promise.all([loadPyodide({ indexURL: python }), archive])
+  await pyodide.loadPackage('numpy')
   pyodide.unpackArchive(files, 'zip', { extractDir: HOME })
   make = pyodide.runPython(`
 import sys
 from pathlib import Path
 sys.path.insert(0, "${HOME}")
 from usul_worker.browser import Generator
-Generator(Path("${HOME}/generator.json").read_text(encoding="utf-8")).make
+Generator(Path("${HOME}/generator.json").read_text(encoding="utf-8"), "${HOME}/sounds").make
 `) as PyCallable
   send({ type: 'ready' })
 }
 
-function answer({ id, message, kit }: Extract<ToWorker, { type: 'make' }>) {
+function answer({ id, message }: Extract<ToWorker, { type: 'make' }>) {
   let result: PyProxy | undefined
   try {
-    result = make!(message, kit) as PyProxy
-    const [midi, file] = result.toJs() as [Uint8Array<ArrayBuffer>, string]
-    send({ type: 'made', id, midi, file })
+    result = make!(message) as PyProxy
+    const [midi, wav, loop, file, bpm, key] = result.toJs() as [
+      Uint8Array<ArrayBuffer>,
+      Uint8Array<ArrayBuffer>,
+      Uint8Array<ArrayBuffer> | undefined,
+      string,
+      number,
+      string,
+    ]
+    const song = { midi, wav, loop: loop ?? null, file, bpm, key }
+    const buffers = [midi.buffer, wav.buffer, ...(loop ? [loop.buffer] : [])]
+    send({ type: 'made', id, song }, buffers)
   } catch (error) {
-    const reason = String(error)
-    send({
-      type: 'refused',
-      id,
-      code: reason.includes('ParameterError') ? 'INVALID_REQUEST' : 'GENERATION_FAILED',
-      reason,
-    })
+    send({ type: 'refused', id, reason: String(error) })
   } finally {
     result?.destroy()
   }

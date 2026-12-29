@@ -1,17 +1,12 @@
-import type { KitDescription } from '../audio/kit.ts'
 import type { components } from './schema.ts'
 
 type Schemas = components['schemas']
-export type Usul = Schemas['Usul']
+export type Style = Schemas['Style']
 export type Job = Schemas['JobView']
 export type JobState = Job['state']
-export type BeatRequest = Schemas['CreateJobRequest']
-export type Tempo = Schemas['Tempo']
-export type TempoUnit = Tempo['unit']
-export type DrumSource = Schemas['DrumSource']
-export type SavedEdit = Schemas['BeatEdit']
-export type KitList = Schemas['KitList']
-export type FileType = 'midi' | 'wav' | 'metadata'
+export type SongRequest = Schemas['CreateJobRequest']
+export type Length = NonNullable<SongRequest['length']>
+export type FileType = Schemas['ArtifactView']['type']
 
 export type JobListener = {
   onJob: (job: Job) => void
@@ -22,23 +17,15 @@ export type JobListener = {
 
 /** Everything the page needs from the outside. The backend is one source, see httpApi.ts, and the static demo is another, see demo/demoApi.ts. */
 export interface BeatApi {
-  listUsuls(signal?: AbortSignal): Promise<readonly Usul[]>
+  listStyles(signal?: AbortSignal): Promise<readonly Style[]>
   /** Newest first. */
   listJobs(size: number, signal?: AbortSignal): Promise<readonly Job[]>
   getJob(id: string, signal?: AbortSignal): Promise<Job>
   /** The same key never creates a second job. */
-  createJob(request: BeatRequest, idempotencyKey: string): Promise<Job>
-  /** Saves an edited version of a completed beat as a new beat. The same key never creates a second one. */
-  saveEdit(parentId: string, edit: SavedEdit, idempotencyKey: string): Promise<Job>
-  /** What was saved for an edited beat. */
-  getEdit(id: string, signal?: AbortSignal): Promise<SavedEdit>
+  createJob(request: SongRequest, idempotencyKey: string): Promise<Job>
   /** Reports every newer version of the job until it is final. Returns the function that stops it. */
   followJob(id: string, listener: JobListener): () => void
   loadFile(job: Job, type: FileType, signal?: AbortSignal): Promise<ArrayBuffer>
-  /** The kits that can be chosen, and the mix preset for beats with trap drums. */
-  listKits(signal?: AbortSignal): Promise<KitList>
-  /** The sounds of the worker with this checksum. */
-  loadKit(sha256: string, signal?: AbortSignal): Promise<{ description: KitDescription; wav: ArrayBuffer }>
 }
 
 export function isFinal(job: Job): boolean {
@@ -50,11 +37,18 @@ export function fileUrl(job: Job, type: FileType): string | undefined {
   return job.artifacts.find((artifact) => artifact.type === type)?.url
 }
 
-const EXTENSIONS: Record<FileType, string> = { midi: 'mid', wav: 'wav', metadata: 'json' }
+const FILES: Record<FileType, string> = {
+  midi: '.mid',
+  wav: '.wav',
+  loop: '-loop.wav',
+  stems: '-stems.zip',
+  metadata: '.json',
+}
 
-/** The name of a downloaded file, the same that the backend and the command line give it. */
-export function fileName({ id, usulId, tempo, seed, parentId }: Job, type: FileType): string {
-  // The seed names a generated beat, but many edits can start from it.
-  const edit = parentId ? `-edit-${id.slice(0, 8)}` : ''
-  return `${usulId}-${tempo.bpm}-${tempo.unit}-seed${seed}${edit}.${EXTENSIONS[type]}`
+/** The name of a downloaded file, the same that the backend gives it. */
+export function fileName(job: Job, type: FileType): string {
+  // A beat of the earlier usul studio.
+  if (job.usulId) return `${job.usulId}-${job.bpm}-quarter-seed${job.seed}${FILES[type]}`
+  const key = job.key?.replace('#', 'sharp')
+  return `${job.styleId}-${job.bpm}bpm-${key}-seed${job.seed}-${job.length}${FILES[type]}`
 }

@@ -11,7 +11,7 @@ export interface paths {
         get: operations["list"];
         put?: never;
         /**
-         * Create a beat
+         * Make a song or a loop
          * @description Returns at once. Follow the job with its event stream. A repeated Idempotency-Key with the same request returns the first job.
          */
         post: operations["create"];
@@ -21,89 +21,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/{id}/edits": {
+    "/api/v1/styles": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /**
-         * Save an edited version of a beat as a new beat
-         * @description The original does not change. The new job renders the given events, nothing is generated. Without a kit it keeps the one of the original. Repeats and limits work as for a new beat.
-         */
-        post: operations["edit"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/usuls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the playable usul templates
-         * @description The patterns come from published sources. verifiedByMusician says whether a musician has checked the template.
-         */
+        /** List the styles, with their tempo range */
         get: operations["list_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/kits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List the kits, with the default kit and the default mix preset */
-        get: operations["list_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/kits/{sha256}/kit.wav": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** All sounds of a kit, one after another */
-        get: operations["sounds"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/kits/{sha256}/kit.json": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Which sounds a kit has and where they are in kit.wav */
-        get: operations["description"];
         put?: never;
         post?: never;
         delete?: never;
@@ -149,26 +75,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/{id}/edit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get the events and sound controls that were saved for an edited beat
-         * @description Exists for a failed job too, so it can be sent again.
-         */
-        get: operations["savedEdit"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/jobs/{id}/artifacts/{type}": {
         parameters: {
             query?: never;
@@ -194,69 +100,39 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         CreateJobRequest: {
-            /** @example roman-9-8-2223 */
-            usulId: string;
-            tempo: components["schemas"]["TempoInput"];
+            /** @example dark-atmos-draft */
+            styleId: string;
             /**
-             * Format: double
-             * @default 0.5
+             * Format: int32
+             * @description Quarter notes per minute, inside the range of the style.
+             * @example 144
              */
-            density: number;
+            bpm?: number;
             /**
-             * Format: double
-             * @default 0.4
+             * @description Tonic. The mode belongs to the style.
+             * @example F#
              */
-            variation: number;
+            key?: string;
             /**
-             * Format: double
-             * @default 0.5
+             * @default 2min
+             * @enum {string}
              */
-            groove: number;
+            length: "loop" | "2min" | "3min" | "4min";
             /**
              * Format: int64
              * @description The server creates one if it is missing.
              * @example 1
              */
             seed?: number;
-            /**
-             * @description One of the offered kits. The default is in the list of kits.
-             * @example darbuka-deep
-             */
-            kit?: string;
-            /** @description 4/4 only. Without it the drum kit comes from the trap rules. */
-            drums?: components["schemas"]["DrumsInput"];
-        };
-        /**
-         * @description trap: rules. learned: a trained model
-         * @enum {string}
-         */
-        DrumSource: "trap" | "learned";
-        DrumsInput: {
-            source: components["schemas"]["DrumSource"];
-            /** @example rock */
-            style?: string;
-        };
-        TempoInput: {
-            /**
-             * Format: int32
-             * @example 110
-             */
-            bpm: number;
-            /** @enum {string} */
-            unit: "quarter" | "eighth";
         };
         ArtifactView: {
-            type: string;
+            /** @enum {string} */
+            type: "midi" | "wav" | "loop" | "stems" | "metadata";
             url: string;
             contentType: string;
             /** Format: int64 */
             sizeBytes?: number;
             sha256?: string;
-        };
-        DrumsView: {
-            source: components["schemas"]["DrumSource"];
-            style?: string;
-            model?: string;
         };
         ErrorView: {
             code: string;
@@ -271,34 +147,25 @@ export interface components {
             attempt: number;
             /** Format: int64 */
             version: number;
-            usulId: string;
-            /** @description False: no musician has checked the pattern of this usul yet. */
-            verifiedByMusician: boolean;
-            tempo: components["schemas"]["Tempo"];
-            /** Format: int32 */
-            bars: number;
-            /** Format: double */
-            density: number;
-            /** Format: double */
-            variation: number;
-            /** Format: double */
-            groove: number;
+            /** @description Missing for a beat of the earlier usul studio. */
+            styleId?: string;
+            /** @description Set only for a beat of the earlier usul studio. */
+            usulId?: string;
+            /**
+             * Format: int32
+             * @description Missing until the song is completed, unless it was chosen.
+             */
+            bpm?: number;
+            /** @description Tonic. Missing until the song is completed, unless it was chosen. */
+            key?: string;
+            /**
+             * @description Missing for a beat of the earlier usul studio.
+             * @enum {string}
+             */
+            length?: "loop" | "2min" | "3min" | "4min" | null;
             /** Format: int64 */
             seed: number;
             modelVersion: string;
-            /** @description Id of the kit. Older beats can have one that is no longer offered. */
-            kit: string;
-            /** @description Mix of the darbuka with trap drums. Missing if the beat has none. */
-            mixPreset?: string;
-            /** @description Where the drum kit comes from. Missing for a rhythm without one. */
-            drums?: components["schemas"]["DrumsView"];
-            /**
-             * Format: uuid
-             * @description The beat that was edited. Missing for a generated beat.
-             */
-            parentId?: string;
-            /** @description False: another model version made it, so an edit would sound different. */
-            editable: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -308,135 +175,17 @@ export interface components {
             error?: components["schemas"]["ErrorView"];
             artifacts: components["schemas"]["ArtifactView"][];
         };
-        Tempo: {
-            /** Format: int32 */
-            bpm: number;
-            /** @enum {string} */
-            unit: "quarter" | "eighth";
-        };
-        BeatEdit: {
-            events: components["schemas"]["BeatEvent"][];
-            mix: components["schemas"]["BeatMix"];
-            /** @description One of the offered kits. Without it the beat keeps its kit. */
-            kit?: string | null;
-        };
-        /** @description One stroke. It sounds at gridTick + offset. */
-        BeatEvent: {
-            /**
-             * Format: int32
-             * @description Place on the grid, a multiple of 20. A quarter note has 480 ticks, so 16th notes are 120 ticks apart.
-             * @example 480
-             */
-            gridTick: number;
-            /**
-             * Format: int32
-             * @description Timing away from the grid
-             * @example 0
-             */
-            offset: number;
-            stroke: components["schemas"]["Stroke"];
-            role: components["schemas"]["Role"];
-            /**
-             * Format: int32
-             * @example 100
-             */
-            velocity: number;
-        };
-        /** @description Sound controls. Strokes that are not listed are neutral. */
-        BeatMix: {
-            /**
-             * Format: double
-             * @description Tuning of the whole darbuka, in half steps
-             * @example 0
-             */
-            darbukaSemitones: number;
-            strokes: components["schemas"]["StrokeMix"][];
-        };
-        /**
-         * @description user: added by a person
-         * @enum {string}
-         */
-        Role: "anchor" | "optional" | "fill" | "user";
-        /** @enum {string} */
-        Stroke: "dum" | "tek" | "ka" | "kick" | "snare" | "clap" | "closed_hat" | "open_hat";
-        StrokeMix: {
-            stroke: components["schemas"]["Stroke"];
-            /**
-             * Format: double
-             * @description Added to the level of the kit, in half steps
-             * @example 0
-             */
-            gainDb: number;
-            /**
-             * Format: double
-             * @description Tuning, in half steps
-             * @example 0
-             */
-            semitones: number;
-            /** @description Left out of the MIDI and the WAV file */
-            muted: boolean;
+        Style: {
+            id: string;
+            name: string;
+            tempo: components["schemas"]["TempoRange"];
+            mode: string;
         };
         TempoRange: {
-            /** @enum {string} */
-            unit: "quarter" | "eighth";
             /** Format: int32 */
             min: number;
             /** Format: int32 */
             max: number;
-        };
-        Usul: {
-            id: string;
-            name: string;
-            /** Format: int32 */
-            version: number;
-            meter: string;
-            grouping: number[];
-            tempo: components["schemas"]["TempoRange"];
-            verifiedByMusician: boolean;
-            /** @description Styles of the learned drums. Empty for a rhythm without a drum kit, which only 4/4 has. */
-            drumStyles: string[];
-        };
-        KitList: {
-            defaultKit: string;
-            defaultPreset: components["schemas"]["MixPreset"];
-            kits: components["schemas"]["KitView"][];
-        };
-        KitView: {
-            id: string;
-            /** @description False: only for older beats. */
-            offered: boolean;
-            /** @description Beats with trap drums get a mix preset. */
-            presets: boolean;
-            /** @description Address of its files. Missing until a worker has stored the kit. */
-            sha256?: string;
-        };
-        /** @description Mix of a darbuka with trap drums. Strokes that are not listed are neutral. The sound controls of a beat are added to it. */
-        MixPreset: {
-            id: string;
-            /** Format: double */
-            darbukaSemitones: number;
-            strokes: components["schemas"]["PresetStroke"][];
-        };
-        PresetStroke: {
-            stroke: string;
-            /** Format: double */
-            gainDb: number;
-            shelf?: components["schemas"]["Shelf"];
-            tail?: components["schemas"]["Tail"];
-        };
-        /** @description High frequencies change by gainDb, by half of it at hz. */
-        Shelf: {
-            /** Format: double */
-            hz: number;
-            /** Format: double */
-            gainDb: number;
-        };
-        /** @description After holdMs the sound fades out faster, by a factor of e in every decayMs. */
-        Tail: {
-            /** Format: double */
-            holdMs: number;
-            /** Format: double */
-            decayMs: number;
         };
         JobPage: {
             items: components["schemas"]["JobView"][];
@@ -524,81 +273,8 @@ export interface operations {
                     "*/*": components["schemas"]["JobView"];
                 };
             };
-            /** @description Invalid request, unknown usul, tempo, kit or drums */
+            /** @description Invalid request, unknown style or tempo */
             400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Idempotency-Key used with another request */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Too many active jobs */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    edit: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BeatEdit"];
-            };
-        };
-        responses: {
-            /** @description Accepted. Location is the new job. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["JobView"];
-                };
-            };
-            /** @description Events, sound controls or kit are not valid */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description There is no beat with this id */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The beat is not completed, or another model version made it */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -641,89 +317,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["Usul"][];
-                };
-            };
-        };
-    };
-    list_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["KitList"];
-                };
-            };
-        };
-    };
-    sounds: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sha256: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "audio/wav": string;
-                };
-            };
-            /** @description No stored beat uses this kit */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    description: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sha256: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            /** @description No stored beat uses this kit */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "*/*": components["schemas"]["Style"][];
                 };
             };
         };
@@ -783,37 +377,6 @@ export interface operations {
             };
         };
     };
-    savedEdit: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description What was sent */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["BeatEdit"];
-                };
-            };
-            /** @description No such beat, or it was generated */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     download: {
         parameters: {
             query?: never;
@@ -823,7 +386,7 @@ export interface operations {
             };
             path: {
                 id: string;
-                type: "midi" | "wav" | "metadata";
+                type: "midi" | "wav" | "loop" | "stems" | "metadata";
             };
             cookie?: never;
         };

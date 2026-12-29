@@ -1,0 +1,139 @@
+.form {
+  display: grid;
+  gap: 18px;
+}
+
+.form h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.form legend,
+.pair label,
+.seed label {
+  padding: 0;
+  font-weight: 700;
+}
+
+.style {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 0 10px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.style:has(:checked) {
+  border-color: var(--petrol);
+  background: var(--skin);
+}
+
+.style input {
+  grid-row: span 2;
+  align-self: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--petrol);
+}
+
+.style strong {
+  line-height: 1.25;
+}
+
+.style span,
+.hint {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.lengths {
+  display: flex;
+  margin-top: 6px;
+}
+
+.lengths label {
+  flex: 1;
+}
+
+.lengths span {
+  display: block;
+  height: 44px;
+  border: 2px solid var(--muted);
+  border-left-width: 0;
+  line-height: 40px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.lengths label:first-of-type span {
+  border-left-width: 2px;
+  border-radius: 4px 0 0 4px;
+}
+
+.lengths label:last-of-type span {
+  border-radius: 0 4px 4px 0;
+}
+
+.lengths :checked + span {
+  border-color: var(--petrol);
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.lengths :focus-visible + span {
+  outline: 3px solid var(--petrol);
+  outline-offset: 3px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+
+.pair label,
+.seed label {
+  display: grid;
+  gap: 6px;
+}
+
+.form input[type='text'],
+.form select {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--muted);
+  border-radius: 4px;
+  background: var(--skin);
+  color: var(--petrol);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.form input[aria-invalid='true'] {
+  border-color: var(--oxblood);
+}
+
+.seed {
+  display: grid;
+  gap: 6px;
+}
+
+.error {
+  grid-column: 1 / -1;
+  color: var(--oxblood);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.make {
+  min-height: 52px;
+  font-size: 18px;
+}

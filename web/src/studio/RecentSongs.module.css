@@ -1,0 +1,41 @@
+.recent h2 {
+  margin-bottom: 4px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.recent p {
+  color: var(--muted);
+}
+
+.recent li {
+  margin: 0 -10px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+
+.recent button {
+  display: grid;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.recent strong {
+  font-size: 16px;
+}
+
+.recent button:hover strong {
+  text-decoration: underline;
+}
+
+.recent li[data-open] {
+  background: var(--skin);
+}
+
+.detail {
+  color: var(--muted);
+}

@@ -1,15 +1,15 @@
-import type { Tempo } from '../api/beatApi.ts'
+import type { SongRequest } from '../api/beatApi.ts'
 
-/** A finished beat. The WAV file is rendered again when the beat is opened, because it has some megabytes. */
+/**
+ * A finished song. Only what it takes to make it again is kept: the same settings give the same files, and the
+ * audio has tens of megabytes.
+ */
 export type StoredBeat = {
   id: string
   /** ISO 8601, so the order of the texts is the order in time. */
   createdAt: string
-  /** As it was entered. beat.json counts quarter notes if it can. */
-  tempo: Tempo
-  midi: Uint8Array<ArrayBuffer>
-  /** beat.json */
-  file: string
+  /** With the tempo, key and seed that were used. */
+  request: Required<SongRequest>
 }
 
 export interface BeatStore {
@@ -19,7 +19,7 @@ export interface BeatStore {
   put(beat: StoredBeat): Promise<void>
 }
 
-const NAME = 'usul-beat-demo'
+const NAME = 'rap-beat-demo'
 const BEATS = 'beats'
 
 export function memoryStore(): BeatStore {
