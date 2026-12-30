@@ -107,8 +107,8 @@ CI runs all of the tests.
 
 - **Judged by one listener.** The first songs and loops were approved by ear; the later changes, the longer lengths and
   the newest rhythms have not been heard yet.
-- **No editor.** The sounds of a song can be changed, its notes cannot. The
-  [design](docs/design/rap-beat-maker.md#7-phases) plans one.
+- **The editor is for drums and 808.** Chords and melodies cannot be edited, their sounds can be changed. It is new and has
+  not been tried by a person yet, see its [design](docs/design/editor.md).
 - **No authentication.** All ports are published on 127.0.0.1 only. Do not make them reachable from other machines.
 - **The demo makes less:** loops and 2 minute songs, no stems. No test can hear, and Safari is open.
 - **Unsaved songs are temporary.** Their files are deleted when the next song is ready, only the settings stay. Saved ones

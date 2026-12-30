@@ -70,6 +70,18 @@ class ApiException extends ErrorResponseException {
         HttpStatus.CONFLICT, "JOB_NOT_COMPLETED", "Only a completed song can do this.");
   }
 
+  static ApiException notEdited() {
+    return new ApiException(
+        HttpStatus.NOT_FOUND, "SONG_NOT_EDITED", "Only an edited song has notes of its own.");
+  }
+
+  static ApiException editedSong() {
+    return new ApiException(
+        HttpStatus.CONFLICT,
+        "EDITED_SONG",
+        "A rating belongs to a recipe, and the notes of this song are not those of its recipe.");
+  }
+
   static ApiException otherVersion() {
     return new ApiException(
         HttpStatus.CONFLICT,

@@ -27,6 +27,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -44,10 +45,22 @@ public class SongLibrary {
 
   private final Path root;
   private final JsonMapper json;
+  private final Deletion deletion;
 
+  @Autowired
   SongLibrary(LibraryProperties properties, JsonMapper json) {
+    this(properties, json, Files::deleteIfExists);
+  }
+
+  SongLibrary(LibraryProperties properties, JsonMapper json, Deletion deletion) {
     this.root = properties.directory().toAbsolutePath().normalize();
     this.json = json;
+    this.deletion = deletion;
+  }
+
+  /** Can fail for a file that another program has open. */
+  interface Deletion {
+    boolean delete(Path path) throws IOException;
   }
 
   /** A file to copy. The checksum is compared with what arrives. */
@@ -67,12 +80,13 @@ public class SongLibrary {
     }
     Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
     String id =
-        "%s-%s-seed%d-%s"
-            .formatted(
-                now.atOffset(ZoneOffset.UTC).toLocalDate(),
-                recipe.styleId(),
-                recipe.seed(),
-                recipe.jobId().toString().substring(0, 8));
+        free(
+            "%s-%s-seed%d-%s"
+                .formatted(
+                    now.atOffset(ZoneOffset.UTC).toLocalDate(),
+                    recipe.styleId(),
+                    recipe.seed(),
+                    recipe.jobId().toString().substring(0, 8)));
     Path draft = root.resolve("." + id + ".part");
     List<String> written = new ArrayList<>();
     try {
@@ -95,6 +109,15 @@ public class SongLibrary {
     return id;
   }
 
+  /** A deleted song leaves its folder behind when somebody has put files into it. */
+  private String free(String id) {
+    String name = id;
+    for (int number = 2; Files.exists(root.resolve(name)); number++) {
+      name = id + "-" + number;
+    }
+    return name;
+  }
+
   private static Recipe sorted(Recipe recipe) {
     return new Recipe(
         recipe.jobId(),
@@ -104,7 +127,8 @@ public class SongLibrary {
         recipe.length(),
         recipe.seed(),
         recipe.modelVersion(),
-        new TreeMap<>(recipe.layers()));
+        new TreeMap<>(recipe.layers()),
+        recipe.song());
   }
 
   private static SavedFile copy(Source source, Path target) throws IOException {
@@ -179,10 +203,12 @@ public class SongLibrary {
       return false;
     }
     Path folder = root.resolve(id);
-    List<String> names = new ArrayList<>(List.of(RECIPE));
+    List<String> names = new ArrayList<>();
     found.get().song().files().stream()
         .filter(file -> file(found.get(), file).isPresent())
         .forEach(file -> names.add(file.name()));
+    // Last, so that a song which cannot be deleted now is still listed and can be deleted later.
+    names.add(RECIPE);
     if (!remove(folder, names)) {
       throw new LibraryException("cannot delete the song", null);
     }
@@ -190,12 +216,12 @@ public class SongLibrary {
     return true;
   }
 
-  private static boolean remove(Path folder, List<String> names) {
+  private boolean remove(Path folder, List<String> names) {
     try {
       for (String name : names) {
-        Files.deleteIfExists(folder.resolve(name));
+        deletion.delete(folder.resolve(name));
       }
-      Files.deleteIfExists(folder);
+      deletion.delete(folder);
       return true;
     } catch (DirectoryNotEmptyException e) {
       LOG.info("{} has other files too and stays", folder.getFileName());

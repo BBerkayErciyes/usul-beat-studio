@@ -33,7 +33,6 @@ export async function record(context: AudioContext): Promise<{ stop: () => Promi
     const name = error instanceof Error ? error.name : ''
     throw new RecordError(name === 'NotAllowedError' ? 'denied' : 'missing', error)
   }
-  const cancel = () => stream.getTracks().forEach((track) => track.stop())
   try {
     await context.audioWorklet.addModule(tapUrl)
     // Some browsers refuse a microphone whose rate is not that of the context.
@@ -48,15 +47,24 @@ export async function record(context: AudioContext): Promise<{ stop: () => Promi
     })
     // A node that leads nowhere may not be run. Its output is silence.
     source.connect(tap).connect(context.destination)
+    const end = () => {
+      tap.port.postMessage('stop')
+      stream.getTracks().forEach((track) => track.stop())
+    }
+    const disconnect = () => {
+      source.disconnect()
+      tap.disconnect()
+    }
     const { latency } = stream.getAudioTracks()[0].getSettings() as { latency?: number }
     return {
-      cancel,
+      cancel: () => {
+        end()
+        disconnect()
+      },
       stop: async () => {
-        tap.port.postMessage('stop')
+        end()
         const startedAt = await ended
-        cancel()
-        source.disconnect()
-        tap.disconnect()
+        disconnect()
         if (startedAt === null) throw new RecordError('silent')
         const samples = new Float32Array(blocks.reduce((sum, block) => sum + block.length, 0))
         let at = 0
@@ -68,7 +76,7 @@ export async function record(context: AudioContext): Promise<{ stop: () => Promi
       },
     }
   } catch (error) {
-    cancel()
+    stream.getTracks().forEach((track) => track.stop())
     throw new RecordError('unsupported', error)
   }
 }

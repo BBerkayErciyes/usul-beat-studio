@@ -110,17 +110,7 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
       <div className={styles.controls}>
         <PlayButton state={state} ready={sound.data !== undefined} onClick={toggle} />
         <Time job={job} player={player} seconds={info && (version === 'song' || !hasLoop) ? info.seconds : null} />
-        <label className={styles.volume}>
-          {t.volume}
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={volume}
-            onChange={(event) => onVolume(Number(event.target.value))}
-          />
-        </label>
+        <Volume volume={volume} onVolume={onVolume} />
       </div>
 
       {(failure ?? sound.error) ? (
@@ -166,6 +156,23 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
         </ul>
       </div>
     </div>
+  )
+}
+
+export function Volume({ volume, onVolume }: Pick<Props, 'volume' | 'onVolume'>) {
+  const t = useTexts()
+  return (
+    <label className={styles.volume}>
+      {t.volume}
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={volume}
+        onChange={(event) => onVolume(Number(event.target.value))}
+      />
+    </label>
   )
 }
 

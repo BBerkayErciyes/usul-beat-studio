@@ -2,6 +2,8 @@ import createClient from 'openapi-fetch'
 import { fileUrl, type BeatApi } from './beatApi.ts'
 import { toError, UnreachableError } from './errors.ts'
 import { followJob } from './followJob.ts'
+import { engineFiles, type EngineData } from '../python/files.ts'
+import type { Song } from '../editor/song.ts'
 import type { paths } from './schema.ts'
 
 type Answer<T> = { data?: T; error?: unknown; response: Response }
@@ -66,6 +68,22 @@ export function httpApi(): BeatApi {
       return connect((await load(url, signal)).arrayBuffer())
     },
     makeStems: (id) => read(client.POST('/api/v1/jobs/{id}/stems', { params: { path: { id } } })),
+    editor: {
+      engine: async () => {
+        const base = new URL('/engine/', window.location.origin)
+        const response = await load(new URL('engine.json', base).href)
+        return engineFiles((await response.json()) as EngineData, base.href)
+      },
+      loadNotes: async (id) =>
+        (await read(client.GET('/api/v1/jobs/{id}/song', { params: { path: { id } } }))) as unknown as Song,
+      makeEdit: (id, song, idempotencyKey) =>
+        read(
+          client.POST('/api/v1/jobs/{id}/edits', {
+            params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey } },
+            body: { song: song as unknown as Record<string, never> },
+          }),
+        ),
+    },
     ratings: {
       list: (signal) => read(client.GET('/api/v1/ratings', { signal })),
       rate: (id, liked) => {

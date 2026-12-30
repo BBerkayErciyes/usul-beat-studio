@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import type { Rating, Ratings } from '../api/beatApi.ts'
-import { ApiError } from '../api/errors.ts'
+import { ApiError, UnreachableError } from '../api/errors.ts'
 import { createQueryClient } from '../api/queries.ts'
 import { job } from '../test/fixtures.ts'
 import { RateSong } from './RateSong.tsx'
@@ -46,6 +46,23 @@ test('a thumb is kept, changed and taken back', async () => {
   await userEvent.click(button('No'))
   await waitFor(() => expect(button('No')).toHaveAttribute('aria-pressed', 'false'))
   expect(stored.size).toBe(0)
+})
+
+test('says at once that the server is away, also when the ratings cannot be asked for either', async () => {
+  let isAway = false
+  const answer = async () => {
+    if (isAway) throw new UnreachableError('away')
+  }
+  const ratings: Ratings = { list: () => answer().then(() => []), rate: answer, exportUrl: '/export' }
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RateSong job={JOB} ratings={ratings} />
+    </QueryClientProvider>,
+  )
+  await waitFor(() => expect(button('Yes')).toBeEnabled())
+  isAway = true
+  await userEvent.click(button('Yes'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('The server cannot be reached')
 })
 
 test('a refused thumb is not shown as given', async () => {

@@ -1,0 +1,86 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, expect, test, vi } from 'vitest'
+import type { BeatApi, Job, SongRequest } from '../api/beatApi.ts'
+import { ApiContext } from '../api/context.ts'
+import { ApiError } from '../api/errors.ts'
+import { createQueryClient } from '../api/queries.ts'
+import { job } from '../test/fixtures.ts'
+import { Studio } from './Studio.tsx'
+
+vi.mock('../audio/player.ts', async (original) => ({
+  ...(await original<object>()),
+  Player: class {
+    setVolume() {}
+    dispose() {}
+  },
+}))
+
+const LAYERS = ['kick', 'pad']
+const STYLE = {
+  id: 'dark-atmos-draft',
+  name: 'Dark',
+  tempo: { min: 136, max: 152 },
+  mode: 'phrygian',
+  layers: [
+    { id: 'rhythm', sounds: ['classic'] },
+    { id: 'finish', sounds: ['polished'] },
+    ...LAYERS.map((id) => ({ id, sounds: [] })),
+  ],
+}
+
+beforeEach(() => {
+  history.replaceState(null, '', '/')
+  vi.stubGlobal('scrollTo', () => {})
+})
+
+/** `answer` is what the server says to a request. */
+async function turnEverythingOff(answer: (request: SongRequest) => Promise<Job>) {
+  const createJob = vi.fn(answer)
+  const jobs = new Map<string, Job>()
+  const api = {
+    listStyles: async () => [STYLE],
+    listJobs: async () => [],
+    getJob: async (id: string) => jobs.get(id)!,
+    followJob: () => () => {},
+    createJob: async (request: SongRequest) => {
+      const made = await createJob(request)
+      jobs.set(made.id, made)
+      return made
+    },
+  }
+  render(
+    <ApiContext value={api as unknown as BeatApi}>
+      <QueryClientProvider client={createQueryClient()}>
+        <Studio />
+      </QueryClientProvider>
+    </ApiContext>,
+  )
+  await userEvent.click(await screen.findByText(/^Layers/))
+  for (const name of ['Kick', 'Pad']) await userEvent.selectOptions(layer(name), 'off')
+  await userEvent.click(screen.getByRole('button', { name: 'Make song' }))
+  return createJob
+}
+const layer = (name: string) => screen.getByRole('combobox', { name })
+
+test('after the warning that every layer was off, all are back on auto and the mix stays', async () => {
+  const createJob = await turnEverythingOff(async () => {
+    throw new ApiError(400, { code: 'NOTHING_TO_PLAY' })
+  })
+  expect(await screen.findByRole('alert')).toHaveTextContent('They are back on auto')
+  for (const name of ['Kick', 'Pad']) expect(layer(name)).toHaveValue('auto')
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Make song' }))
+  expect(createJob).toHaveBeenLastCalledWith(expect.objectContaining({ layers: { finish: 'polished' } }))
+})
+
+test('a song that failed because what was left is silent is tried again on auto, with its seed', async () => {
+  const createJob = await turnEverythingOff(async (request) =>
+    job({ layers: request.layers, state: 'FAILED', error: { code: 'GENERATION_FAILED', message: '' } }),
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again with all layers on auto' }))
+  for (const name of ['Kick', 'Pad']) expect(layer(name)).toHaveValue('auto')
+  expect(createJob).toHaveBeenLastCalledWith(expect.objectContaining({ seed: 7, layers: { finish: 'polished' } }))
+})

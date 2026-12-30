@@ -1,0 +1,347 @@
+.editor {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.head h2 {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.tools,
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+}
+
+.group {
+  gap: 8px;
+}
+
+.state {
+  min-width: 16ch;
+  font-weight: 700;
+}
+
+.choice {
+  display: flex;
+}
+
+.choice span {
+  display: block;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--petrol);
+  font-weight: 700;
+  line-height: 40px;
+  cursor: pointer;
+}
+
+.choice label:first-of-type span {
+  border-radius: 4px 0 0 4px;
+}
+
+.choice label:last-of-type span {
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+}
+
+.choice :checked + span {
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.choice :focus-visible + span {
+  outline: 3px solid var(--petrol);
+  outline-offset: 3px;
+}
+
+.parts,
+.bars {
+  position: relative;
+  display: flex;
+  gap: 2px;
+}
+
+.parts button {
+  flex-basis: 0;
+  min-width: 0;
+  height: 84px;
+  padding: 6px 2px;
+  border: 0;
+  background: var(--brass-pale);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.parts button[data-kind='verse'] {
+  background: var(--skin);
+}
+
+.parts span {
+  margin: 0 auto;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+
+.parts button[aria-pressed='true'],
+.bars button[aria-pressed='true'] {
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.bars button {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-rows: 16px 24px;
+  min-width: 0;
+  padding: 4px 2px;
+  border: 0;
+  background: var(--brass-pale);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.bars svg,
+.rolls svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+.position {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--oxblood);
+  pointer-events: none;
+}
+
+/* Wider than a phone at times, and then it is moved here and not with the page. */
+.scroll {
+  padding: 4px;
+  margin: -4px;
+  overflow-x: auto;
+}
+
+.grid {
+  --label: 92px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--label) 1fr;
+  gap: 2px 0;
+  align-items: center;
+  min-width: 480px;
+}
+
+.label {
+  /* Stays when the steps are moved. */
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  overflow: hidden;
+  padding-right: 8px;
+  background: var(--brass);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label[data-marked='true'] {
+  font-weight: 400;
+}
+
+.beats,
+.row {
+  position: relative;
+  display: flex;
+}
+
+.beats > *,
+.beat {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.beats > * {
+  height: 24px;
+  padding: 0 0 0 4px;
+  border: 0;
+  border-left: 1px solid var(--petrol);
+  background: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: left;
+}
+
+.beat {
+  display: flex;
+  border-left: 1px solid var(--petrol);
+}
+
+.beats [data-start='true'],
+.beat[data-start='true'] {
+  border-left-width: 3px;
+}
+
+.beat button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--rule);
+  background: var(--skin);
+}
+
+.row[data-marked='true'] button {
+  background: var(--brass-pale);
+}
+
+.beat button:hover {
+  background: var(--rule);
+}
+
+/* A finger that starts on a hit changes it and does not move the page. */
+.beat button[data-filled='true'] {
+  touch-action: pan-x;
+}
+
+.beat button:focus-visible {
+  outline-offset: -3px;
+}
+
+.hit {
+  position: absolute;
+  bottom: 0;
+  width: 7px;
+  border-radius: 2px 2px 0 0;
+  margin-left: 2px;
+  background: var(--petrol);
+  pointer-events: none;
+}
+
+.bass .beat button {
+  height: 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.bass .grid {
+  --label: 52px;
+  row-gap: 0;
+}
+
+.note {
+  position: absolute;
+  top: 1px;
+  bottom: 2px;
+  min-width: 6px;
+  border-left: 3px solid var(--petrol);
+  border-radius: 2px;
+  background: var(--petrol-light);
+  pointer-events: none;
+}
+
+.note[data-slide='true'] {
+  border-left-color: var(--oxblood);
+  background: var(--oxblood);
+}
+
+.handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(12px, 50%);
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--label) + (100% - var(--label)) * var(--at, 0));
+  width: 3px;
+  margin-left: -1px;
+  background: var(--oxblood);
+  pointer-events: none;
+}
+
+.playhead[hidden],
+.position[hidden] {
+  display: none;
+}
+
+.rolls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.rolls button {
+  width: 64px;
+  height: 36px;
+  padding: 4px;
+  border: 2px solid var(--petrol);
+  border-radius: 4px;
+  background: var(--skin);
+}
+
+.keys summary {
+  min-height: 24px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.keys ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 10px 0;
+}
+
+.keys kbd {
+  display: inline-block;
+  min-width: 28px;
+  padding: 2px 6px;
+  border: 2px solid var(--petrol);
+  border-radius: 4px;
+  background: var(--skin);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.field input[type='number'] {
+  width: 84px;
+  height: 40px;
+}

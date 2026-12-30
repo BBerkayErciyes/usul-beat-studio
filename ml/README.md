@@ -29,3 +29,14 @@ uv run usul-ml-listening-set                        # output/learned-drums, for 
 Training uses one thread, so a run with the same config and data repeats its losses and weights. It takes about 15
 minutes on a laptop CPU. `--split test` is for the one reading after all choices are made. A model that has been
 offered keeps its file: new weights are a new id.
+
+## The ranking model
+
+Orders seeds by what one listener liked. The pipeline exists, a model does not: it needs at least 40 liked and 40 disliked songs of
+60 seeds, and says so. Design: [ranking](../docs/design/ranking.md).
+
+```
+uv run usul-ml-rank check ratings.json                          # is there enough data, and is it better than guessing
+uv run usul-ml-rank train ratings.json --out runs/ranking.json  # writes a model only if it is
+uv run usul-ml-rank order runs/ranking.json --style drill-draft --seeds 1-50
+```

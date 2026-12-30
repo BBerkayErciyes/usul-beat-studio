@@ -1,0 +1,477 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.usul-beat-studio.invalid/beat.render.requested.v4.schema.json",
+  "title": "Render requested",
+  "description": "Backend to worker. Asks for the files of an edited song. Only the notes in the song are played. The seed and the version say what it was made from.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "messageId",
+    "type",
+    "occurredAt",
+    "jobId",
+    "payload"
+  ],
+  "properties": {
+    "messageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per logical message. A redelivery keeps the same id."
+    },
+    "type": {
+      "const": "beat.render.requested.v4"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "jobId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "styleId",
+        "bpm",
+        "key",
+        "length",
+        "seed",
+        "modelVersion",
+        "layers",
+        "song"
+      ],
+      "properties": {
+        "styleId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "Name of a file in styles/ without its extension."
+        },
+        "bpm": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 240,
+          "description": "The tempo of the completed job."
+        },
+        "key": {
+          "enum": [
+            "C",
+            "C#",
+            "D",
+            "D#",
+            "E",
+            "F",
+            "F#",
+            "G",
+            "G#",
+            "A",
+            "A#",
+            "B"
+          ]
+        },
+        "length": {
+          "enum": [
+            "loop",
+            "2min",
+            "3min",
+            "4min"
+          ],
+          "description": "A loop of the hook, or a song of about this many minutes."
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Unsigned 32-bit, so it survives JSON parsing in JavaScript and fits common RNG seeds."
+        },
+        "modelVersion": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "Identifies one generator release: rules, style files and sound."
+        },
+        "layers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rhythm",
+            "kick",
+            "snare",
+            "hats",
+            "808",
+            "pad",
+            "atmosphere",
+            "melody",
+            "counter",
+            "texture",
+            "transitions",
+            "finish"
+          ],
+          "description": "\"auto\": what the seed gives. \"off\": silent. Otherwise a sound that the style offers for the layer.",
+          "properties": {
+            "rhythm": {
+              "description": "\"auto\": the groove that the seed gives. Otherwise a groove of the style. It cannot be off.",
+              "type": "string",
+              "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+              "maxLength": 64,
+              "not": {
+                "const": "off"
+              }
+            },
+            "kick": {
+              "$ref": "#/$defs/choice"
+            },
+            "snare": {
+              "$ref": "#/$defs/choice"
+            },
+            "hats": {
+              "$ref": "#/$defs/choice"
+            },
+            "808": {
+              "$ref": "#/$defs/choice"
+            },
+            "pad": {
+              "$ref": "#/$defs/choice"
+            },
+            "atmosphere": {
+              "$ref": "#/$defs/choice"
+            },
+            "melody": {
+              "$ref": "#/$defs/choice"
+            },
+            "counter": {
+              "$ref": "#/$defs/choice"
+            },
+            "texture": {
+              "$ref": "#/$defs/choice"
+            },
+            "transitions": {
+              "$ref": "#/$defs/choice"
+            },
+            "finish": {
+              "description": "\"auto\": the plain mix. \"polished\": the finished mix. It cannot be off.",
+              "enum": [
+                "auto",
+                "polished"
+              ]
+            }
+          }
+        },
+        "song": {
+          "$ref": "#/$defs/song"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "choice": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+([-_][a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "note": {
+      "description": "Tick, length, pitch, velocity, lane, slide, tune. 480 ticks are a quarter note, counted from the start of the part. A drum has a lane and the pitch 0.",
+      "type": "array",
+      "minItems": 7,
+      "items": false,
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 122879
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 122880
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 127
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 127
+        },
+        {
+          "type": "string",
+          "pattern": "^([a-z0-9]+([-_][a-z0-9]+)*)?$",
+          "maxLength": 32
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number",
+          "minimum": -24,
+          "maximum": 24
+        }
+      ]
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "bars",
+        "start",
+        "end",
+        "voiceRoom",
+        "filter",
+        "breatheBars",
+        "crashBars",
+        "switched",
+        "groove",
+        "colour",
+        "sounds",
+        "swing",
+        "late",
+        "tracks"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "bars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "start": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "impact",
+              "boom",
+              "crash"
+            ]
+          }
+        },
+        "end": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "riser",
+              "reverse",
+              "swell",
+              "drop",
+              "roll",
+              "fill",
+              "sweep",
+              "stop"
+            ]
+          }
+        },
+        "voiceRoom": {
+          "type": "boolean"
+        },
+        "filter": {
+          "enum": [
+            "",
+            "opens",
+            "closes"
+          ]
+        },
+        "breatheBars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "crashBars": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          }
+        },
+        "switched": {
+          "type": "boolean",
+          "description": "Plays the other groove of a beat switch, which has gains of its own."
+        },
+        "groove": {
+          "$ref": "#/$defs/name"
+        },
+        "colour": {
+          "$ref": "#/$defs/name"
+        },
+        "sounds": {
+          "$ref": "#/$defs/sounds"
+        },
+        "swing": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How late every second 16th note is, as a part of a step."
+        },
+        "late": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": -120,
+            "maximum": 120
+          },
+          "description": "Ticks behind the beat, by track."
+        },
+        "tracks": {
+          "type": "object",
+          "minProperties": 0,
+          "maxProperties": 32,
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "maxItems": 10000,
+            "items": {
+              "$ref": "#/$defs/note"
+            }
+          }
+        }
+      }
+    },
+    "sounds": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/name"
+      }
+    },
+    "gains": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000
+      },
+      "description": "The level of each track, measured in the original. A track that is missing is measured from its notes, as in a generated song."
+    },
+    "parts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gains",
+        "parts"
+      ],
+      "properties": {
+        "gains": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "main",
+            "switch"
+          ],
+          "properties": {
+            "main": {
+              "$ref": "#/$defs/gains"
+            },
+            "switch": {
+              "$ref": "#/$defs/gains"
+            }
+          }
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/part"
+          }
+        }
+      }
+    },
+    "song": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "formatVersion",
+        "beat",
+        "pad",
+        "song",
+        "loop"
+      ],
+      "properties": {
+        "formatVersion": {
+          "const": 1
+        },
+        "beat": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bpm",
+            "tonic",
+            "mode",
+            "groove",
+            "sounds"
+          ],
+          "properties": {
+            "bpm": {
+              "type": "integer",
+              "minimum": 40,
+              "maximum": 240
+            },
+            "tonic": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 11,
+              "description": "Pitch class, 0 is C."
+            },
+            "mode": {
+              "$ref": "#/$defs/name"
+            },
+            "groove": {
+              "$ref": "#/$defs/name"
+            },
+            "sounds": {
+              "$ref": "#/$defs/sounds"
+            }
+          }
+        },
+        "pad": {
+          "type": "string",
+          "pattern": "^([a-z0-9]+(-[a-z0-9]+)*)?$",
+          "maxLength": 64
+        },
+        "song": {
+          "$ref": "#/$defs/parts"
+        },
+        "loop": {
+          "description": "The loop next to a song. Null when the song is a loop itself.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/parts"
+            }
+          ]
+        }
+      },
+      "description": "Every note of a song that a person has edited. It replaces what the style, the seed and the layers give. Rules that are not in this schema: a note starts inside its part, a drum track has lanes and another track has none, only the 808 slides, its notes do not overlap and a slide starts where the note before ends, the hook is there and plays something, and there are at most 10,000 notes. Examples in against-rules/ break one of them."
+    }
+  }
+}

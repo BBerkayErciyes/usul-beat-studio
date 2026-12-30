@@ -12,8 +12,8 @@ const latencyOf = (context: AudioContext) => context.outputLatency || context.ba
 export const channelsOf = (buffer: AudioBuffer) =>
   Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel))
 
-function fadeOut(context: AudioContext, source: AudioBufferSourceNode, fade: GainNode): void {
-  const now = context.currentTime
+function fadeOut(context: AudioContext, source: AudioBufferSourceNode, fade: GainNode, after = 0): void {
+  const now = context.currentTime + after
   fade.gain.cancelScheduledValues(now)
   fade.gain.setValueAtTime(fade.gain.value, now)
   fade.gain.linearRampToValueAtTime(0, now + FADE)
@@ -91,6 +91,39 @@ export class Player {
       this.stop()
       throw error
     }
+  }
+
+  /**
+   * Plays samples around and around. While the same `key` plays, the new ones go on at the same place, so that a change
+   * is heard without a gap. Must follow a user action, like play().
+   */
+  async playLoop(key: string, channels: Float32Array<ArrayBuffer>[], from = 0): Promise<void> {
+    const context = this.#open()
+    const buffer = this.#bufferOf(context, channels)
+    const before = this.#key === key ? this.#voice : undefined
+    if (before) {
+      const at = before.offset + context.currentTime + START_DELAY - before.startedAt
+      // The old one is heard until the new one starts.
+      this.#silence(START_DELAY)
+      this.#start(context, buffer, (at % buffer.duration) / buffer.duration, true)
+      return
+    }
+    this.stop()
+    const turn = this.#turn
+    this.#key = key
+    this.#setState('loading')
+    await context.resume()
+    if (turn === this.#turn) this.#start(context, buffer, from, true)
+  }
+
+  /** One sound at once, over whatever plays. */
+  hit(channels: Float32Array<ArrayBuffer>[]): void {
+    const context = this.#open()
+    void context.resume()
+    const source = context.createBufferSource()
+    source.buffer = this.#bufferOf(context, channels)
+    source.connect(this.#output!)
+    source.start()
   }
 
   /** Continues at another place. Does nothing while nothing plays. */
@@ -209,12 +242,13 @@ export class Player {
     }
     source.start(startedAt, offset)
     this.#voice = { source, fade, buffer, startedAt, offset, duration: buffer.duration, loop }
+    this.#applyVolume()
     this.#sing()
     this.#setState('playing')
   }
 
   #level(): number {
-    return this.#volume ** 2 * (this.#vocal ? WITH_VOCAL : 1)
+    return this.#volume ** 2 * (this.#vocal && this.#vocal.key === this.#key ? WITH_VOCAL : 1)
   }
 
   #applyVolume(): void {
@@ -229,9 +263,8 @@ export class Player {
     const now = Math.max(context.currentTime + FADE, this.#voice.startedAt)
     // A loop goes around, and the voice goes on.
     const into = this.#voice.offset + now - this.#voice.startedAt - offset
-    const buffer = context.createBuffer(channels.length, channels[0].length, SAMPLE_RATE)
+    const buffer = this.#bufferOf(context, channels)
     if (into >= buffer.duration) return
-    channels.forEach((channel, index) => buffer.copyToChannel(channel, index))
     const source = context.createBufferSource()
     source.buffer = buffer
     const fade = context.createGain()
@@ -252,11 +285,17 @@ export class Player {
     fadeOut(this.#context, source, fade)
   }
 
-  #silence(): void {
+  #bufferOf(context: AudioContext, channels: Vocal['channels']): AudioBuffer {
+    const buffer = context.createBuffer(channels.length, channels[0].length, SAMPLE_RATE)
+    channels.forEach((channel, index) => buffer.copyToChannel(channel, index))
+    return buffer
+  }
+
+  #silence(after = 0): void {
     if (!this.#context || !this.#voice) return
     const { source, fade } = this.#voice
     this.#voice = undefined
-    fadeOut(this.#context, source, fade)
+    fadeOut(this.#context, source, fade, after)
     this.#hush()
   }
 

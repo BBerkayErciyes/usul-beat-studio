@@ -215,29 +215,46 @@ def _loudness(load: Load, piece: Piece) -> float:
     return mix.measured(load(piece)[: frames(piece.bars, piece.per_tick)].astype(float))
 
 
+def _pieces_of(style: Style, song: Song, part: Part) -> dict[str, Piece]:
+    hall = style.hall_of(part.beat.colour)
+    of = (style, part.beat, song.pad, part.tracks, part.section.bars, hall)
+    return {track: _piece(track, *of) for track in part.tracks}
+
+
+def gains_of(style: Style, song: Song, bench: Bench) -> dict[bool, dict[str, float]]:
+    """What a render of the song would use. Renders only the pieces that are measured."""
+    style = written_for(style, song.beat.seed)
+    return _gains(style, song, [_pieces_of(style, song, part) for part in song.parts], bench)
+
+
 def _prepared(style: Style, song: Song, bench: Bench | None = None, polished: bool = False) -> _Prepared:
     style = written_for(style, song.beat.seed)
     bench = bench or OneBench()
     per_tick = song.flat().seconds_per_tick
-    pieces = []
-    for part in song.parts:
-        hall = style.hall_of(part.beat.colour)
-        of = (style, part.beat, song.pad, part.tracks, part.section.bars, hall)
-        pieces.append({track: _piece(track, *of) for track in part.tracks})
+    pieces = [_pieces_of(style, song, part) for part in song.parts]
     bench.prepare(piece for part in pieces for piece in part.values())
 
-    # One gain per instrument, taken from the hook, or from the switch for the sounds that only it has.
+    gains = _gains(style, song, pieces, bench)
+    return _Prepared(bench, pieces, gains, per_tick, frames(song.bars + TAIL_BARS, per_tick), polished)
+
+
+def _gains(
+    style: Style, song: Song, pieces: list[dict[str, Piece]], bench: Bench
+) -> dict[bool, dict[str, float]]:
+    """One per instrument, taken from the hook, or from the switch for the sounds that only it has."""
+    given = song.gains or {}
+    gains: dict[bool, dict[str, float]] = {other: dict(given.get(other, {})) for other in (False, True)}
     measured: dict[tuple[bool, str], tuple[Part, Piece]] = {}
     order = sorted(range(len(song.parts)), key=lambda i: song.parts[i].name not in ("hook", "switch"))
     for index in order:
         part = song.parts[index]
         for track, piece in pieces[index].items():
-            measured.setdefault((part.section.other_groove, track), (part, piece))
+            if track not in gains[part.section.other_groove]:
+                measured.setdefault((part.section.other_groove, track), (part, piece))
     levels = bench.each(_loudness, [piece for _, piece in measured.values()])
-    gains: dict[bool, dict[str, float]] = {False: {}, True: {}}
     for ((other, track), (part, _)), level in zip(measured.items(), levels, strict=True):
         gains[other][track] = dsp.db(style.level_of(part.beat.groove, part.beat.colour, track) - level)
-    return _Prepared(bench, pieces, gains, per_tick, frames(song.bars + TAIL_BARS, per_tick), polished)
+    return gains
 
 
 def _laid(song: Song, prepared: _Prepared, track: str | None = None, *, backing: bool = False) -> np.ndarray:

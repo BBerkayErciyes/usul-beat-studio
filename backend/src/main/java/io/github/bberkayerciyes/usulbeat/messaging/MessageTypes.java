@@ -5,6 +5,9 @@ final class MessageTypes {
 
   static final String REQUESTED = "beat.job.requested.v8";
   static final String STEMS_REQUESTED = "beat.stems.requested.v3";
+  // The same two for a song with edited notes.
+  static final String RENDER_REQUESTED = "beat.render.requested.v4";
+  static final String EDITED_STEMS_REQUESTED = "beat.stems.requested.v4";
 
   static final String PROGRESSED = "beat.job.progressed.v1";
   static final String PREVIEWED = "beat.job.previewed.v1";

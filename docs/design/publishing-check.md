@@ -24,6 +24,27 @@ uses the page like a person.
 The first visit is the weak point: 24 MB take about 20 seconds at 10 Mbit/s. The sounds are not made smaller, because the sound of the
 demo is meant to be the sound of the full system. The page shows the progress and the form can be used meanwhile.
 
+### Later: faster, and a smaller download
+
+Changed on 2026-12-30, without a change in the code that makes the sound:
+
+| | Before | Now |
+| --- | --- | --- |
+| Song of 2 minutes, `hard-weight-draft`, seed 5 | 54 seconds | 32 seconds |
+| Sounds and generator | 14.3 MB | 9.6 MB |
+| The same song with another kick | everything again | only the kick, the sum and the master |
+
+- **A helper.** A second web worker with the same Python renders instruments and parts, see `worker/src/usul_worker/crew.py`. More than
+  one did not help: 32, 31 and 32 seconds with one, two and three. Phones and small computers get none and work as before. When the
+  helper fails, the first worker does its tasks. A test compares the bytes of both ways.
+- **Kept instruments.** Up to 400 MB of rendered instruments stay for the next song, as in the studio.
+- **Packed sounds.** Differences between neighbouring samples, which a zip file makes smaller. Every bit comes back, and a test
+  compares all files. Three sounds that no instrument plays are left out.
+- The styles are listed in the order of the studio. Styles, rhythms, sounds and their order are compared with the style files in a test.
+
+The times are from one computer that other programs used too, so they say more about the ratio than about the seconds. A song of 2
+minutes took up to 2.4 GB in Python before the change; the memory was not measured again.
+
 ## 2. Found and fixed
 
 - **The loop came only with the finished song**, after a minute of waiting. Now it can be played and downloaded while the song is being

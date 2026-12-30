@@ -8,13 +8,12 @@ import { demoApi, DEMO_LENGTHS } from './demoApi.ts'
 import { demoData } from './demoData.ts'
 import { Generator } from './generator.ts'
 import { Introduction } from './Introduction.tsx'
+import { engineFiles } from '../python/files.ts'
 import { STUDIO_TEXTS } from './texts.ts'
 
 const data = demoData()
 const generator = new Generator(async () => {
-  const { python, core } = await data()
-  const address = (path: string) => new URL(path, document.baseURI).href
-  return { python: address(python.path), core: address(core), bytes: python.bytes }
+  return engineFiles(await data(), document.baseURI)
 })
 const api = demoApi({ data, generator, store: browserStore() })
 

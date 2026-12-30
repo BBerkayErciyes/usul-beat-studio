@@ -1,0 +1,184 @@
+{
+  "messageId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "type": "beat.render.requested.v4",
+  "occurredAt": "2026-12-29T12:00:00.000Z",
+  "jobId": "3f2b8c1a-9d4e-4f6a-8b2c-1e5d7a9c0b3f",
+  "payload": {
+    "styleId": "dark-atmos-draft",
+    "bpm": 144,
+    "key": "F",
+    "length": "loop",
+    "seed": 1,
+    "modelVersion": "song-v3",
+    "layers": {
+      "rhythm": "auto",
+      "kick": "auto",
+      "snare": "auto",
+      "hats": "auto",
+      "808": "auto",
+      "pad": "auto",
+      "atmosphere": "auto",
+      "melody": "auto",
+      "counter": "auto",
+      "texture": "auto",
+      "transitions": "auto",
+      "finish": "polished"
+    },
+    "song": {
+      "formatVersion": 1,
+      "beat": {
+        "bpm": 144,
+        "tonic": 5,
+        "mode": "phrygian",
+        "groove": "bounce",
+        "sounds": {
+          "kick": "kick-round",
+          "snare": "snare-dry",
+          "hat": "hat-short",
+          "808": "warm-hard"
+        }
+      },
+      "pad": "pad-warm",
+      "song": {
+        "gains": {
+          "main": {},
+          "switch": {}
+        },
+        "parts": [
+          {
+            "name": "hook",
+            "bars": 8,
+            "start": [],
+            "end": [],
+            "voiceRoom": false,
+            "filter": "",
+            "breatheBars": 0,
+            "crashBars": [],
+            "switched": false,
+            "groove": "bounce",
+            "colour": "main",
+            "sounds": {
+              "kick": "kick-round",
+              "snare": "snare-dry",
+              "hat": "hat-short",
+              "808": "warm-hard"
+            },
+            "swing": 0.0,
+            "late": {},
+            "tracks": {
+              "kick": [
+                [
+                  0,
+                  60,
+                  0,
+                  110,
+                  "kick",
+                  false,
+                  0.0,
+                  1
+                ],
+                [
+                  960,
+                  60,
+                  0,
+                  110,
+                  "kick",
+                  false,
+                  0.0
+                ]
+              ],
+              "snare": [
+                [
+                  480,
+                  60,
+                  0,
+                  110,
+                  "snare",
+                  false,
+                  0.0
+                ],
+                [
+                  1440,
+                  60,
+                  0,
+                  110,
+                  "snare",
+                  false,
+                  0.0
+                ]
+              ],
+              "hats": [
+                [
+                  0,
+                  60,
+                  0,
+                  110,
+                  "closed_hat",
+                  false,
+                  0.0
+                ],
+                [
+                  240,
+                  60,
+                  0,
+                  110,
+                  "closed_hat",
+                  false,
+                  0.0
+                ],
+                [
+                  480,
+                  60,
+                  0,
+                  110,
+                  "closed_hat",
+                  false,
+                  0.0
+                ],
+                [
+                  720,
+                  40,
+                  0,
+                  90,
+                  "open_hat",
+                  false,
+                  -1.5
+                ]
+              ],
+              "808": [
+                [
+                  0,
+                  480,
+                  29,
+                  100,
+                  "",
+                  false,
+                  0.0
+                ],
+                [
+                  480,
+                  240,
+                  34,
+                  100,
+                  "",
+                  true,
+                  0.0
+                ],
+                [
+                  960,
+                  480,
+                  29,
+                  100,
+                  "",
+                  false,
+                  0.0
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "loop": null
+    }
+  }
+}

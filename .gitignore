@@ -53,6 +53,7 @@ dist/
 node_modules/
 *.tsbuildinfo
 /web/.demo-assets/
+/web/.engine-assets/
 /web/dist-demo/
 /web/test-results/
 /web/playwright-report/
