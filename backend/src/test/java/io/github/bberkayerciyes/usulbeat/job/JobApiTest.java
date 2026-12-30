@@ -123,7 +123,7 @@ class JobApiTest extends BackendTest {
     assertThat(layers.get("kick").asString()).isEqualTo("kick-boom");
 
     var request = json.readTree(receiveRequest().getBody()).get("payload").get("layers");
-    assertThat(request.size()).as("the message names every layer").isEqualTo(11);
+    assertThat(request.size()).as("the message names every layer").isEqualTo(12);
     assertThat(request.get("pad").asString()).isEqualTo("auto");
   }
 

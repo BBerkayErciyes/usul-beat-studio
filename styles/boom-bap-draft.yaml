@@ -12,7 +12,7 @@ harmony: { mode: varied }
 bass_range: [28, 39]
 
 # What Auto gives. Grooves that are close to one of these are played when they are chosen.
-auto: [head_nod, late_night, break_beat, chopped_break, half_time, double_time, triplets, lazy, one_drop, stop_and_go, offbeat]
+auto: [head_nod, late_night, break_beat, chopped_break, half_time, double_time, hard_knock, lazy, one_drop, stop_and_go, offbeat]
 # These seeds were heard and approved. They keep the material of that time.
 heard: { seeds: [1, 2], grooves: [head_nod, stumble, hard_knock, late_night, break_beat], palettes: 10 }
 
@@ -220,28 +220,6 @@ grooves:
         - [[0, 1.8, 0], [2, 1.8, 0], [4, 1.8, 4], [6, 1.8, 4], [8, 1.8, 5], [10, 1.8, 5], [12, 1.8, 4], [14, 1.8, 2], [16, 1.8, 0], [18, 1.8, 0], [20, 1.8, 2], [22, 1.8, 2], [24, 1.8, 4], [26, 1.8, 4], [28, 1.8, 2], [30, 2, lead]]
     swing: 0.1
 
-  triplets: # A slow roll in twelve: hats and bass in triplets.
-    <<: *fresh
-    form: abac
-    kick_cells:
-      - [[0, 6.67], [0, 8]]
-      - [[0, 8, 14.67], [2.67, 8]]
-      - [[0, 5.33, 8], [0, 10.67]]
-    backbeat:
-      cell: [[4, 12], [4, 12]]
-      answer: [[4, 12], [4, 12, 14.67]]
-      quiet: [[[6.67], [6.67, 10.67]]]
-      lanes: [snare]
-    hat_pulses:
-      - [0, 1.33, 2.67, 4, 5.33, 6.67, 8, 9.33, 10.67, 12, 13.33, 14.67]
-      - [0, 2.67, 4, 6.67, 8, 10.67, 12, 14.67]
-    percussion: { lane: shaker, cells: [[[], []]] }
-    bass:
-      figures:
-        - [[0, 2.5, 0], [2.67, 1.2, 0], [6.67, 1.2, 4], [8, 3, 5], [13.33, 2.5, 4], [16, 2.5, 0], [18.67, 1.2, 0], [24, 2.5, 2], [26.67, 5, lead]]
-        - [[0, 5, 0], [5.33, 2.5, 2], [8, 5, 4], [16, 5, 0], [21.33, 2.5, -3], [24, 5, 0], [30.67, 1.3, lead]]
-    swing: 0
-
   lazy: # One backbeat is missing, the snare lies behind the beat.
     <<: *fresh
     form: abac
@@ -387,7 +365,8 @@ writing:
 
 # What a user can choose for each layer instead of what the seed gives. A choice changes no other layer.
 choices:
-  rhythm: [head_nod, stumble, hard_knock, late_night, break_beat, chopped_break, half_time, double_time, triplets, lazy, one_drop, stop_and_go, offbeat]
+  rhythm: [head_nod, stumble, hard_knock, late_night, break_beat, chopped_break, half_time, double_time, lazy, one_drop, stop_and_go, offbeat]
+  finish: [polished]
   kick: [kick-round, kick-deep, kick-punch, kick-long, kick-knock, kick-boom, kick-crunch, kick-slam, kick-heavy, kick-thud, kick-tight, kick-sub, kick-dirt, kick-rubber, kick-tape, kick-stomp]
   snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, snare-live, snare-crack, snare-wood, snare-bright, snare-snap, snare-ring, snare-dusty, snare-paper, rim-live, clap-1, clap-wide, clap-hands, clap-tight, clap-room, clap-tape]
   hats: [hat-short, hat-silk, hat-thin, hat-grain, hat-dark, hat-tick, hat-wash, hat-live, hat-stick, hat-pedal, hat-bright, hat-foil, hat-steel, hat-dust, hat-chip]

@@ -6,6 +6,14 @@ by name, and every layer, from the kick to the transitions, can be left to the s
 
 ![The studio with a finished song: its parts as blocks, play, and the downloads](docs/screenshots/studio.png)
 
+**Live demo:** not published yet.
+
+<!-- Screenshots to add to docs/screenshots before publishing, with the full system running:
+     studio.png      the page above, again with the rhythm choice
+     rhythm.png      the form with the list of rhythms open
+     phone.png       the page at 390 pixels
+     studio.gif      a song is made, played, and jumped through -->
+
 > **A work in progress.** The sounds and patterns are drafts made in code. Not published: there is no live demo yet.
 > The project began as a studio for Turkish rhythms. That one is tagged `usul-studio-v1`.
 
@@ -56,6 +64,26 @@ flowchart LR
 ```
 
 Details: [architecture](docs/architecture.md), [design](docs/design/rap-beat-maker.md), [decisions](docs/adr).
+
+How a seed becomes a song. All of it runs in the worker, and in the demo in the browser:
+
+```mermaid
+flowchart LR
+  seed(["style, seed, choices"]) --> rhythm["rhythm<br/>groove, 808, fills"]
+  rhythm --> writing["writing<br/>scale, chords, melody"]
+  writing --> arrangement["arrangement<br/>sections, transitions"]
+  arrangement --> midi[/"MIDI"/]
+  arrangement --> engine["instruments<br/>synthesis, CC0 one-shots"]
+  engine --> mix["mix and master<br/>-10 LUFS"]
+  mix --> wav[/"WAV, loop, stems"/]
+```
+
+## The demo in the browser
+
+The same page as static files, without a server: Python and numpy run as WebAssembly. It has all styles, rhythms and layers, and
+makes loops and songs of 2 minutes. The first visit loads 24 MB. On a laptop a loop then takes 5 to 11 seconds and a song
+about a minute, and its loop can be played long before that. Longer songs, stems and saved songs need the full system.
+[What was checked](docs/design/publishing-check.md).
 
 ## Engineering highlights
 

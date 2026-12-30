@@ -15,8 +15,8 @@ from usul_worker.song_job import KEYS, SongRequest
 
 SCHEMA_DIR = REPO_ROOT / "contracts" / "schemas"
 
-REQUESTED = "beat.job.requested.v7"
-STEMS_REQUESTED = "beat.stems.requested.v2"
+REQUESTED = "beat.job.requested.v8"
+STEMS_REQUESTED = "beat.stems.requested.v3"
 PROGRESSED = "beat.job.progressed.v1"
 PREVIEWED = "beat.job.previewed.v1"
 COMPLETED = "beat.job.completed.v3"
