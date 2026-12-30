@@ -28,7 +28,9 @@ test('@core makes a loop in the browser, plays it, and makes it again', async ({
   expect(first.subarray(0, 4).toString()).toBe('RIFF')
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
-  // Only the settings are kept, and the same ones give the same file.
+  // Only the settings are kept, and the same ones give the same file, also in a browser that has no processor for a
+  // second worker.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 1 }))
   await page.reload()
   await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
   expect((await wav(page)).equals(first)).toBe(true)

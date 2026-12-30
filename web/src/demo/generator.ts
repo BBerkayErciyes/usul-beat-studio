@@ -1,3 +1,4 @@
+import { helpersFor } from './helpers.ts'
 import type { FromWorker, MadeSong, ToWorker } from './protocol.ts'
 
 export type LoadState = { phase: 'loading'; share: number } | { phase: 'ready' } | { phase: 'failed' }
@@ -85,9 +86,9 @@ export class Generator {
         else if (data.type === 'ready') {
           this.#change({ phase: 'ready' })
           resolve(worker)
-        } else this.#answer(worker, data)
+        } else if (data.type !== 'helped') this.#answer(worker, data)
       }
-      worker.postMessage({ type: 'start', ...files } satisfies ToWorker)
+      worker.postMessage({ type: 'start', ...files, helpers: helpersFor(navigator) } satisfies ToWorker)
     })
   }
 
@@ -101,7 +102,7 @@ export class Generator {
     for (const { reject } of waiting) reject(new GeneratorError('OUT_OF_MEMORY', reason))
   }
 
-  #answer(worker: Worker, data: Extract<FromWorker, { id: number }>) {
+  #answer(worker: Worker, data: Extract<FromWorker, { type: 'loop' | 'made' | 'refused' }>) {
     if (data.type === 'refused' && BROKEN.test(data.reason)) return this.#end(worker, data.reason)
     const waiting = this.#waiting.get(data.id)
     if (data.type === 'loop') return waiting?.onLoop(data.loop, data.bpm, data.key)
