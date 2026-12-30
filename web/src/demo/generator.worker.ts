@@ -60,9 +60,9 @@ Generator(Path("${HOME}/generator.json").read_text(encoding="utf-8"), "${HOME}/s
 function answer({ id, message }: Extract<ToWorker, { type: 'make' }>) {
   let result: PyProxy | undefined
   try {
-    const onLoop = (bytes: PyProxy) => {
+    const onLoop = (bytes: PyProxy, bpm: number, key: string) => {
       const loop = bytes.toJs() as Uint8Array<ArrayBuffer>
-      send({ type: 'loop', id, loop }, [loop.buffer])
+      send({ type: 'loop', id, loop, bpm, key }, [loop.buffer])
     }
     result = make!(message, onLoop) as PyProxy
     const [midi, wav, loop, file, bpm, key] = result.toJs() as [

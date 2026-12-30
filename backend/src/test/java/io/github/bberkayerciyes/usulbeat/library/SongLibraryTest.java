@@ -1,6 +1,7 @@
 package io.github.bberkayerciyes.usulbeat.library;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -31,6 +32,46 @@ class SongLibraryTest {
     String second = library.save(recipe(job), List.of(source("two")));
     assertThat(library.save(recipe(job), List.of(source("two")))).isEqualTo(second);
     assertThat(library.all()).extracting(SongLibrary.Entry::id).contains(first, second);
+  }
+
+  /**
+   * A file that another program has open cannot be deleted on every system. A folder stands in for
+   * it.
+   */
+  @Test
+  void aSongThatCannotBeDeletedStaysAndCanBeDeletedLater() throws Exception {
+    SongLibrary library = library();
+    String id = library.save(recipe(UUID.randomUUID()), List.of(source("one")));
+    Path wav = folder.resolve(id).resolve("loop.wav");
+    SongLibrary stuck =
+        new SongLibrary(
+            new LibraryProperties(folder),
+            JsonMapper.builder().build(),
+            path -> {
+              if (path.equals(wav)) {
+                throw new IOException("in use");
+              }
+              return Files.deleteIfExists(path);
+            });
+    assertThatThrownBy(() -> stuck.delete(id)).isInstanceOf(LibraryException.class);
+    assertThat(library.all()).extracting(SongLibrary.Entry::id).containsExactly(id);
+    assertThat(library.delete(id)).isTrue();
+    assertThat(folder.resolve(id)).doesNotExist();
+  }
+
+  @Test
+  void aSongCanBeSavedAgainWhenItsOldFolderHasFilesOfSomebody() throws Exception {
+    SongLibrary library = library();
+    UUID job = UUID.randomUUID();
+    String first = library.save(recipe(job), List.of(source("one")));
+    Path own = folder.resolve(first).resolve("my-vocals.wav");
+    Files.writeString(own, "voice");
+    assertThat(library.delete(first)).isTrue();
+
+    String second = library.save(recipe(job), List.of(source("one")));
+    assertThat(second).isNotEqualTo(first);
+    assertThat(library.all()).extracting(SongLibrary.Entry::id).containsExactly(second);
+    assertThat(own).hasContent("voice");
   }
 
   @Test

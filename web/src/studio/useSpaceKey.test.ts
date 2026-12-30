@@ -36,8 +36,9 @@ test('space plays while a slider is focused', () => {
   expect(act).toHaveBeenCalledTimes(1)
 })
 
-test('a button keeps the key only when it was reached with the keyboard', () => {
-  const button = add('<button></button>')
-  expect(needsSpace(button, true)).toBe(true)
-  expect(needsSpace(button, false)).toBe(false)
+// After a file was chosen with the mouse, its field is focused, and space must not ask for a file again.
+test.each(['<button></button>', '<input type="file">'])('%s keeps the key only when it was reached with the keyboard', (html) => {
+  const control = add(html)
+  expect(needsSpace(control, true)).toBe(true)
+  expect(needsSpace(control, false)).toBe(false)
 })

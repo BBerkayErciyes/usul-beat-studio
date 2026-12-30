@@ -5,7 +5,7 @@ import { useJob, useRetry, useSongInfo } from '../api/queries.ts'
 import type { Player } from '../audio/player.ts'
 import { useTexts } from '../i18n/language.ts'
 import { failureOf, messageOf } from '../i18n/messages.ts'
-import { OFF, RHYTHM, type Form } from '../song/form.ts'
+import { OFF, RHYTHM, wasSilenced, type Form } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
 import { Progress } from './Progress.tsx'
 import { RateSong } from './RateSong.tsx'
@@ -67,7 +67,7 @@ export function SongView({ id, catalog, notice, onAgain, onReuse, formOf, busy, 
         <Notice message={failure}>
           {current.styleId && (
             <button type="button" className="button" disabled={busy} onClick={() => onAgain(current, failure.sameSeed)}>
-              {t.tryAgain}
+              {wasSilenced(current) ? t.againOnAuto : t.tryAgain}
             </button>
           )}
         </Notice>

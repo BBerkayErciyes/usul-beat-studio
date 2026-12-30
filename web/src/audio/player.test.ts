@@ -2,12 +2,15 @@ import { describe, expect, test, vi } from 'vitest'
 import { DecodeError, Player } from './player.ts'
 
 class Node {
+  target = 1
   readonly gain = {
     value: 1,
     setValueAtTime: () => {},
     linearRampToValueAtTime: () => {},
     cancelScheduledValues: () => {},
-    setTargetAtTime: () => {},
+    setTargetAtTime: (value: number) => {
+      this.target = value
+    },
   }
   buffer: unknown = null
   loop = false
@@ -26,12 +29,16 @@ class Node {
 /** Ten seconds of sound, and a clock that the test moves. */
 function setUp(decode: () => Promise<unknown> = async () => ({ duration: 10 })) {
   const sources: Node[] = []
+  const gains: Node[] = []
   let decoded = 0
   const context = {
     currentTime: 0,
     outputLatency: 0,
     destination: new Node(),
-    createGain: () => new Node(),
+    createGain: () => {
+      gains.push(new Node())
+      return gains.at(-1)!
+    },
     createBuffer: (_: number, length: number) => ({ duration: length / 44_100, copyToChannel: () => {} }),
     createBufferSource: () => {
       const source = new Node()
@@ -46,7 +53,7 @@ function setUp(decode: () => Promise<unknown> = async () => ({ duration: 10 })) 
     close: async () => {},
   }
   const player = new Player(() => context as unknown as AudioContext)
-  return { player, context, sources, decodes: () => decoded }
+  return { player, context, sources, output: () => gains[0], decodes: () => decoded }
 }
 
 const SOUND = new ArrayBuffer(4)
@@ -130,11 +137,14 @@ describe('player', () => {
       expect(sources).toHaveLength(3)
     })
 
-    test('is not heard over another file', async () => {
-      const { player, sources } = setUp()
+    test('is not heard over another file, which keeps its level', async () => {
+      const { player, sources, output } = setUp()
       player.setVocal('song', vocal)
+      await player.play('song', SOUND, 0, false)
+      expect(output().target).toBe(0.5)
       await player.play('other', SOUND, 0, false)
-      expect(sources).toHaveLength(1)
+      expect(sources).toHaveLength(3)
+      expect(output().target).toBe(1)
     })
 
     test('knows which second was heard, even afterwards', async () => {

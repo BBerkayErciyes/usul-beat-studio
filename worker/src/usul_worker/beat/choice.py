@@ -12,6 +12,11 @@ from usul_worker.beat.song import BAR, STEP, Note, cut
 from usul_worker.beat.style import Style
 from usul_worker.beat.writing import written_for
 
+
+class NothingToPlay(ValueError):
+    """What is left on is silent in the song of this seed."""
+
+
 LAYERS = (
     "kick",
     "snare",
@@ -159,7 +164,7 @@ def with_choices(song: Song, style: Style, chosen: Mapping[str, str]) -> Song:
         song, beat=replace(song.beat, sounds={**song.beat.sounds, **sounds}), pad=pad, parts=tuple(parts)
     )
     if not next(part for part in result.parts if part.name == "hook").tracks:
-        raise ValueError("nothing is left to play")
+        raise NothingToPlay("nothing is left to play")
     return result
 
 

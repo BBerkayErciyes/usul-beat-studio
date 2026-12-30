@@ -60,6 +60,60 @@ test('rates a song and downloads the ratings', async ({ page }) => {
   expect(await accessibility(page)).toEqual([])
 })
 
+test('a voice stays with its beat when a layer changes, and not with another beat', async ({ page }) => {
+  test.setTimeout(300_000)
+  const again = async (change: () => Promise<unknown>) => {
+    await page.getByRole('button', { name: 'Use these settings' }).click()
+    await change()
+    await page.getByRole('button', { name: 'Make song' }).click()
+  }
+  await make(page, 'Loop', '5')
+  // A second of silence is refused, a second of a tone is not.
+  const frames = Array.from({ length: 44_100 }, (_, i) => 12_000 * Math.sin(i / 8))
+  const file = (samples: number[]) => {
+    const wav = Buffer.alloc(44 + samples.length * 2)
+    wav.write('RIFF', 0)
+    wav.writeUInt32LE(36 + samples.length * 2, 4)
+    wav.write('WAVEfmt ', 8)
+    for (const [value, at] of [[16, 16], [44_100, 24], [88_200, 28], [samples.length * 2, 40]]) wav.writeUInt32LE(value, at)
+    for (const [value, at] of [[1, 20], [1, 22], [2, 32], [16, 34]]) wav.writeUInt16LE(value, at)
+    wav.write('data', 36)
+    samples.forEach((sample, i) => wav.writeInt16LE(Math.round(sample), 44 + i * 2))
+    return { name: 'verse.wav', mimeType: 'audio/wav', buffer: wav }
+  }
+  const open = page.locator('input[type=file]')
+  await open.setInputFiles(file(frames.map(() => 0)), { timeout: 120_000 })
+  await expect(page.getByRole('alert')).toContainText('There is nothing to hear')
+  await open.setInputFiles(file(frames))
+  await expect(page.getByText('verse.wav')).toBeVisible()
+  await expect(page.getByRole('alert')).toBeHidden()
+
+  await page.getByText('Layers all on auto').click()
+  await again(() => page.getByRole('combobox', { name: 'Kick' }).selectOption('Boom'))
+  await expect(page.getByText('Kick: Boom')).toBeVisible()
+  await expect(page.getByText('verse.wav')).toBeVisible({ timeout: 120_000 })
+
+  await again(() => seedField(page).fill('8'))
+  await expect(open).toBeEnabled({ timeout: 120_000 })
+  await expect(page.getByText('verse.wav')).toBeHidden()
+})
+
+test('says what to do when the layers that are left are silent', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('radio', { name: 'Boom Bap' }).check()
+  await length(page, 'Loop').click()
+  await page.getByText('Layers all on auto').click()
+  // This style has no atmosphere of its own.
+  for (const layer of ['Kick', 'Snare and clap', 'Hats', '808 and bass', 'Pad', 'Melody', 'Counter melody', 'Texture']) {
+    await page.getByRole('combobox', { name: layer, exact: true }).selectOption('off')
+  }
+  await page.getByRole('button', { name: 'Make song' }).click()
+  await expect(page.getByRole('alert')).toContainText('put them back on auto', { timeout: 60_000 })
+  await page.getByRole('button', { name: 'Try again with all layers on auto' }).click()
+  await expect(page.getByRole('alert')).toBeHidden()
+  await expect(page.getByText('Layers all on auto')).toBeVisible()
+})
+
 test('makes a full song, and switches between it and its loop', async ({ page }) => {
   test.setTimeout(SONG_TIMEOUT + 60_000)
   await make(page, '2 min', '6')

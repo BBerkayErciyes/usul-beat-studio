@@ -49,8 +49,9 @@ def test_the_loop_of_a_song_is_given_first(monkeypatch):
     monkeypatch.setattr(SongMaker, "song", lambda *_: calls.append("song"))
     for length in ("2min", "loop"):
         request = read_request(song_body(styleId="drill-draft", length=length))
-        make_song(request, load_style("drill-draft"), calls.append)
-    assert calls == [b"loop", "song", "song"]
+        make_song(request, load_style("drill-draft"), lambda *loop: calls.append(loop))
+    expected = SongMaker().tempo_and_key(request, load_style("drill-draft"))
+    assert calls == [(b"loop", *expected), "song", "song"]
 
 
 def test_the_archive_is_enough_and_always_the_same(tool, tmp_path):

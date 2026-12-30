@@ -36,6 +36,13 @@ export function offered(layers: Layers, style: Style): Layers {
   )
 }
 
+/** What is left when every layer goes back to auto: the rhythm and the mix are no layers. */
+export const withoutLayers = (layers: Layers): Layers =>
+  Object.fromEntries(Object.entries(layers).filter(([id]) => NOT_LAYERS.includes(id)))
+
+/** The song failed and had layers turned off: what was left can have been silent. */
+export const wasSilenced = (job: Job) => job.error?.code === 'GENERATION_FAILED' && Object.values(job.layers).includes(OFF)
+
 /** The same choices with another one for this layer. */
 export function chosenWith(layers: Layers, layer: string, sound: string): Layers {
   const next = { ...layers, [layer]: sound }
