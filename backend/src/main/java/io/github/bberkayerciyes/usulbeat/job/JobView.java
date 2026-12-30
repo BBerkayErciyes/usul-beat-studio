@@ -12,6 +12,8 @@ import org.jspecify.annotations.Nullable;
 /** The job as the API and the event stream show it. */
 record JobView(
     UUID id,
+    @Schema(description = "The song that was opened, if this one was edited.")
+        @Nullable UUID parentId,
     JobState state,
     int attempt,
     long version,
@@ -50,6 +52,7 @@ record JobView(
     SongSettings song = job.song();
     return new JobView(
         job.id(),
+        job.song() == null ? null : job.parentId(),
         job.state(),
         job.attempt(),
         job.version(),

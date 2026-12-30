@@ -1,14 +1,9 @@
 import type { Style } from '../api/beatApi.ts'
 import { UnreachableError } from '../api/errors.ts'
+import type { EngineData } from '../python/files.ts'
 
 /** demo.json, written by scripts/demo-assets.mjs and worker/tools/build_demo_assets.py. */
-export type DemoData = {
-  modelVersion: string
-  styles: Style[]
-  /** Addresses are relative to the page. */
-  python: { path: string; bytes: number }
-  core: string
-}
+export type DemoData = EngineData & { styles: Style[] }
 
 export async function loadFrom(address: string, signal?: AbortSignal): Promise<Response> {
   let response: Response

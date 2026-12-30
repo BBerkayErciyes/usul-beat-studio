@@ -11,12 +11,16 @@ from jsonschema import Draft202012Validator
 
 from usul_worker.beat.choice import AUTO
 from usul_worker.config import REPO_ROOT
-from usul_worker.song_job import KEYS, SongRequest
+from usul_worker.song_job import KEYS, RequestError, SongRequest, edited_from
 
 SCHEMA_DIR = REPO_ROOT / "contracts" / "schemas"
 
 REQUESTED = "beat.job.requested.v8"
 STEMS_REQUESTED = "beat.stems.requested.v3"
+# The same two for a song with edited notes.
+RENDER_REQUESTED = "beat.render.requested.v4"
+EDITED_STEMS_REQUESTED = "beat.stems.requested.v4"
+REQUESTS = (REQUESTED, STEMS_REQUESTED, RENDER_REQUESTED, EDITED_STEMS_REQUESTED)
 PROGRESSED = "beat.job.progressed.v1"
 PREVIEWED = "beat.job.previewed.v1"
 COMPLETED = "beat.job.completed.v3"
@@ -66,8 +70,8 @@ class StemsRequest:
 def read_request(body: bytes) -> SongRequest | StemsRequest:
     try:
         message = json.loads(body, parse_constant=_no_constant)
-        wants_stems = isinstance(message, dict) and message.get("type") == STEMS_REQUESTED
-        validator = _validator(STEMS_REQUESTED if wants_stems else REQUESTED)
+        type_ = message.get("type") if isinstance(message, dict) else None
+        validator = _validator(type_ if type_ in REQUESTS else REQUESTED)
         problems = [f"{error.json_path}: {error.message}" for error in validator.iter_errors(message)]
     except (ValueError, OverflowError, RecursionError) as error:
         raise InvalidMessageError(f"not a JSON message: {error}") from error
@@ -75,6 +79,10 @@ def read_request(body: bytes) -> SongRequest | StemsRequest:
         raise InvalidMessageError("; ".join(problems)[:1000])
 
     payload = message["payload"]
+    try:
+        edited = edited_from(payload)
+    except RequestError as error:
+        raise InvalidMessageError(str(error)) from error
     request = SongRequest(
         job_id=str(UUID(message["jobId"])),
         style_id=payload["styleId"],
@@ -84,7 +92,9 @@ def read_request(body: bytes) -> SongRequest | StemsRequest:
         seed=int(payload["seed"]),
         model_version=payload["modelVersion"],
         layers={layer: sound for layer, sound in payload["layers"].items() if sound != AUTO},
+        edited=edited,
     )
+    wants_stems = type_ in (STEMS_REQUESTED, EDITED_STEMS_REQUESTED)
     return StemsRequest(request, str(UUID(message["messageId"]))) if wants_stems else request
 
 

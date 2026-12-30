@@ -66,6 +66,7 @@ function Item({ song, library, catalog, player, onReuse }: Props & { song: Saved
       <strong>{name}</strong>
       <span>
         {facts}, {length}
+        {song.edited && `, ${t.edited}`}
       </span>
       <span className={styles.detail}>
         {new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(song.savedAt))}

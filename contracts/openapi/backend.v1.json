@@ -508,7 +508,7 @@
             "description" : "Rated"
           },
           "409" : {
-            "description" : "Not completed",
+            "description" : "Not completed, or edited",
             "content" : {
               "application/problem+json" : {
                 "schema" : {
@@ -573,6 +573,130 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RatingExport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/edits" : {
+      "post" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Make a new song from edited notes",
+        "description" : "The song itself never changes. Tempo, key, length and sounds stay. Otherwise like making a song.",
+        "operationId" : "edit",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EditRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Accepted. Location is the new job.",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "The notes break a rule. The detail names it",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Not completed",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Idempotency-Key used with another request",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many active jobs",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/song" : {
+      "get" : {
+        "tags" : [ "jobs" ],
+        "summary" : "Get the notes of an edited song",
+        "operationId" : "song",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "No such job, or it was not edited",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
                 }
               }
             }
@@ -748,6 +872,11 @@
             "items" : {
               "$ref" : "#/components/schemas/ArtifactView"
             }
+          },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The song that was opened, if this one was edited."
           }
         },
         "required" : [ "artifacts", "attempt", "createdAt", "filesDeleted", "id", "layers", "modelVersion", "seed", "state", "updatedAt", "version" ]
@@ -871,9 +1000,13 @@
             "items" : {
               "$ref" : "#/components/schemas/SavedFileView"
             }
+          },
+          "edited" : {
+            "type" : "boolean",
+            "description" : "Its notes were edited, so the settings alone do not make it again."
           }
         },
-        "required" : [ "bpm", "files", "id", "jobId", "key", "layers", "length", "modelVersion", "savedAt", "seed", "styleId" ]
+        "required" : [ "bpm", "edited", "files", "id", "jobId", "key", "layers", "length", "modelVersion", "savedAt", "seed", "styleId" ]
       },
       "JobPage" : {
         "type" : "object",
@@ -1027,6 +1160,15 @@
           }
         },
         "required" : [ "exportedAt", "formatVersion", "ratings" ]
+      },
+      "EditRequest" : {
+        "type" : "object",
+        "properties" : {
+          "song" : {
+            "description" : "The whole song with every note, in the form of beat.render.requested.v4."
+          }
+        },
+        "required" : [ "song" ]
       }
     }
   }

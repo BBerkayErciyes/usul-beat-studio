@@ -50,6 +50,8 @@ class SavedSongController {
       long seed,
       String modelVersion,
       @Schema(description = "Only the layers that are not on auto.") Map<String, String> layers,
+      @Schema(description = "Its notes were edited, so the settings alone do not make it again.")
+          boolean edited,
       List<SavedFileView> files) {}
 
   record SavedFileView(
@@ -111,6 +113,7 @@ class SavedSongController {
         recipe.seed(),
         recipe.modelVersion(),
         SongLibrary.layers(entry.song()),
+        recipe.song() != null && !recipe.song().isNull(),
         entry.song().files().stream()
             .filter(file -> library.file(entry, file).isPresent())
             .map(file ->

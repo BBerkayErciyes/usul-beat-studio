@@ -1,3 +1,5 @@
+import type { Song } from '../editor/song.ts'
+import type { PythonFiles } from '../python/load.ts'
 import type { components } from './schema.ts'
 
 type Schemas = components['schemas']
@@ -32,8 +34,19 @@ export interface BeatApi {
   makeStems?(id: string): Promise<Job>
   /** Missing where songs cannot be saved. */
   library?: SongLibrary
+  /** Missing where notes cannot be edited. */
+  editor?: SongEditing
   /** Missing where nothing is collected. */
   ratings?: Ratings
+}
+
+export interface SongEditing {
+  /** Where the engine for the preview is, and the version that it has. */
+  engine(): Promise<PythonFiles & { modelVersion: string }>
+  /** The notes of an edited song. */
+  loadNotes(id: string): Promise<Song>
+  /** Makes a new song from the notes of a completed one. The same key never creates a second job. */
+  makeEdit(id: string, song: Song, idempotencyKey: string): Promise<Job>
 }
 
 /** What a listener thinks of the songs. */

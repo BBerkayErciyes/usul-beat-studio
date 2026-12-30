@@ -8,10 +8,11 @@ import org.jspecify.annotations.Nullable;
 /**
  * One row of the job table. Fields that do not apply are null. Either {@code song} or {@code usul}
  * is set. The tempo and key of a song are what was asked for until it is completed, then what was
- * used.
+ * used. An edited song has a parent: the song that was opened.
  */
 record Job(
     UUID id,
+    @Nullable UUID parentId,
     JobState state,
     int attempt,
     long version,
@@ -38,9 +39,16 @@ record Job(
       @Nullable StoredFile loop,
       @Nullable StoredFile stems) {}
 
-  static Job queued(UUID id, SongSettings song, long seed, String modelVersion, Instant now) {
+  static Job queued(
+      UUID id,
+      @Nullable UUID parentId,
+      SongSettings song,
+      long seed,
+      String modelVersion,
+      Instant now) {
     return new Job(
         id,
+        parentId,
         JobState.QUEUED,
         0,
         1,
@@ -95,6 +103,10 @@ record Job(
     return with(state, attempt, song, now, startedAt, finishedAt, null, null, all, next);
   }
 
+  boolean isEdited() {
+    return parentId != null;
+  }
+
   boolean hasFiles() {
     return state == JobState.COMPLETED && filesState.available();
   }
@@ -112,6 +124,7 @@ record Job(
       StemsState newStems) {
     return new Job(
         id,
+        parentId,
         next,
         newAttempt,
         version + 1,

@@ -47,6 +47,8 @@ class Song:
     pad: str
     motif: int
     parts: tuple[Part, ...]
+    # Of an edited song: the gain of each track, by other_groove. What is missing is measured, as always.
+    gains: Mapping[bool, Mapping[str, float]] | None = None
 
     @property
     def bars(self) -> int:

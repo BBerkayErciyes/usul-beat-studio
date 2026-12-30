@@ -1,4 +1,4 @@
-"""The generator of the static demo, which runs this package in the browser with Pyodide.
+"""The generator of the static demo and the engine of the editor: this package in the browser, with Pyodide.
 
 It is the worker's own code, so a seed gives the same song in the browser and in the full system. It needs
 numpy and mido. YAML and the style schema are not needed: the styles are checked when the demo is built.
@@ -13,8 +13,9 @@ from usul_worker.beat.choice import AUTO
 from usul_worker.beat.style import Style
 from usul_worker.beat.style_data import parse_style
 from usul_worker.crew import Crew, Needed, help_with
+from usul_worker.editor import Editor
 from usul_worker.engine import sounds
-from usul_worker.song_job import KEYS, SONG_VERSION, SongFiles, SongMaker, SongRequest, check
+from usul_worker.song_job import KEYS, SONG_VERSION, SongFiles, SongMaker, SongRequest, check, edited_from
 from usul_worker.sound_pack import unpacked
 
 Made = tuple[bytes, bytes, bytes | None, str, int, str]
@@ -46,6 +47,7 @@ class Generator:
             seed=payload["seed"],
             model_version=payload["modelVersion"],
             layers={layer: sound for layer, sound in payload["layers"].items() if sound != AUTO},
+            edited=edited_from(payload),
         )
         check(request, style)
         self._crew.end()  # A song that has failed can have left something.
@@ -116,3 +118,8 @@ class Making:
         files = self._files
         assert files is not None
         return files.midi, files.wav, files.loop, files.metadata.decode(), files.bpm, files.key
+
+    def edit(self, payload: str) -> Editor:
+        """Opens a finished song. `payload` has its tempo and key, and its notes when it was edited before."""
+        values = json.loads(payload)
+        return Editor(self._styles[values["styleId"]], values)

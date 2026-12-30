@@ -30,9 +30,11 @@ MESSAGES = [
     "beat.render.requested.v1",
     "beat.render.requested.v2",
     "beat.render.requested.v3",
+    "beat.render.requested.v4",
+    "beat.stems.requested.v4",
 ]
 # Not messages. test_edit.py checks real files against the newest one.
-FILES = [f"beat.file.v{version}" for version in range(2, 9)]
+FILES = [f"beat.file.v{version}" for version in range(2, 10)]
 
 
 def load(path):

@@ -179,6 +179,34 @@ test('keeps a saved song until it is deleted, and an unsaved one until the next'
   await expect(saved.getByText('Songs that you save stay here')).toBeVisible()
 })
 
+test('edits a loop, and the new song keeps its notes when it is saved', async ({ page }) => {
+  test.setTimeout(400_000)
+  await make(page, 'Loop', '5')
+  await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible({ timeout: 120_000 })
+  const original = await download(page, 'MIDI')
+  await page.getByRole('button', { name: 'Edit drums and 808' }).click()
+  const editor = page.getByRole('region', { name: 'Edit drums and 808' })
+  const drums = editor.getByRole('group', { name: 'Drums', exact: true })
+  // The browser of this test has the security policy of the studio, so Python has to be allowed by it.
+  await drums.getByRole('button', { name: /^Kick, .*velocity/ }).first().click({ timeout: 120_000 })
+  await expect(editor.getByText('The change comes in a moment')).toBeHidden({ timeout: 120_000 })
+  await expect(editor.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 120_000 })
+  expect(await accessibility(page)).toEqual([])
+  await editor.getByRole('button', { name: 'Make a new song' }).click()
+
+  await expect(page.getByText('seed 5 · Loop · edited')).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible({ timeout: 120_000 })
+  const edited = await download(page, 'MIDI')
+  expect(edited.content.equals(original.content)).toBe(false)
+  await expect(page.getByRole('group', { name: 'Do you like this song?' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Save song' }).click()
+  const saved = page.getByRole('region', { name: 'Saved songs' })
+  await expect(saved.getByText('Loop, edited')).toBeVisible()
+  await saved.getByRole('button', { name: /^Delete/ }).click()
+  await saved.getByRole('button', { name: 'Yes, delete' }).click()
+  await expect(saved.getByRole('listitem')).toHaveCount(0)
+})
+
 test('shows the song and the settings side by side on a wide screen', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')

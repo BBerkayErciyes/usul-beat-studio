@@ -25,6 +25,7 @@ MODULES = [
     "__init__.py",
     "browser.py",
     "crew.py",
+    "editor.py",
     "beat",
     "engine",
     "filters.py",

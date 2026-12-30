@@ -43,7 +43,9 @@ class ContractExamplesTest {
           "beat.job.failed.v1",
           "beat.render.requested.v1",
           "beat.render.requested.v2",
-          "beat.render.requested.v3");
+          "beat.render.requested.v3",
+          "beat.render.requested.v4",
+          "beat.stems.requested.v4");
 
   /** Not a message. The worker writes it and checks its files against the schema. */
   private static final List<String> FILES =
@@ -54,7 +56,8 @@ class ContractExamplesTest {
           "beat.file.v5",
           "beat.file.v6",
           "beat.file.v7",
-          "beat.file.v8");
+          "beat.file.v8",
+          "beat.file.v9");
 
   // Draft 2020-12 does not check "format" unless this is enabled.
   private static final SchemaRegistry REGISTRY =

@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Repository
@@ -42,13 +43,14 @@ class JobRepository {
     SongSettings song = job.song();
     jdbc.sql(
             """
-            INSERT INTO job (id, state, attempt, version, style_id, tempo_bpm, song_key, song_length,
+            INSERT INTO job (id, parent_id, state, attempt, version, style_id, tempo_bpm, song_key, song_length,
               layers, files_state, seed, model_version, idempotency_key, request_hash, created_at,
               updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """)
         .params(
             job.id(),
+            job.parentId(),
             job.state().name(),
             job.attempt(),
             job.version(),
@@ -65,6 +67,21 @@ class JobRepository {
             timestamp(job.createdAt()),
             timestamp(job.updatedAt()))
         .update();
+  }
+
+  void insertSong(UUID id, JsonNode song) {
+    jdbc.sql("INSERT INTO song_edit (job_id, song) VALUES (?, ?)")
+        .params(id, json.writeValueAsString(song))
+        .update();
+  }
+
+  /** The notes of an edited song. */
+  Optional<JsonNode> findSong(UUID id) {
+    return jdbc.sql("SELECT song FROM song_edit WHERE job_id = ?")
+        .param(id)
+        .query(String.class)
+        .optional()
+        .map(json::readTree);
   }
 
   /** Saves what can change. Call it only with a job that was read with a lock. */
@@ -235,6 +252,7 @@ class JobRepository {
     String stems = rs.getString("stems_state");
     return new Job(
         rs.getObject("id", UUID.class),
+        rs.getObject("parent_id", UUID.class),
         JobState.valueOf(rs.getString("state")),
         rs.getInt("attempt"),
         rs.getLong("version"),
