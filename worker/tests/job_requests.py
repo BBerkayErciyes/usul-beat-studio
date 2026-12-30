@@ -108,7 +108,7 @@ def song_message(**changes) -> dict:
     }
     return {
         "messageId": str(uuid4()),
-        "type": "beat.job.requested.v7",
+        "type": "beat.job.requested.v8",
         "occurredAt": "2026-01-15T10:00:00Z",
         "jobId": str(uuid4()),
         "payload": payload | changes,
@@ -117,7 +117,7 @@ def song_message(**changes) -> dict:
 
 def stems_message(**changes) -> dict:
     message = song_message(**({"bpm": 170, "key": "F#"} | changes))
-    return message | {"type": "beat.stems.requested.v2"}
+    return message | {"type": "beat.stems.requested.v3"}
 
 
 def song_body(**changes) -> bytes:

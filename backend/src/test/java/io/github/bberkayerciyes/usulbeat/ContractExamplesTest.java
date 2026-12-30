@@ -33,10 +33,12 @@ class ContractExamplesTest {
           "beat.job.completed.v2",
           "beat.job.requested.v6",
           "beat.job.requested.v7",
+          "beat.job.requested.v8",
           "beat.job.previewed.v1",
           "beat.job.completed.v3",
           "beat.stems.requested.v1",
           "beat.stems.requested.v2",
+          "beat.stems.requested.v3",
           "beat.stems.finished.v1",
           "beat.job.failed.v1",
           "beat.render.requested.v1",
@@ -51,7 +53,8 @@ class ContractExamplesTest {
           "beat.file.v4",
           "beat.file.v5",
           "beat.file.v6",
-          "beat.file.v7");
+          "beat.file.v7",
+          "beat.file.v8");
 
   // Draft 2020-12 does not check "format" unless this is enabled.
   private static final SchemaRegistry REGISTRY =

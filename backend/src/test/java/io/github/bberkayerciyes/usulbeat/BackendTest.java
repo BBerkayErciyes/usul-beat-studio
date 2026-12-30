@@ -59,7 +59,7 @@ public abstract class BackendTest {
 
   @BeforeEach
   void startEmpty() {
-    jdbc.sql("TRUNCATE job, job_edit, outbox, inbox, dead_letter").update();
+    jdbc.sql("TRUNCATE job, job_edit, outbox, inbox, dead_letter, rating").update();
     admin.purgeQueue(REQUESTS);
   }
 

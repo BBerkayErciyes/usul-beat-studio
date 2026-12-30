@@ -65,8 +65,12 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
         modelVersion: job.modelVersion,
         layers,
       }
-      const song = await generator.make(JSON.stringify({ jobId: job.id, payload }))
-      entry.files = filesOf(song)
+      const song = await generator.make(JSON.stringify({ jobId: job.id, payload }), (loop) => {
+        entry.files = { loop: loop.slice().buffer }
+        change(entry, { state: 'RENDERING', artifacts: artifactsOf(entry.files) })
+      })
+      // The loop keeps its address, so that a playing or downloading one is not disturbed.
+      entry.files = { ...filesOf(song), ...entry.files }
       const stored = { ...payload, layers: job.layers, length: request.length!, bpm: song.bpm, key: song.key }
       if (isNew) await store.put({ id: job.id, createdAt, request: stored })
       change(entry, {
@@ -74,7 +78,7 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
         finishedAt: now(),
         bpm: song.bpm,
         key: song.key,
-        artifacts: artifactsOf(entry.files),
+        artifacts: artifactsOf(entry.files, entry.job.artifacts),
       })
     }
     entry.finished = work().catch((error: unknown) => {
@@ -153,7 +157,7 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
     },
     loadFile: async (job, type) => {
       const entry = await find(job.id)
-      await entry.finished
+      if (!entry.files?.[type]) await entry.finished
       const file = entry.files?.[type]
       if (!file) throw new ApiError(404, { code: 'ARTIFACT_NOT_FOUND' })
       return file
@@ -182,13 +186,17 @@ function filesOf({ midi, wav, loop, file }: MadeSong): Files {
   }
 }
 
-function artifactsOf(files: Files): Job['artifacts'] {
-  return (Object.entries(files) as [FileType, ArrayBuffer][]).map(([type, content]) => ({
-    type,
-    contentType: TYPES[type],
-    sizeBytes: content.byteLength,
-    url: URL.createObjectURL(new Blob([content], { type: TYPES[type] })),
-  }))
+/** `known` has the ones that keep their address. */
+function artifactsOf(files: Files, known: Job['artifacts'] = []): Job['artifacts'] {
+  return (Object.entries(files) as [FileType, ArrayBuffer][]).map(
+    ([type, content]) =>
+      known.find((artifact) => artifact.type === type) ?? {
+        type,
+        contentType: TYPES[type],
+        sizeBytes: content.byteLength,
+        url: URL.createObjectURL(new Blob([content], { type: TYPES[type] })),
+      },
+  )
 }
 
 function jobOf({ id, createdAt, request }: StoredBeat, modelVersion: string): Job {

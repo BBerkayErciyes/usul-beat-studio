@@ -66,6 +66,18 @@ export function httpApi(): BeatApi {
       return connect((await load(url, signal)).arrayBuffer())
     },
     makeStems: (id) => read(client.POST('/api/v1/jobs/{id}/stems', { params: { path: { id } } })),
+    ratings: {
+      list: (signal) => read(client.GET('/api/v1/ratings', { signal })),
+      rate: (id, liked) => {
+        const params = { path: { id } }
+        return done(
+          liked === null
+            ? client.DELETE('/api/v1/jobs/{id}/rating', { params })
+            : client.PUT('/api/v1/jobs/{id}/rating', { params, body: { liked } }),
+        )
+      },
+      exportUrl: '/api/v1/ratings/export',
+    },
     library: {
       list: (signal) => read(client.GET('/api/v1/saved-songs', { signal })),
       save: ({ id }) => done(client.POST('/api/v1/jobs/{id}/save', { params: { path: { id } } })),
