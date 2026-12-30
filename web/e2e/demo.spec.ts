@@ -151,6 +151,16 @@ test('edits the drums and the 808 of a loop, and makes a new song of it', async 
   await expect(editor.getByText('The change comes in a moment')).toBeHidden({ timeout: RENDER })
   await expect(editor.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
 
+  // Played while the loop runs, and written down.
+  await editor.getByText('Play with the keyboard').click()
+  await editor.getByRole('checkbox', { name: 'Write what I play' }).check()
+  const claps = drums.getByRole('button', { name: /^Clap, .*velocity/ })
+  const written = await claps.count()
+  await expect(async () => {
+    await page.keyboard.press('d')
+    expect(await claps.count()).toBeGreaterThan(written)
+  }).toPass({ intervals: [300], timeout: 20_000 })
+
   await editor.getByText('808', { exact: true }).click()
   const notes = editor.getByRole('group', { name: '808', exact: true })
   const before = await notes.locator('[data-filled=true]').count()
