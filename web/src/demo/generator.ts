@@ -17,7 +17,8 @@ export class GeneratorError extends Error {
 const BROKEN = /MemoryError|out of memory|fatally failed|RangeError|RuntimeError: (unreachable|memory|table)/i
 
 type Files = { python: string; core: string; bytes: number }
-type OnLoop = (loop: Uint8Array<ArrayBuffer>) => void
+/** The loop of a song, with the tempo and key that the seed chose. */
+export type OnLoop = (loop: Uint8Array<ArrayBuffer>, bpm: number, key: string) => void
 type Waiting = { onLoop: OnLoop; resolve: (song: MadeSong) => void; reject: (error: GeneratorError) => void }
 
 /** The Python generator of the project in a web worker. It is loaded once, in the background. */
@@ -103,7 +104,7 @@ export class Generator {
   #answer(worker: Worker, data: Extract<FromWorker, { id: number }>) {
     if (data.type === 'refused' && BROKEN.test(data.reason)) return this.#end(worker, data.reason)
     const waiting = this.#waiting.get(data.id)
-    if (data.type === 'loop') return waiting?.onLoop(data.loop)
+    if (data.type === 'loop') return waiting?.onLoop(data.loop, data.bpm, data.key)
     this.#waiting.delete(data.id)
     if (data.type === 'made') waiting?.resolve(data.song)
     else waiting?.reject(new GeneratorError('GENERATION_FAILED', data.reason))

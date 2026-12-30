@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from usul_worker.beat.arrange import LENGTHS, Song
-from usul_worker.beat.choice import AUTO, CHOICES, FINISH, POLISHED, song_with
+from usul_worker.beat.choice import AUTO, CHOICES, FINISH, POLISHED, NothingToPlay, song_with
 from usul_worker.beat.song import BAR
 from usul_worker.beat.style import Style
 from usul_worker.pieces import Bench, OneBench
@@ -67,6 +67,8 @@ def _polished(request: SongRequest) -> bool:
 def _composed(request: SongRequest, style: Style, length: str) -> Song:
     try:
         return song_with(style, request.seed, length, request.layers, bpm=request.bpm, tonic=request.tonic)
+    except NothingToPlay:
+        raise
     except ValueError as error:
         raise RequestError(str(error)) from error
 
@@ -127,14 +129,15 @@ class SongMaker:
 
 
 def make_song(
-    request: SongRequest, style: Style, on_loop: Callable[[bytes], object] | None = None
+    request: SongRequest, style: Style, on_loop: Callable[[bytes, int, str], object] | None = None
 ) -> SongFiles:
-    """In this process, without keeping anything. `on_loop` gets the loop before a song is rendered."""
+    """In this process, without keeping anything. `on_loop` gets the loop, the tempo and the key
+    before a song is rendered."""
     check(request, style)
     maker = SongMaker(OneBench())
     loop = maker.loop(request, style)
     if on_loop and request.length != "loop":
-        on_loop(loop)
+        on_loop(loop, *maker.tempo_and_key(request, style))
     return maker.song(request, style, loop)
 
 

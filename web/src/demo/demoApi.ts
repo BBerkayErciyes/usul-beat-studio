@@ -67,9 +67,9 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
         modelVersion: job.modelVersion,
         layers,
       }
-      const song = await generator.make(JSON.stringify({ jobId: job.id, payload }), (loop) => {
+      const song = await generator.make(JSON.stringify({ jobId: job.id, payload }), (loop, bpm, key) => {
         entry.files = { loop: loop.slice().buffer }
-        change(entry, { state: 'RENDERING', artifacts: artifactsOf(entry.files) })
+        change(entry, { state: 'RENDERING', bpm, key, artifacts: artifactsOf(entry.files) })
       })
       // The loop keeps its address, so that a playing or downloading one is not disturbed.
       entry.files = { ...filesOf(song), ...entry.files }

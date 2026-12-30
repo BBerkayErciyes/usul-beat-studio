@@ -24,11 +24,11 @@ class Generator:
             sounds.SOUNDS = Path(sound_directory)
 
     def make(
-        self, message: str, on_loop: Callable[[bytes], object] | None = None
+        self, message: str, on_loop: Callable[[bytes, int, str], object] | None = None
     ) -> tuple[bytes, bytes, bytes | None, str, int, str]:
         """MIDI, WAV, the loop next to a song, beat.json, and the tempo and key that were used.
 
-        `on_loop` gets the loop of a song much earlier.
+        `on_loop` gets the loop of a song much earlier, with its tempo and key.
         """
         payload = json.loads(message)["payload"]
         style = self._styles.get(payload["styleId"])

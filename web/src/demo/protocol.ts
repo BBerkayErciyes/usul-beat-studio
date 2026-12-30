@@ -19,6 +19,6 @@ export type FromWorker =
   | { type: 'ready' }
   | { type: 'failed'; reason: string }
   /** The loop of a song, while the song is still being rendered. */
-  | { type: 'loop'; id: number; loop: Uint8Array<ArrayBuffer> }
+  | { type: 'loop'; id: number; loop: Uint8Array<ArrayBuffer>; bpm: number; key: string }
   | { type: 'made'; id: number; song: MadeSong }
   | { type: 'refused'; id: number; reason: string }
