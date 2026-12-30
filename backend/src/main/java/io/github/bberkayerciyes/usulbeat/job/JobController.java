@@ -1,9 +1,12 @@
 package io.github.bberkayerciyes.usulbeat.job;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import tools.jackson.databind.JsonNode;
 
 @RestController
 @RequestMapping(JobController.PATH)
@@ -57,6 +61,43 @@ class JobController {
       @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
     checkKey(idempotencyKey);
     return accepted(service.create(request.settings(), request.seed(), idempotencyKey));
+  }
+
+  record EditRequest(
+      @NotNull
+          @Schema(
+              description =
+                  "The whole song with every note, in the form of beat.render.requested.v4.",
+              implementation = Object.class)
+          JsonNode song) {}
+
+  @PostMapping("/{id}/edits")
+  @Operation(
+      summary = "Make a new song from edited notes",
+      description =
+          "The song itself never changes. Tempo, key, length and sounds stay. Otherwise like"
+              + " making a song.")
+  @ApiResponse(responseCode = "202", description = "Accepted. Location is the new job.")
+  @ApiResponse(responseCode = "400", description = "The notes break a rule. The detail names it")
+  @ApiResponse(responseCode = "409", description = "Not completed")
+  @ApiResponse(responseCode = "422", description = "Idempotency-Key used with another request")
+  @ApiResponse(responseCode = "429", description = "Too many active jobs")
+  ResponseEntity<JobView> edit(
+      @PathVariable UUID id,
+      @Valid @RequestBody EditRequest request,
+      @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
+    checkKey(idempotencyKey);
+    return accepted(service.createEdit(id, request.song(), idempotencyKey));
+  }
+
+  @GetMapping("/{id}/song")
+  @Operation(summary = "Get the notes of an edited song")
+  @ApiResponse(
+      responseCode = "200",
+      content = @Content(mediaType = "application/json", schema = @Schema(type = "object")))
+  @ApiResponse(responseCode = "404", description = "No such job, or it was not edited")
+  JsonNode song(@PathVariable UUID id) {
+    return service.song(id);
   }
 
   private static void checkKey(String idempotencyKey) {

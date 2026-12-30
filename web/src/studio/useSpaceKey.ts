@@ -6,7 +6,7 @@ export function needsSpace(target: EventTarget | null, focusedByKeyboard: boolea
   // In the grid, Enter changes a stroke and space plays.
   if (target.matches('[data-cell]')) return false
   if (target.isContentEditable || target.matches('textarea, select')) return true
-  if (target.matches('input:not([type=range], [type=radio], [type=checkbox])')) return true
+  if (target.matches('input:not([type=range], [type=radio], [type=checkbox], [type=file])')) return true
   // A control that was reached with the keyboard keeps its key. After a mouse click, space means play again.
   return focusedByKeyboard && target.matches('button, summary, input:not([type=range])')
 }

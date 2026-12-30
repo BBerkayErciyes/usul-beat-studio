@@ -244,6 +244,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{id}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a new song from edited notes
+         * @description The song itself never changes. Tempo, key, length and sounds stay. Otherwise like making a song.
+         */
+        post: operations["edit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}/song": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the notes of an edited song */
+        get: operations["song"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -344,6 +381,11 @@ export interface components {
             /** @description The song was not saved, and another one was made. It can be made again. */
             filesDeleted: boolean;
             artifacts: components["schemas"]["ArtifactView"][];
+            /**
+             * Format: uuid
+             * @description The song that was opened, if this one was edited.
+             */
+            parentId?: string;
         };
         Layer: {
             id: string;
@@ -389,6 +431,8 @@ export interface components {
                 [key: string]: string;
             };
             files: components["schemas"]["SavedFileView"][];
+            /** @description Its notes were edited, so the settings alone do not make it again. */
+            edited: boolean;
         };
         JobPage: {
             items: components["schemas"]["JobView"][];
@@ -448,6 +492,11 @@ export interface components {
             exportedAt: string;
             ratings: components["schemas"]["Rating"][];
         };
+        EditRequest: {
+            /** @description The whole song with every note, in the form of beat.render.requested.v4. */
+            song: unknown;
+        };
+        JsonNode: unknown;
     };
     responses: never;
     parameters: never;
@@ -834,7 +883,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Not completed */
+            /** @description Not completed, or edited */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -901,6 +950,101 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RatingExport"];
+                };
+            };
+        };
+    };
+    edit: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted. Location is the new job. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobView"];
+                };
+            };
+            /** @description The notes break a rule. The detail names it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not completed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency-Key used with another request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many active jobs */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    song: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description No such job, or it was not edited */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

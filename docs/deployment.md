@@ -4,9 +4,9 @@ Prepared, not done. Nothing is published before the [release checklist](validati
 
 **Host: Cloudflare Pages, free plan.** It is the only common free host considered here that both applies our `_headers` file,
 which the content security policy needs, and documents that it compresses `application/wasm`, without which the first visit
-would cost 30 MB instead of 24 MB. GitHub Pages cannot set headers.
+would cost 26 MB instead of 19 MB. GitHub Pages cannot set headers.
 
-Limits of the plan that matter: 25 MiB for one file (our largest is 14.3 MB), 20,000 files (we have about 30), 100 header
+Limits of the plan that matter: 25 MiB for one file (our largest is 9.6 MB), 20,000 files (we have about 30), 100 header
 rules (we have 5). Read in Cloudflare's documentation on 2026-12-28.
 
 ## Steps

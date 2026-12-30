@@ -3,12 +3,14 @@
 import hashlib
 import json
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from usul_worker.beat.arrange import LENGTHS, Song
-from usul_worker.beat.choice import AUTO, CHOICES, FINISH, POLISHED, song_with
+from usul_worker.beat.choice import AUTO, CHOICES, FINISH, POLISHED, NothingToPlay, song_with
+from usul_worker.beat.edited import Edited, EditError, read
 from usul_worker.beat.song import BAR
 from usul_worker.beat.style import Style
 from usul_worker.pieces import Bench, OneBench
@@ -33,6 +35,8 @@ class SongRequest:
     seed: int
     model_version: str
     layers: Mapping[str, str] = field(default_factory=dict)  # Without the ones on auto.
+    # The notes that a person has changed. They are played instead of what the rest of the request gives.
+    edited: Edited | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,9 +69,35 @@ def _polished(request: SongRequest) -> bool:
 
 
 def _composed(request: SongRequest, style: Style, length: str) -> Song:
+    if request.edited:
+        return _edited(request, request.edited, style, length)
     try:
         return song_with(style, request.seed, length, request.layers, bpm=request.bpm, tonic=request.tonic)
+    except NothingToPlay:
+        raise
     except ValueError as error:
+        raise RequestError(str(error)) from error
+
+
+def _edited(request: SongRequest, edited: Edited, style: Style, length: str) -> Song:
+    whole = edited.song
+    if (request.bpm, request.tonic) != (whole.beat.bpm, whole.beat.tonic):
+        raise RequestError("the tempo and key of the notes are not those of the request")
+    if (edited.loop is None) != (request.length == "loop"):
+        raise RequestError("a song has a loop next to it, and a loop has none")
+    for part in (*whole.parts, *(edited.loop.parts if edited.loop else ())):
+        if part.beat.groove not in style.grooves or part.beat.sounds["808"] not in style.bass_patches:
+            raise RequestError("the notes are not from this style")
+    return edited.loop if edited.loop and length == "loop" else whole
+
+
+def edited_from(payload: Mapping[str, Any]) -> Edited | None:
+    """The song of a message, which has the form of its schema."""
+    if payload.get("song") is None:
+        return None
+    try:
+        return read(payload["song"], payload["styleId"], int(payload["seed"]))
+    except EditError as error:
         raise RequestError(str(error)) from error
 
 
@@ -92,7 +122,7 @@ class SongMaker:
         wav = loop if is_loop else encode_wav(self._song(request, style, song))
         key = KEYS[song.beat.tonic]
         metadata = {
-            "format_version": 8,
+            "format_version": 9 if request.edited else 8,
             "model_version": request.model_version,
             "style": {"id": style.id, "name": style.name},
             "seed": request.seed,
@@ -109,6 +139,8 @@ class SongMaker:
             "wav": _named(wav),
             "loop": None if is_loop else _named(loop),
         }
+        if request.edited:
+            metadata["song"] = request.edited.data
         content = (json.dumps(metadata, indent=2) + "\n").encode()
         return SongFiles(song.beat.bpm, key, midi, wav, None if is_loop else loop, content)
 
@@ -126,16 +158,11 @@ class SongMaker:
         return beat.bpm, KEYS[beat.tonic]
 
 
-def make_song(
-    request: SongRequest, style: Style, on_loop: Callable[[bytes], object] | None = None
-) -> SongFiles:
-    """In this process, without keeping anything. `on_loop` gets the loop before a song is rendered."""
+def make_song(request: SongRequest, style: Style) -> SongFiles:
+    """In this process, without keeping anything."""
     check(request, style)
     maker = SongMaker(OneBench())
-    loop = maker.loop(request, style)
-    if on_loop and request.length != "loop":
-        on_loop(loop)
-    return maker.song(request, style, loop)
+    return maker.song(request, style, maker.loop(request, style))
 
 
 def _write_stems(path: Path, stems) -> list[str]:

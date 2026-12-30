@@ -28,7 +28,9 @@ test('@core makes a loop in the browser, plays it, and makes it again', async ({
   expect(first.subarray(0, 4).toString()).toBe('RIFF')
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
-  // Only the settings are kept, and the same ones give the same file.
+  // Only the settings are kept, and the same ones give the same file, also in a browser that has no processor for a
+  // second worker.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 1 }))
   await page.reload()
   await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
   expect((await wav(page)).equals(first)).toBe(true)
@@ -115,6 +117,72 @@ test('puts a voice over a beat, keeps it, and records one', async ({ page }) => 
   expect(sent).toEqual([])
 })
 
+test('edits the drums and the 808 of a loop, and makes a new song of it', async ({ page }) => {
+  test.setTimeout(RENDER * 4)
+  await page.goto('./')
+  await length(page, 'Loop').click()
+  await page.getByRole('textbox', { name: 'Seed' }).fill('5')
+  await page.getByRole('button', { name: 'Make song' }).click()
+  await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
+  const original = await wav(page)
+  const address = page.url()
+
+  await page.getByRole('button', { name: 'Edit drums and 808' }).click()
+  const editor = page.getByRole('region', { name: 'Edit drums and 808' })
+  const play = editor.getByRole('button', { name: 'Play', exact: true })
+  await expect(play).toBeEnabled({ timeout: RENDER })
+  await play.click()
+  await expect(editor.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+
+  // A hit that was not there, with its undo from the keyboard.
+  const make = editor.getByRole('button', { name: 'Make a new song' })
+  await expect(make).toBeDisabled()
+  const drums = editor.getByRole('group', { name: 'Drums', exact: true })
+  const empty = drums.getByRole('button', { name: /^Clap, [12], \d, [\d.]+$/ }).first()
+  const place = (await empty.getAttribute('aria-label'))!
+  await empty.click()
+  await expect(drums.getByRole('button', { name: `${place}, velocity` })).toHaveAttribute('aria-pressed', 'true')
+  await expect(make).toBeEnabled()
+  await page.keyboard.press('Control+z')
+  await expect(make).toBeDisabled()
+  await page.keyboard.press('Control+y')
+  await page.keyboard.press('Shift+ArrowUp')
+  await expect(editor.getByText('The change comes in a moment')).toBeHidden({ timeout: RENDER })
+  await expect(editor.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+
+  // Played while the loop runs, and written down.
+  await editor.getByText('Play with the keyboard').click()
+  await editor.getByRole('checkbox', { name: 'Write what I play' }).check()
+  const claps = drums.getByRole('button', { name: /^Clap, .*velocity/ })
+  const written = await claps.count()
+  await expect(async () => {
+    await page.keyboard.press('d')
+    expect(await claps.count()).toBeGreaterThan(written)
+  }).toPass({ intervals: [300], timeout: 20_000 })
+
+  await editor.getByText('808', { exact: true }).click()
+  const notes = editor.getByRole('group', { name: '808', exact: true })
+  const before = await notes.locator('[data-filled=true]').count()
+  await notes.locator('[data-filled=true]').first().click()
+  await expect(notes.locator('[data-filled=true]')).toHaveCount(before - 1)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await editor.getByRole('button', { name: '808 as generated' }).click()
+  await expect(notes.locator('[data-filled=true]')).toHaveCount(before)
+
+  // Closing keeps the change.
+  await editor.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Edit drums and 808' }).click()
+  await expect(make).toBeEnabled({ timeout: RENDER })
+  await make.click()
+  await expect(page.getByText('seed 5 · Loop · edited')).toBeVisible({ timeout: RENDER })
+  await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
+  expect(page.url()).not.toBe(address)
+  const edited = await wav(page)
+  expect(edited.length).toBe(original.length)
+  expect(edited.equals(original)).toBe(false)
+})
+
 test('gives the loop of a song long before the song', async ({ page }) => {
   test.setTimeout(RENDER * 2)
   await page.goto('./')
@@ -124,9 +192,14 @@ test('gives the loop of a song long before the song', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Song WAV' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Play' }).click()
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
+  // The tempo and key of the seed are known with the loop: its name and a voice over it depend on them.
+  await expect(loopLink(page)).toHaveAttribute('download', /^hard-weight-draft-\d+bpm-[A-G](sharp)?-seed\d+-2min-loop\.wav$/)
+  await page.locator('input[type=file]').setInputFiles({ name: 'verse.wav', mimeType: 'audio/wav', buffer: tone() })
+  await expect(page.getByText('verse.wav')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Song WAV' })).toBeVisible({ timeout: RENDER })
-  // The loop that was started goes on.
+  // The loop that was started goes on, with its voice.
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await expect(page.getByText('verse.wav')).toBeVisible()
 })
 
 test('offers loops and songs of two minutes', async ({ page }) => {

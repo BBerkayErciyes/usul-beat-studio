@@ -1,6 +1,8 @@
 /* global AudioWorkletProcessor, registerProcessor, currentTime */
 
 const FRAMES = 4096
+/** Frames of one call. */
+const QUANTUM = 128
 
 /** Sends what the microphone gives, in mono, with the time of the first frame. */
 class Tap extends AudioWorkletProcessor {
@@ -24,12 +26,14 @@ class Tap extends AudioWorkletProcessor {
 
   process([channels]) {
     if (!this.active) return false
-    if (channels.length === 0) return true
+    if (channels.length === 0 && this.startedAt === null) return true
     this.startedAt ??= currentTime
-    for (let frame = 0; frame < channels[0].length; frame++) {
+    // A microphone that drops out for a moment has no channels. Without its silence the rest would come too early.
+    const frames = channels.length > 0 ? channels[0].length : QUANTUM
+    for (let frame = 0; frame < frames; frame++) {
       let sum = 0
       for (const channel of channels) sum += channel[frame]
-      this.block[this.filled++] = sum / channels.length
+      this.block[this.filled++] = channels.length > 0 ? sum / channels.length : 0
       if (this.filled === FRAMES) this.send()
     }
     return true

@@ -9,11 +9,15 @@
 !worker/README.md
 !worker/src
 !worker/sounds
+!worker/tools/build_demo_assets.py
 !web/.npmrc
 !web/index.html
 !web/nginx.conf
 !web/package.json
 !web/package-lock.json
+!web/scripts/python-assets.mjs
+!web/demo/licenses
+!THIRD_PARTY_NOTICES.md
 !web/src
 !web/tsconfig*.json
 !web/vite.config.ts

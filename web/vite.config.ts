@@ -9,6 +9,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    // The engine of the editor, see scripts/python-assets.mjs. The page works without it, only the editor does not.
+    publicDir: '.engine-assets/public',
+    worker: { format: 'es' },
     server: {
       host: '127.0.0.1',
       port: Number(env.WEB_DEV_PORT ?? 15174),

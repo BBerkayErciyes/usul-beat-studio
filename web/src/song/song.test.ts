@@ -54,6 +54,13 @@ describe('the form', () => {
     expect(offered(chosen, DARK)).toEqual({ kick: 'kick-boom' })
   })
 
+  test('starts with the finished mix, but a song that was made without it keeps the plain one', () => {
+    const style: Style = { ...DARK, layers: [...DARK.layers, { id: 'finish', sounds: ['polished'] }] }
+    expect(toRequest(initialForm([style])).layers).toEqual({ finish: 'polished' })
+    expect(formOf(job(), [style])?.layers).toEqual({})
+    expect(formOf(job({ layers: { finish: 'polished' } }), [style])?.layers).toEqual({ finish: 'polished' })
+  })
+
   test('takes the settings of a song, but not of an earlier beat', () => {
     expect(formOf(job(), [DARK])).toEqual({ styleId: DARK.id, length: '2min', bpm: '144', key: 'F', seed: '7', layers: {} })
     expect(formOf(job({ styleId: undefined, usulId: 'roman-9-8-2223' }), [DARK])).toBeNull()

@@ -13,7 +13,7 @@ from mido import MidiFile
 from test_contracts import validator
 
 from usul_worker import job
-from usul_worker.beat.choice import CHOICES
+from usul_worker.beat.choice import CHOICES, LAYERS
 from usul_worker.job import JobError, JobProcessor
 from usul_worker.messages import StoredFile, StoredSong, read_request
 from usul_worker.pieces import OneBench
@@ -175,6 +175,15 @@ def test_a_job_that_is_done_only_reports_again(events):
         ({"styleId": "waltz"}, "INVALID_REQUEST"),
         ({"bpm": 100}, "INVALID_REQUEST"),
         ({"modelVersion": "rule-v1"}, "INVALID_REQUEST"),
+        # Its hook has no atmosphere of its own, so everything else is off and nothing is heard.
+        (
+            {
+                "styleId": "boom-bap-draft",
+                "bpm": None,
+                "layers": dict.fromkeys(CHOICES, "auto") | dict.fromkeys(set(LAYERS) - {"atmosphere"}, "off"),
+            },
+            "GENERATION_FAILED",
+        ),
         ({"layers": dict.fromkeys(CHOICES, "auto") | {"kick": "kick-of-another-style"}}, "INVALID_REQUEST"),
     ],
 )

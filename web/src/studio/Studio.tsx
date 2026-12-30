@@ -7,7 +7,7 @@ import { useCreateSong, useRetry, useStyles } from '../api/queries.ts'
 import { Player } from '../audio/player.ts'
 import { LANGUAGES, useLanguage, type Language } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
-import { formOf, initialForm, toRequest, type Form, type InvalidField } from '../song/form.ts'
+import { formOf, initialForm, toRequest, wasSilenced, withoutLayers, type Form, type InvalidField } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
 import { openBeat, usePlace } from './place.ts'
 import { SavedSongs } from './SavedSongs.tsx'
@@ -23,6 +23,8 @@ function refusedFields(error: unknown): InvalidField[] {
   if (error.code === 'TEMPO_OUT_OF_RANGE') return ['bpm']
   return error.fields.filter((field) => field === 'bpm' || field === 'seed')
 }
+
+const isSilent = (error: unknown) => error instanceof ApiError && error.code === 'NOTHING_TO_PLAY'
 
 /** On a narrow screen the settings are far below the song, where the answer appears. */
 function showSong() {
@@ -56,7 +58,15 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
   }
 
   function make(request: SongRequest) {
-    create.mutate({ request, key: crypto.randomUUID() })
+    create.mutate(
+      { request, key: crypto.randomUUID() },
+      {
+        // The message says that the layers are back on auto. It stays, so this is not a change by the user.
+        onError: (error) => {
+          if (isSilent(error)) setForm((now) => now && { ...now, layers: withoutLayers(now.layers) })
+        },
+      },
+    )
     showSong()
   }
 
@@ -67,15 +77,23 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
 
   function again(job: Job, sameSeed: boolean) {
     const old = formOf(job, styleList ?? [])
-    if (old) make(toRequest(sameSeed ? old : { ...old, seed: '' }))
+    if (!old) return
+    if (wasSilenced(job)) {
+      const heard = { ...old, layers: withoutLayers(old.layers) }
+      setForm(heard)
+      return make(toRequest(heard))
+    }
+    make(toRequest(sameSeed ? old : { ...old, seed: '' }))
   }
 
   const notice = create.isError && (
     <Notice message={messageOf(create.error, t)}>
       {/* The same key again, so a song whose answer was lost is not made twice. */}
-      <button type="button" className="button" onClick={() => create.mutate(create.variables)}>
-        {t.tryAgain}
-      </button>
+      {!isSilent(create.error) && (
+        <button type="button" className="button" onClick={() => create.mutate(create.variables)}>
+          {t.tryAgain}
+        </button>
+      )}
     </Notice>
   )
 
