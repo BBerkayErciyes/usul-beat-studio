@@ -107,9 +107,10 @@ flowchart LR
 
 ## The demo in the browser
 
-The same page as static files, without a server: Python and numpy run as WebAssembly. The table above says what it has. The first visit loads 24 MB. On a laptop a loop then takes 5 to 11 seconds and a song
-about a minute, and its loop can be played long before that. Longer songs and stems need more memory than a
-browser tab should take. Saved songs and ratings are gone when the data of the site is deleted.
+The same page as static files, without a server: Python and numpy run as WebAssembly. The table above says what it has. The
+first visit loads about 19 MB. On a laptop a loop then takes 5 to 11 seconds and a song of 2 minutes half a minute to a
+minute, and its loop can be played long before that. Longer songs and stems need more memory than a browser tab should
+take. Saved songs and ratings are gone when the data of the site is deleted.
 [What was checked](docs/design/publishing-check.md).
 
 ## Engineering highlights
