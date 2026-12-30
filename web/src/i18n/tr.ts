@@ -394,7 +394,7 @@ export const tr: Texts = {
   failures: {
     INVALID_REQUEST: { title: 'Worker bu şarkıyı kabul etmedi', text: 'Tekrar dene veya güncellemeden sonra tüm servisleri yeniden başlat.' },
     UNKNOWN_USUL: { title: 'Worker bu ritmi tanımadı', text: 'Eski stüdyoya ait.' },
-    GENERATION_FAILED: { title: 'Şarkı yazılamadı', text: 'Başka bir seed dene.' },
+    GENERATION_FAILED: { title: 'Şarkı yazılamadı', text: 'Başka bir seed dene. Katman kapattıysan birini geri aç: kalanlar bu şarkıda sessiz olabilir.' },
     RENDERING_FAILED: { title: 'Şarkı seslendirilemedi', text: 'Başka bir seed dene.' },
     STORAGE_FAILED: { title: 'Dosyalar kaydedilemedi', text: 'Birazdan tekrar dene.' },
     INTERNAL_ERROR: { title: 'Bir şeyler ters gitti', text: 'Tekrar dene.' },

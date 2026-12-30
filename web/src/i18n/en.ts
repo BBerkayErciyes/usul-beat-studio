@@ -393,7 +393,7 @@ export const en = {
   failures: {
     INVALID_REQUEST: { title: 'The worker did not accept this song', text: 'Try again, or restart all services after an update.' },
     UNKNOWN_USUL: { title: 'The worker did not know this rhythm', text: 'It belongs to the earlier studio.' },
-    GENERATION_FAILED: { title: 'The song could not be written', text: 'Try another seed.' },
+    GENERATION_FAILED: { title: 'The song could not be written', text: 'Try another seed. If you turned layers off, turn one on again: what is left can be silent in this song.' },
     RENDERING_FAILED: { title: 'The song could not be rendered', text: 'Try another seed.' },
     STORAGE_FAILED: { title: 'The files could not be saved', text: 'Try again in a moment.' },
     INTERNAL_ERROR: { title: 'Something went wrong', text: 'Try again.' },

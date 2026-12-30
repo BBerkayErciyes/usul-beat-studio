@@ -24,10 +24,11 @@ describe('voice and beat', () => {
     expect(left[frames(1) + 100]).toBeCloseTo(0.25)
   })
 
-  test('a negative start leaves out the beginning of the voice', () => {
+  test('a negative start leaves out the beginning of the voice, without a click', () => {
     const rising = Float32Array.from({ length: frames(1) }, (_, i) => i / frames(1) / 4)
     const [left] = mixDown(beat, vocal(rising, { offset: -0.5 }), false)
-    expect(left[0]).toBeCloseTo(0.25 + 0.125)
+    expect(left[0]).toBeCloseTo(0.25)
+    expect(left[500]).toBeCloseTo(0.25 + 0.125 + 500 / frames(1) / 4)
   })
 
   test('a song keeps its length and the voice fades at its end', () => {
