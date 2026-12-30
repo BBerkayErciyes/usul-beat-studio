@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { parseSongFile } from '../song/songFile.ts'
-import { isFinal, type Job, type SongLibrary, type SongRequest } from './beatApi.ts'
+import { isFinal, type Job, type Ratings, type SongLibrary, type SongRequest } from './beatApi.ts'
 import { useApi } from './context.ts'
 import { isTemporary } from './errors.ts'
 
@@ -16,6 +16,7 @@ const RECENT_JOBS = 12
 const JOBS = ['jobs']
 const STYLES = ['styles']
 const SAVED = ['saved']
+const RATINGS = ['ratings']
 const jobKey = (id: string) => ['job', id]
 
 export function createQueryClient(): QueryClient {
@@ -157,6 +158,24 @@ export function useDeleteSaved(library: SongLibrary) {
     mutationFn: (id: string) => library.delete(id),
     // Also after a failure: the song can be gone already.
     onSettled: () => client.invalidateQueries({ queryKey: SAVED }),
+  })
+}
+
+export function useRatings(ratings: Ratings) {
+  return useQuery({
+    queryKey: RATINGS,
+    queryFn: ({ signal }) => ratings.list(signal),
+    staleTime: Infinity,
+    ...untilItAnswers,
+  })
+}
+
+export function useRate(ratings: Ratings) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, liked }: { id: string; liked: boolean | null }) => ratings.rate(id, liked),
+    // The buttons show what is stored, also after a failure.
+    onSettled: () => client.invalidateQueries({ queryKey: RATINGS }),
   })
 }
 

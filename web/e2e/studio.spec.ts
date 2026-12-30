@@ -47,6 +47,19 @@ test('makes a loop, plays it and gives its files', async ({ page }) => {
   expect(await accessibility(page)).toEqual([])
 })
 
+test('rates a song and downloads the ratings', async ({ page }) => {
+  await make(page, 'Loop', '5')
+  const yes = page.getByRole('group', { name: 'Do you like this song?' }).getByRole('button', { name: 'Yes' })
+  await yes.click({ timeout: 120_000 })
+  await expect(yes).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(yes).toHaveAttribute('aria-pressed', 'true')
+  const file = await download(page, 'Download all ratings')
+  expect(file.name).toBe('ratings.json')
+  expect(JSON.parse(file.content.toString()).ratings[0]).toMatchObject({ liked: true, seed: 5, length: 'loop' })
+  expect(await accessibility(page)).toEqual([])
+})
+
 test('makes a full song, and switches between it and its loop', async ({ page }) => {
   test.setTimeout(SONG_TIMEOUT + 60_000)
   await make(page, '2 min', '6')
