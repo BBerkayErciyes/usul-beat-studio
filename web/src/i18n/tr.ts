@@ -330,6 +330,12 @@ export const tr: Texts = {
   makingStems: 'Stem dosyaları hazırlanıyor',
   stemsFailed: { title: 'Stem dosyaları hazırlanamadı', text: 'Tekrar dene.' },
 
+  rating: 'Bu şarkıyı beğendin mi?',
+  like: 'Evet',
+  dislike: 'Hayır',
+  ratingHint: 'Şarkının ayarlarıyla birlikte saklanır. Geri almak için yeniden bas.',
+  exportRatings: (count) => `Bütün oyları indir (${count})`,
+
   save: 'Şarkıyı kaydet',
   saving: 'Kaydediliyor',
   isSaved: 'Kaydedildi',

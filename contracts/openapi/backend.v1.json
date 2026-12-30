@@ -477,6 +477,108 @@
           }
         }
       }
+    },
+    "/api/v1/jobs/{id}/rating" : {
+      "put" : {
+        "tags" : [ "ratings" ],
+        "summary" : "Rate a completed song",
+        "description" : "Keeps the recipe of the song with it. Another rating replaces the first.",
+        "operationId" : "rate",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RatingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Rated"
+          },
+          "409" : {
+            "description" : "Not completed",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "ratings" ],
+        "summary" : "Take the rating of a song back",
+        "operationId" : "unrate",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/ratings" : {
+      "get" : {
+        "tags" : [ "ratings" ],
+        "summary" : "List the ratings, newest first",
+        "operationId" : "ratings",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Rating"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ratings/export" : {
+      "get" : {
+        "tags" : [ "ratings" ],
+        "summary" : "Download the ratings with the recipes of their songs",
+        "operationId" : "exportRatings",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RatingExport"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components" : {
@@ -852,6 +954,79 @@
           }
         },
         "required" : [ "code", "status" ]
+      },
+      "RatingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "liked" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "liked" ]
+      },
+      "Rating" : {
+        "type" : "object",
+        "properties" : {
+          "jobId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "liked" : {
+            "type" : "boolean"
+          },
+          "ratedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "styleId" : {
+            "type" : "string"
+          },
+          "bpm" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "length" : {
+            "type" : "string"
+          },
+          "seed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "modelVersion" : {
+            "type" : "string"
+          },
+          "layers" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Only the layers that are not on auto."
+          }
+        },
+        "required" : [ "bpm", "jobId", "key", "layers", "length", "liked", "modelVersion", "ratedAt", "seed", "styleId" ]
+      },
+      "RatingExport" : {
+        "type" : "object",
+        "properties" : {
+          "formatVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "exportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ratings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Rating"
+            }
+          }
+        },
+        "required" : [ "exportedAt", "formatVersion", "ratings" ]
       }
     }
   }
