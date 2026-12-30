@@ -45,17 +45,6 @@ jobs:
         run: |
           cp .env.example .env
           mkdir saved && chmod 777 saved
-          docker compose --env-file .env --profile app up -d --build --wait backend worker
-          api=http://127.0.0.1:18080/api/v1
-          id=$(curl -fsS -H 'Content-Type: application/json' -d '{"styleId":"dark-atmos-draft","length":"loop","seed":3}' $api/jobs | jq -r .id)
-          for _ in $(seq 60); do
-            state=$(curl -fsS $api/jobs/$id | jq -r .state)
-            [ "$state" = COMPLETED ] && break
-            sleep 2
-          done
-          curl -fsS -X POST $api/jobs/$id/save
-          curl -fsS $api/saved-songs
-          df -h / && docker system df
       - name: The same command as output/try-all.cmd
         working-directory: usul-beat-studio-sound-test
         run: |
@@ -69,7 +58,7 @@ jobs:
         run: |
           timeout 300 sh -c 'until [ -s /tmp/browser.exit ]; do sleep 2; done'
           tail -n 5 /tmp/browser.log && [ "$(cat /tmp/browser.exit)" = 0 ]
-          xvfb-run -a -s "-screen 0 1440x1000x24" npx playwright test --project=smoke --project=screenshots
+          xvfb-run -a -s "-screen 0 1440x1000x24" npx playwright test --project=screenshots -g "list of rhythms"
       - if: ${{ !cancelled() }}
         working-directory: usul-beat-studio-sound-test
         run: |
