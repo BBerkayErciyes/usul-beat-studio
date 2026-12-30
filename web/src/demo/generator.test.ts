@@ -32,13 +32,13 @@ const SONG = { midi: new Uint8Array(), wav: new Uint8Array(), loop: null, file: 
 
 test('a worker that dies fails its songs, and the next song gets a new one', async () => {
   const { generator, workers, asked } = setUp()
-  const lost = generator.make('one')
+  const lost = generator.make('one', () => {})
   await asked(2)
   workers[0].onerror!({ message: 'out of memory' })
   await expect(lost).rejects.toMatchObject({ code: 'OUT_OF_MEMORY' })
   expect(generator.state.phase).toBe('failed')
 
-  const next = generator.make('two')
+  const next = generator.make('two', () => {})
   await vi.waitFor(() => expect(workers).toHaveLength(2))
   await asked(2)
   workers[1].say({ type: 'made', id: 2, song: SONG })
@@ -47,13 +47,13 @@ test('a worker that dies fails its songs, and the next song gets a new one', asy
 
 test('Python without memory is started again, a refused song changes nothing', async () => {
   const { generator, workers, asked } = setUp()
-  const refused = generator.make('one')
+  const refused = generator.make('one', () => {})
   await asked(2)
   workers[0].say({ type: 'refused', id: 1, reason: 'ValueError: no' })
   await expect(refused).rejects.toMatchObject({ code: 'GENERATION_FAILED' })
   expect(workers[0].terminate).not.toHaveBeenCalled()
 
-  const full = generator.make('two')
+  const full = generator.make('two', () => {})
   await asked(3)
   workers[0].say({ type: 'refused', id: 2, reason: 'numpy._core._exceptions._ArrayMemoryError: Unable to allocate' })
   await expect(full).rejects.toMatchObject({ code: 'OUT_OF_MEMORY' })
