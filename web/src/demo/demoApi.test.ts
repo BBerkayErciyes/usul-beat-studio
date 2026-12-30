@@ -27,7 +27,11 @@ const SONG: MadeSong = {
 function setUp(store: BeatStore = memoryStore()) {
   URL.createObjectURL = () => 'blob:file'
   URL.revokeObjectURL = () => {}
-  const make = vi.fn(async (message: string) => (void message, SONG))
+  const make = vi.fn(async (message: string, onLoop: (loop: Uint8Array<ArrayBuffer>) => void) => {
+    void message
+    void onLoop
+    return SONG
+  })
   const api = demoApi({ data: async () => DATA, generator: { load: async () => {}, make }, store })
   return { api, make, store }
 }
@@ -48,6 +52,26 @@ describe('the demo', () => {
     expect(job.artifacts.map(({ type }) => type)).toEqual(['midi', 'wav', 'loop', 'metadata'])
     expect(new TextDecoder().decode(await api.loadFile(job, 'loop'))).toBe('loop')
     expect(JSON.parse(make.mock.calls[0][0]).payload).toMatchObject({ bpm: null, key: null, seed: 7 })
+  })
+
+  test('gives the loop while the song is still being rendered', async () => {
+    const { api, make } = setUp()
+    let finish = () => {}
+    make.mockImplementationOnce(async (_, onLoop) => {
+      onLoop(bytes('early'))
+      await new Promise<void>((resolve) => (finish = resolve))
+      return SONG
+    })
+    const job = await api.createJob({ styleId: 'dark', length: '2min' }, 'key')
+    expect(new TextDecoder().decode(await vi.waitFor(async () => {
+      expect((await api.getJob(job.id)).state).toBe('RENDERING')
+      return api.loadFile(job, 'loop')
+    }))).toBe('early')
+    expect((await api.getJob(job.id)).artifacts.map(({ type }) => type)).toEqual(['loop'])
+    finish()
+    const done = await finished(api, job)
+    expect(done.state).toBe('COMPLETED')
+    expect(done.artifacts.map(({ type }) => type)).toEqual(['midi', 'wav', 'loop', 'metadata'])
   })
 
   test('sends every layer, and remembers the chosen ones', async () => {

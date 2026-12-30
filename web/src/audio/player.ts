@@ -1,7 +1,24 @@
-/** The rate of the worker's WAV files. Without resampling a loop has exactly the length of the file. */
-export const SAMPLE_RATE = 44_100
+import { SAMPLE_RATE } from './rate.ts'
+import { amplitude, type Vocal } from './vocal.ts'
+
 const START_DELAY = 0.03
 const FADE = 0.01
+/** Beat and voice together, while they play. The export needs no room to spare. */
+const WITH_VOCAL = 0.5
+
+/** Safari has no outputLatency. */
+const latencyOf = (context: AudioContext) => context.outputLatency || context.baseLatency || 0
+
+export const channelsOf = (buffer: AudioBuffer) =>
+  Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel))
+
+function fadeOut(context: AudioContext, source: AudioBufferSourceNode, fade: GainNode): void {
+  const now = context.currentTime
+  fade.gain.cancelScheduledValues(now)
+  fade.gain.setValueAtTime(fade.gain.value, now)
+  fade.gain.linearRampToValueAtTime(0, now + FADE)
+  source.stop(now + FADE)
+}
 
 export class DecodeError extends Error {
   override name = 'DecodeError'
@@ -32,6 +49,8 @@ export class Player {
   #voice: Voice | undefined
   #decoded: { key: string; buffer: AudioBuffer } | undefined
   #state: PlayerState = 'stopped'
+  #vocal: { key: string; vocal: Vocal } | null = null
+  #sung: { source: AudioBufferSourceNode; fade: GainNode; level: GainNode } | undefined
   #key: string | null = null
   /** Changes with every play and stop, so that a slow decode notices that it is no longer wanted. */
   #turn = 0
@@ -92,7 +111,43 @@ export class Player {
   /** 0 to 1. Squared, because loudness does not follow the gain in a straight line. */
   setVolume(volume: number): void {
     this.#volume = volume
-    if (this.#context) this.#output?.gain.setTargetAtTime(volume ** 2, this.#context.currentTime, 0.01)
+    this.#applyVolume()
+  }
+
+  /** The voice that is heard over the file `key`. A change is heard at once. */
+  setVocal(key: string, vocal: Vocal | null): void {
+    const before = this.#vocal
+    this.#vocal = vocal && { key, vocal }
+    this.#applyVolume()
+    const onlyLevel =
+      vocal && before?.key === key && before.vocal.channels === vocal.channels && before.vocal.offset === vocal.offset
+    if (onlyLevel && this.#sung) {
+      this.#sung.level.gain.setTargetAtTime(amplitude(vocal.gainDb), this.#context!.currentTime, 0.01)
+    } else if (!onlyLevel) {
+      this.#hush()
+      this.#sing()
+    }
+  }
+
+  /** For a recording. Must follow a user action. */
+  async context(): Promise<AudioContext> {
+    const context = this.#open()
+    await context.resume()
+    return context
+  }
+
+  /** The samples of a file, for an export. */
+  async samples(key: string, data: ArrayBuffer): Promise<Float32Array[]> {
+    const buffer = await this.#decode(this.#open(), key, data)
+    return channelsOf(buffer)
+  }
+
+  /** Which second of the beat was heard at a time of the clock. Stays valid when the beat has ended. */
+  heard(): ((time: number) => number) | null {
+    const context = this.#context
+    const voice = this.#voice
+    if (!context || !voice) return null
+    return (time) => voice.offset + time - voice.startedAt - latencyOf(context)
   }
 
   /** The audible place as a fraction of the length, or null while nothing plays. */
@@ -100,9 +155,7 @@ export class Player {
     const context = this.#context
     const voice = this.#voice
     if (!context || !voice) return null
-    // Safari has no outputLatency.
-    const latency = context.outputLatency || context.baseLatency || 0
-    const seconds = voice.offset + Math.max(0, context.currentTime - latency - voice.startedAt)
+    const seconds = voice.offset + Math.max(0, context.currentTime - latencyOf(context) - voice.startedAt)
     return (voice.loop ? seconds % voice.duration : Math.min(seconds, voice.duration)) / voice.duration
   }
 
@@ -118,7 +171,7 @@ export class Player {
     if (!this.#context) {
       this.#context = this.#createContext()
       this.#output = this.#context.createGain()
-      this.#output.gain.value = this.#volume ** 2
+      this.#output.gain.value = this.#level()
       this.#output.connect(this.#context.destination)
     }
     return this.#context
@@ -150,23 +203,61 @@ export class Player {
     source.onended = () => {
       if (this.#voice?.source !== source) return
       this.#voice = undefined
+      this.#hush()
       this.#key = null
       this.#setState('stopped')
     }
     source.start(startedAt, offset)
     this.#voice = { source, fade, buffer, startedAt, offset, duration: buffer.duration, loop }
+    this.#sing()
     this.#setState('playing')
+  }
+
+  #level(): number {
+    return this.#volume ** 2 * (this.#vocal ? WITH_VOCAL : 1)
+  }
+
+  #applyVolume(): void {
+    if (this.#context) this.#output?.gain.setTargetAtTime(this.#level(), this.#context.currentTime, 0.01)
+  }
+
+  /** Starts the voice at its place, now or later, if it belongs to what plays. */
+  #sing(): void {
+    const context = this.#context
+    if (!context || !this.#voice || !this.#vocal || this.#vocal.key !== this.#key) return
+    const { channels, gainDb, offset } = this.#vocal.vocal
+    const now = Math.max(context.currentTime + FADE, this.#voice.startedAt)
+    // A loop goes around, and the voice goes on.
+    const into = this.#voice.offset + now - this.#voice.startedAt - offset
+    const buffer = context.createBuffer(channels.length, channels[0].length, SAMPLE_RATE)
+    if (into >= buffer.duration) return
+    channels.forEach((channel, index) => buffer.copyToChannel(channel, index))
+    const source = context.createBufferSource()
+    source.buffer = buffer
+    const fade = context.createGain()
+    const level = context.createGain()
+    level.gain.value = amplitude(gainDb)
+    source.connect(fade).connect(level).connect(this.#output!)
+    const at = now + Math.max(0, -into)
+    fade.gain.setValueAtTime(0, at)
+    fade.gain.linearRampToValueAtTime(1, at + FADE)
+    source.start(at, Math.max(0, into))
+    this.#sung = { source, fade, level }
+  }
+
+  #hush(): void {
+    if (!this.#context || !this.#sung) return
+    const { source, fade } = this.#sung
+    this.#sung = undefined
+    fadeOut(this.#context, source, fade)
   }
 
   #silence(): void {
     if (!this.#context || !this.#voice) return
     const { source, fade } = this.#voice
     this.#voice = undefined
-    const now = this.#context.currentTime
-    fade.gain.cancelScheduledValues(now)
-    fade.gain.setValueAtTime(fade.gain.value, now)
-    fade.gain.linearRampToValueAtTime(0, now + FADE)
-    source.stop(now + FADE)
+    fadeOut(this.#context, source, fade)
+    this.#hush()
   }
 
   #setState(state: PlayerState): void {

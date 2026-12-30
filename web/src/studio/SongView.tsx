@@ -8,6 +8,7 @@ import { failureOf, messageOf } from '../i18n/messages.ts'
 import { OFF, RHYTHM, type Form } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
 import { Progress } from './Progress.tsx'
+import { RateSong } from './RateSong.tsx'
 import { SaveSong } from './SaveSong.tsx'
 import { SongPlayer } from './SongPlayer.tsx'
 import styles from './SongView.module.css'
@@ -30,7 +31,7 @@ type Props = {
 export function SongView({ id, catalog, notice, onAgain, onReuse, formOf, busy, ...sound }: Props) {
   const t = useTexts()
   const retry = useRetry()
-  const { library } = useApi()
+  const { library, ratings } = useApi()
   const job = useJob(id)
 
   if (!job.data) {
@@ -81,6 +82,7 @@ export function SongView({ id, catalog, notice, onAgain, onReuse, formOf, busy, 
       {!isFinal(current) && <Progress job={current} connected={job.connected} />}
       {/* The same element before and after the end, so that a playing loop goes on. */}
       {current.artifacts.length > 0 && <SongPlayer job={current} {...sound} />}
+      {ratings && current.state === 'COMPLETED' && current.styleId && <RateSong job={current} ratings={ratings} />}
       {library && current.state === 'COMPLETED' && current.styleId && !current.filesDeleted && (
         <SaveSong job={current} library={library} />
       )}

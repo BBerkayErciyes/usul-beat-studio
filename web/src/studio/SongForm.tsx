@@ -2,7 +2,7 @@ import type { FormEvent } from 'react'
 import type { Length, Style } from '../api/beatApi.ts'
 import { KEYS, LIMITS } from '../api/limits.ts'
 import { useTexts } from '../i18n/language.ts'
-import { AUTO, chosenWith, invalidFields, offered, RHYTHM, type Form, type InvalidField } from '../song/form.ts'
+import { AUTO, chosenWith, FINISH, invalidFields, offered, POLISHED, RHYTHM, type Form, type InvalidField } from '../song/form.ts'
 import { LayerChoices } from './LayerChoices.tsx'
 import styles from './SongForm.module.css'
 
@@ -86,6 +86,23 @@ export function SongForm({ catalog, lengths, form, refused, busy, onChange, onSu
         </label>
         <p id="rhythm-hint" className={styles.hint}>
           {t.rhythmHint}
+        </p>
+      </div>
+
+      <div className={styles.finish}>
+        <label>
+          <input
+            type="checkbox"
+            checked={form.layers[FINISH] === POLISHED}
+            aria-describedby="finish-hint"
+            onChange={(event) =>
+              onChange({ ...form, layers: chosenWith(form.layers, FINISH, event.target.checked ? POLISHED : AUTO) })
+            }
+          />
+          {t.finish}
+        </label>
+        <p id="finish-hint" className={styles.hint}>
+          {t.finishHint}
         </p>
       </div>
 

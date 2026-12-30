@@ -11,8 +11,9 @@ harmony: { mode: varied }
 
 bass_range: [28, 39]
 
-# What Auto gives. Grooves that are close to one of these are played when they are chosen.
-auto: [cruise, slowride, lurk, half_time, triplets, double_clap, club, slow_motion, stop_and_go, swagger]
+# What Auto gives. Grooves that are close to one of these are played when they are chosen. The one that is here
+# twice took the place of a groove that was removed: so all other seeds stay as they are.
+auto: [cruise, slowride, lurk, half_time, triplets, double_clap, club, slow_motion, stop_and_go, half_time]
 # These seeds were heard and approved. They keep the material of that time.
 heard: { seeds: [1, 2, 3], grooves: [cruise, stomp, slowride, roll_out, lurk], palettes: 10 }
 
@@ -363,35 +364,6 @@ grooves:
       - [{ bar: 3, step: 4, steps: 8, tracks: [kick, snare, hats, percussion, "808"] }, { bar: 7, step: 0, steps: 8, tracks: [kick, hats] }]
       - [{ bar: 1, step: 12, steps: 4, tracks: [kick, snare, hats, percussion, "808"] }, { bar: 3, step: 12, steps: 4, tracks: [kick, snare, hats, percussion, "808"] }, { bar: 5, step: 12, steps: 4, tracks: [kick, snare, hats, percussion, "808"] }]
 
-  swagger: # Heavily swung with a snare that comes a step early.
-    <<: *fresh
-    form: aaba
-    kick_cells:
-      - [[0, 7, 10], [0, 3, 10]]
-      - [[0, 10, 15], [2, 7, 10]]
-    backbeat:
-      cell: [[4, 11], [4, 12]]
-      answer: [[4, 12], [3, 11]]
-      quiet: [[[7], [9, 15]]]
-      lanes: [snare, clap]
-    hat_pulses:
-      - [0, 3, 4, 7, 8, 11, 12, 15]
-      - [0, 2, 4, 6, 8, 10, 12, 14]
-    percussion: { lane: conga-low, cells: [[[3, 14], [6]], [[11], [3, 11]]] }
-    bass:
-      cells:
-        - [[0, 7], [3, 10]]
-        - [[0, 10], [2, 7]]
-      follow_chance: 0
-      between_chance: 0
-      max_steps: 4
-      min_steps: 2
-      pitches: { root: 0.75, octave: 0.2, step: 0.05 }
-      slide_at: []
-      slide_chance: 0
-      slide_to: { octave: 0.6, fifth: 0.4 }
-    swing: 0.32
-
 patches:
   808:
     burnt: { drive: 18.0, top_hz: 3800, decay: 0.45, sustain: 0.4, drop: 1.4 }
@@ -452,7 +424,8 @@ writing:
 
 # What a user can choose for each layer instead of what the seed gives. A choice changes no other layer.
 choices:
-  rhythm: [cruise, stomp, slowride, roll_out, lurk, half_time, triplets, double_clap, club, slow_motion, stop_and_go, swagger]
+  rhythm: [cruise, stomp, slowride, roll_out, lurk, half_time, triplets, double_clap, club, slow_motion, stop_and_go]
+  finish: [polished]
   kick: [kick-round, kick-deep, kick-punch, kick-long, kick-knock, kick-boom, kick-crunch, kick-slam, kick-heavy, kick-thud, kick-tight, kick-sub, kick-dirt, kick-rubber, kick-tape, kick-stomp]
   snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, snare-live, snare-crack, snare-wood, snare-bright, snare-snap, snare-ring, snare-dusty, snare-paper, rim-live, clap-1, clap-wide, clap-hands, clap-tight, clap-room, clap-tape]
   hats: [hat-short, hat-silk, hat-thin, hat-grain, hat-dark, hat-tick, hat-wash, hat-live, hat-stick, hat-pedal, hat-bright, hat-foil, hat-steel, hat-dust, hat-chip]

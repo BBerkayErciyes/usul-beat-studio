@@ -32,6 +32,7 @@ function setUp(decode: () => Promise<unknown> = async () => ({ duration: 10 })) 
     outputLatency: 0,
     destination: new Node(),
     createGain: () => new Node(),
+    createBuffer: (_: number, length: number) => ({ duration: length / 44_100, copyToChannel: () => {} }),
     createBufferSource: () => {
       const source = new Node()
       sources.push(source)
@@ -100,6 +101,50 @@ describe('player', () => {
     await playing
     expect(player.state).toBe('stopped')
     expect(sources).toHaveLength(0)
+  })
+
+  describe('a voice', () => {
+    const vocal = { name: 'v', channels: [new Float32Array(44_100 * 4)], gainDb: 0, offset: 2 }
+
+    test('starts with the beat, at its place, and stops with it', async () => {
+      const { player, sources } = setUp()
+      player.setVocal('song', vocal)
+      await player.play('song', SOUND, 0, false)
+      expect(sources).toHaveLength(2)
+      expect(sources[1].startedWith[0]).toBeCloseTo(2.03)
+      expect(sources[1].startedWith[1]).toBe(0)
+      player.stop()
+      expect(sources[1].stopped).toBe(true)
+    })
+
+    test('is joined in the middle after a jump, and moves with its start', async () => {
+      const { player, context, sources } = setUp()
+      player.setVocal('song', vocal)
+      await player.play('song', SOUND, 0.3, false)
+      expect(sources[1].startedWith[1]).toBeCloseTo(1)
+      context.currentTime = 1.03
+      player.setVocal('song', { ...vocal, offset: 3 })
+      expect(sources[1].stopped).toBe(true)
+      expect(sources[2].startedWith[1]).toBeCloseTo(1.01)
+      player.setVocal('song', { ...vocal, offset: 3, gainDb: -6 })
+      expect(sources).toHaveLength(3)
+    })
+
+    test('is not heard over another file', async () => {
+      const { player, sources } = setUp()
+      player.setVocal('song', vocal)
+      await player.play('other', SOUND, 0, false)
+      expect(sources).toHaveLength(1)
+    })
+
+    test('knows which second was heard, even afterwards', async () => {
+      const { player, context } = setUp()
+      await player.play('song', SOUND, 0.5, false)
+      const heard = player.heard()!
+      context.outputLatency = 0.1
+      player.stop()
+      expect(heard(1.03)).toBeCloseTo(5.9)
+    })
   })
 
   test('says so when the browser cannot read the file', async () => {

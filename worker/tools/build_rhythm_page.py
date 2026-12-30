@@ -47,7 +47,6 @@ STYLES = {
             "head_nod": "Kafa sallatan (eski)",
             "chopped_break": "Kesik break",
             "half_time": "Yarım tempo",
-            "triplets": "Üçlemeler",
             "one_drop": "One drop",
         },
     ),
@@ -59,7 +58,6 @@ STYLES = {
             "glide": "Süzülen (eski)",
             "double_time": "Çift tempo",
             "dembow": "Dembow",
-            "two_step": "Two step",
             "slow_motion": "Ağır çekim",
         },
     ),
@@ -72,7 +70,6 @@ STYLES = {
             "half_time": "Yarım tempo",
             "triplets": "Üçlemeler",
             "club": "Kulüp",
-            "swagger": "Salınan",
         },
     ),
     "dark-atmos": (
@@ -82,7 +79,6 @@ STYLES = {
         {
             "classic": "Klasik (eski)",
             "double_time": "Çift tempo",
-            "shuffle": "Shuffle",
             "displaced": "Yeri kayık trampet",
         },
     ),

@@ -1,0 +1,23 @@
+.rate {
+  display: grid;
+  gap: 6px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.thumb {
+  width: 18px;
+  height: 18px;
+  fill: currentcolor;
+  vertical-align: -3px;
+}
+
+.thumb[data-down='true'] {
+  transform: rotate(180deg);
+}
