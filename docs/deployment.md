@@ -3,10 +3,10 @@
 Prepared, not done. Nothing is published before the [release checklist](validation/release-checklist.md) is answered.
 
 **Host: Cloudflare Pages, free plan.** It is the only common free host considered here that both applies our `_headers` file,
-which the content security policy needs, and documents that it compresses `application/wasm`, without which the first beat would
-cost 15 MB instead of 9 MB. GitHub Pages cannot set headers and needs a paid plan for a private repository.
+which the content security policy needs, and documents that it compresses `application/wasm`, without which the first visit
+would cost 30 MB instead of 24 MB. GitHub Pages cannot set headers.
 
-Limits of the plan that matter: 25 MiB for one file (our largest is 9.6 MB), 20,000 files (we have about 30), 100 header
+Limits of the plan that matter: 25 MiB for one file (our largest is 14.3 MB), 20,000 files (we have about 30), 100 header
 rules (we have 5). Read in Cloudflare's documentation on 2026-12-28.
 
 ## Steps
@@ -25,9 +25,9 @@ These steps need an account and publish the demo. They are for the owner of the 
    - Make, play and download a loop and a 2 minute song. The console of the browser shows no error
 5. Turn off Web Analytics and every other script that the host could add. The page says nothing about tracking because there is
    none, and the security policy would block such a script.
-6. Replace the line "Live demo: TODO" in the [README](../README.md).
+6. Replace the line "Live demo" in the [README](../README.md).
 
-The page links to the repository. While that is private, visitors get a 404 there.
+The page links to the repository, which has to be public for that.
 
 ## Other hosts
 
