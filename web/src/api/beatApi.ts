@@ -54,7 +54,8 @@ export interface Ratings {
   list(signal?: AbortSignal): Promise<readonly Rating[]>
   /** null takes it back. */
   rate(jobId: string, liked: boolean | null): Promise<void>
-  exportUrl: string
+  /** Address of a file with all of them. */
+  exportUrl(ratings: readonly Rating[]): string
 }
 
 /** Songs that are kept until somebody deletes them. */
@@ -85,9 +86,12 @@ const FILES: Record<FileType, string> = {
 }
 
 /** The name of a downloaded file, the same that the backend gives it. */
-export function fileName(job: Job, type: FileType): string {
+export function fileName(
+  job: Pick<Job, 'usulId' | 'styleId' | 'bpm' | 'key' | 'seed' | 'length'> | SavedSong,
+  type: FileType,
+): string {
   // A beat of the earlier usul studio.
-  if (job.usulId) return `${job.usulId}-${job.bpm}-quarter-seed${job.seed}${FILES[type]}`
+  if ('usulId' in job && job.usulId) return `${job.usulId}-${job.bpm}-quarter-seed${job.seed}${FILES[type]}`
   const key = job.key?.replace('#', 'sharp')
   return `${job.styleId}-${job.bpm}bpm-${key}-seed${job.seed}-${job.length}${FILES[type]}`
 }

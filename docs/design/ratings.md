@@ -24,8 +24,8 @@ be rated.
 | `GET /api/v1/ratings` | all, newest first |
 | `GET /api/v1/ratings/export` | the same as a file, `ratings.json`, with a format version |
 
-The page has two buttons under the player and a link to the export as soon as there is a rating. The static demo has no backend and
-shows neither.
+The page has two buttons under the player and a link to the export as soon as there is a rating. The static demo keeps the
+ratings in the storage of the browser and exports the same form (`web/src/demo/keep.ts`).
 
 ## 3. For a later model
 

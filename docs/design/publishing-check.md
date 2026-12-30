@@ -13,7 +13,7 @@ uses the page like a person.
 | Styles | all 7 |
 | Settings | length (loop, 2 minutes), rhythm, tempo, key, seed, every layer |
 | Files | song WAV, loop WAV, MIDI |
-| Not included | 3 and 4 minute songs, stems, saved songs: they need more memory or the backend |
+| Not included | 3 and 4 minute songs and stems: they need more memory. Saved songs and ratings were added on 2026-12-30, in the storage of the browser |
 | First visit | the form at once, the generator after 4 seconds from a local server |
 | Download of the first visit | 24 MB compressed: 14.3 MB sounds and generator, 9.6 MB Python and numpy. Kept by the browser afterwards |
 | A loop | 5 to 11 seconds |

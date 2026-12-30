@@ -4,6 +4,7 @@ import type { Song } from '../editor/song.ts'
 import { memoryStore, type BeatStore } from './beatStore.ts'
 import { demoApi } from './demoApi.ts'
 import type { DemoData } from './demoData.ts'
+import type { SavedStore } from './keep.ts'
 import { GeneratorError, type OnLoop } from './generator.ts'
 import type { MadeSong } from './protocol.ts'
 
@@ -33,7 +34,7 @@ function setUp(store: BeatStore = memoryStore()) {
     void onLoop
     return SONG
   })
-  const api = demoApi({ data: async () => DATA, generator: { load: async () => {}, make }, store })
+  const api = demoApi({ data: async () => DATA, generator: { load: async () => {}, make }, store, saved: {} as SavedStore })
   return { api, make, store }
 }
 
