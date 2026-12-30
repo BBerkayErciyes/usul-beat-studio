@@ -1,7 +1,7 @@
 // Measures one song in one browser, see docs/validation/editor-playback.md. Needs `npm run engine` and `npm run build:measure`.
 //   node measure/run.mjs --browser chromium --case CASE.json --out DIRECTORY
 // CASE.json is {name, payload, everyPart}. Writes case.json, times.json and the samples for worker/tools/compare_playback.py.
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
@@ -38,16 +38,27 @@ const address = `http://127.0.0.1:${server.address().port}/`
 
 /** Bytes of a process and all that it has started, with shared pages counted once. Linux only. */
 function memory(pid) {
-  let children = ''
-  let sum = 0
-  try {
-    for (const line of readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8').split('\n')) if (line.startsWith('Pss:')) sum = 1024 * parseInt(line.slice(4))
-    children = readFileSync(`/proc/${pid}/task/${pid}/children`, 'utf8')
-  } catch {
-    return sum // It has just ended.
+  const parents = new Map()
+  for (const each of readdirSync('/proc').filter((name) => /^\d+$/.test(name))) {
+    // The name of the program stands in brackets and can have spaces.
+    const stat = attempt(() => readFileSync(`/proc/${each}/stat`, 'utf8'))
+    if (stat) parents.set(Number(each), Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]))
   }
-  for (const child of children.trim().split(' ').filter(Boolean)) sum += memory(child)
+  const isOurs = (each) => each === pid || (parents.has(each) && isOurs(parents.get(each)))
+  let sum = 0
+  for (const each of [...parents.keys()].filter(isOurs)) {
+    const rollup = attempt(() => readFileSync(`/proc/${each}/smaps_rollup`, 'utf8'))
+    sum += 1024 * Number(rollup?.match(/^Pss:\s+(\d+)/m)?.[1] ?? 0)
+  }
   return sum
+}
+/** A process can end at any moment. */
+function attempt(read) {
+  try {
+    return read()
+  } catch {
+    return undefined
+  }
 }
 
 /** A new browser with the page, and the highest memory that the page added to it. */
@@ -62,17 +73,12 @@ async function withPage(use) {
   await new Promise((done) => setTimeout(done, 2000))
   const pid = started.process().pid
   const empty = memory(pid)
-  let [peak, isWatching] = [0, true]
-  const timer = setInterval(() => isWatching && (peak = Math.max(peak, memory(pid) - empty)), 250)
+  let peak = 0
+  const timer = setInterval(() => (peak = Math.max(peak, memory(pid) - empty)), 250)
   try {
     await page.goto(address)
     await page.click('button')
-    const result = await use(page, async (measured) => {
-      isWatching = false
-      const result = await measured()
-      isWatching = true
-      return result
-    })
+    const result = await use(page)
     return { ...result, memory: Math.round(peak / 1e6) }
   } finally {
     clearInterval(timer)
@@ -87,24 +93,27 @@ say(`${name} in ${values.browser}`)
 const present = await withPage((page) => call(page, 'present', payload))
 say(`present editor ${JSON.stringify(present)}`)
 
-const times = await withPage(async (page, unwatched) => {
-  const opening = await call(page, 'open', payload)
-  say(`opened ${JSON.stringify(opening)}`)
-  const others = everyPart ? Array.from({ length: opening.parts }, (_, index) => index).filter((index) => index !== opening.hook) : []
-  const parts = []
-  const kept = []
-  for (const index of [opening.hook, ...others]) {
-    const shown = index === opening.hook ? undefined : await call(page, 'show', index)
-    const edits = await call(page, 'edit', index, everyPart ? 1 : 3)
-    // Copies of all buffers, only for the comparison.
-    const saved = await unwatched(() => call(page, 'keep', index, index === opening.hook))
-    parts.push({ index, shown, edits, played: saved.played, mixer: saved.mixer })
-    kept.push(saved)
-    say(`part ${index}: ${edits.length} edits, mixer ${saved.mixer.toFixed(3)}, played ${saved.played?.toFixed(1)}`)
-  }
-  writeFileSync(join(out, 'case.json'), JSON.stringify({ name, payload, song: await call(page, 'song'), parts: kept }))
-  return { opening, parts }
-})
+/** Opens the song and edits its parts. `keep` makes copies of all buffers, which would count as memory of the page. */
+const edited = (keep) =>
+  withPage(async (page) => {
+    const opening = await call(page, 'open', payload)
+    say(`opened ${JSON.stringify(opening)}`)
+    const others = everyPart ? Array.from({ length: opening.parts }, (_, index) => index).filter((index) => index !== opening.hook) : []
+    const parts = []
+    for (const index of [opening.hook, ...others]) {
+      const shown = index === opening.hook ? undefined : await call(page, 'show', index)
+      const edits = await call(page, 'edit', index, everyPart ? 1 : 3)
+      parts.push({ index, shown, edits, kept: keep && (await call(page, 'keep', index, index === opening.hook)) })
+      say(`part ${index}: ${edits.length} edits`)
+    }
+    return { opening, parts, song: await call(page, 'song') }
+  })
+const times = await edited(false)
+say(`highest memory ${times.memory} MB`)
+const { song, parts } = await edited(true)
+writeFileSync(join(out, 'case.json'), JSON.stringify({ name, payload, song, parts: parts.map(({ kept }) => kept) }))
+delete times.song
+times.mixer = parts.map(({ kept }) => ({ index: kept.index, mixer: kept.mixer, played: kept.played }))
 writeFileSync(join(out, 'times.json'), JSON.stringify({ case: name, browser: values.browser, present, ...times }))
-say(`done, highest memory ${times.memory} MB`)
+say('done')
 server.close()
