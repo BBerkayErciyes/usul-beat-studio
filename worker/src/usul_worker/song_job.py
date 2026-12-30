@@ -3,7 +3,7 @@
 import hashlib
 import json
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -128,17 +128,11 @@ class SongMaker:
         return beat.bpm, KEYS[beat.tonic]
 
 
-def make_song(
-    request: SongRequest, style: Style, on_loop: Callable[[bytes, int, str], object] | None = None
-) -> SongFiles:
-    """In this process, without keeping anything. `on_loop` gets the loop, the tempo and the key
-    before a song is rendered."""
+def make_song(request: SongRequest, style: Style) -> SongFiles:
+    """In this process, without keeping anything."""
     check(request, style)
     maker = SongMaker(OneBench())
-    loop = maker.loop(request, style)
-    if on_loop and request.length != "loop":
-        on_loop(loop, *maker.tempo_and_key(request, style))
-    return maker.song(request, style, loop)
+    return maker.song(request, style, maker.loop(request, style))
 
 
 def _write_stems(path: Path, stems) -> list[str]:
