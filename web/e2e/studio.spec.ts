@@ -108,7 +108,10 @@ test('says what to do when the layers that are left are silent', async ({ page }
     await page.getByRole('combobox', { name: layer, exact: true }).selectOption('off')
   }
   await page.getByRole('button', { name: 'Make song' }).click()
-  await expect(page.getByRole('alert')).toContainText('turn one on again', { timeout: 60_000 })
+  await expect(page.getByRole('alert')).toContainText('put them back on auto', { timeout: 60_000 })
+  await page.getByRole('button', { name: 'Try again with all layers on auto' }).click()
+  await expect(page.getByRole('alert')).toBeHidden()
+  await expect(page.getByText('Layers all on auto')).toBeVisible()
 })
 
 test('makes a full song, and switches between it and its loop', async ({ page }) => {
