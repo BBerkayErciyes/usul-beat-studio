@@ -26,7 +26,8 @@ LAYERS = (
 )
 AUTO, OFF = "auto", "off"
 RHYTHM = "rhythm"  # Which groove plays. Unlike a layer it is decided before the song is written.
-CHOICES = (RHYTHM, *LAYERS)
+FINISH, POLISHED = "finish", "polished"  # How it is mixed. It has nothing to do with the notes.
+CHOICES = (RHYTHM, FINISH, *LAYERS)
 
 # The tracks of a layer. The track of the motifs is the melody, whatever it is called.
 _TRACKS = {
@@ -109,7 +110,11 @@ def song_with(
     if rhythm != AUTO and rhythm not in style.grooves:
         raise ValueError(f"this style has no rhythm {rhythm}")
     song = compose(style, seed, length, bpm=bpm, tonic=tonic, rhythm="" if rhythm == AUTO else rhythm)
-    return with_choices(song, style, {name: sound for name, sound in chosen.items() if name != RHYTHM})
+    if chosen.get(FINISH, AUTO) not in (AUTO, *style.choices.get(FINISH, ())):
+        raise ValueError(f"this style has no mix {chosen[FINISH]}")
+    return with_choices(
+        song, style, {name: sound for name, sound in chosen.items() if name in LAYERS or name not in CHOICES}
+    )
 
 
 def with_choices(song: Song, style: Style, chosen: Mapping[str, str]) -> Song:

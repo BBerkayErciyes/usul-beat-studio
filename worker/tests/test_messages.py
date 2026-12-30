@@ -19,7 +19,7 @@ JOB = "3f0c2b7e-6d0f-4c7a-9b53-0f6f0f1c2a11"
 
 
 def examples(kind):
-    return sorted((CONTRACTS / "examples" / "beat.job.requested.v7" / kind).glob("*.json"))
+    return sorted((CONTRACTS / "examples" / "beat.job.requested.v8" / kind).glob("*.json"))
 
 
 @pytest.mark.parametrize("path", examples("valid"), ids=lambda path: path.stem)

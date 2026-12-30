@@ -493,6 +493,7 @@
       "additionalProperties": false,
       "required": [
         "rhythm",
+        "finish",
         "kick",
         "snare",
         "hats",
@@ -514,6 +515,12 @@
             "type": "string",
             "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
           }
+        },
+        "finish": {
+          "description": "The mixes besides the plain one. It cannot be off.",
+          "const": [
+            "polished"
+          ]
         },
         "kick": {
           "type": "array",
