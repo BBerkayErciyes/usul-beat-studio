@@ -32,7 +32,8 @@ Transformations", ICML 2019.
 
 ## Static demo
 
-These files are part of the build in `web/dist-demo`.
+These files are part of the build in `web/dist-demo`. The web container of the full system has the same ones under `/engine/`,
+with their license texts, for the editor.
 
 | Work | Version | License |
 | --- | --- | --- |

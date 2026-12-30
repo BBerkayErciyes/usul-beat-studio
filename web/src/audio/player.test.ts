@@ -59,6 +59,33 @@ function setUp(decode: () => Promise<unknown> = async () => ({ duration: 10 })) 
 const SOUND = new ArrayBuffer(4)
 
 describe('player', () => {
+  const samples = (seconds: number) => [new Float32Array(seconds * 44_100), new Float32Array(seconds * 44_100)]
+
+  test('a changed loop goes on where the old one is', async () => {
+    const { player, context, sources } = setUp()
+    await player.playLoop('part', samples(4))
+    expect(sources[0].startedWith).toEqual([0.03, 0])
+    context.currentTime = 5.03
+    await player.playLoop('part', samples(4))
+    expect(sources[0].stopped).toBe(true)
+    expect(sources[1].startedWith[0]).toBeCloseTo(5.06)
+    expect(sources[1].startedWith[1]).toBeCloseTo(1.03)
+    expect(player.state).toBe('playing')
+    expect(player.position()).toBeCloseTo(1.03 / 4)
+
+    await player.playLoop('another part', samples(2))
+    expect(sources[2].startedWith[1]).toBe(0)
+  })
+
+  test('a hit sounds over a loop and does not stop it', async () => {
+    const { player, sources } = setUp()
+    await player.playLoop('part', samples(4))
+    player.hit(samples(1))
+    expect(sources[1].startedWith).toEqual([])
+    expect(sources[0].stopped).toBe(false)
+    expect(player.key).toBe('part')
+  })
+
   test('a loop goes around, a song ends', async () => {
     const { player, context, sources } = setUp()
     await player.play('loop', SOUND, 0, true)

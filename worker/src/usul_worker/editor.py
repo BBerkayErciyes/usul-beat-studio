@@ -1,0 +1,209 @@
+"""What the page needs from the engine while a person edits a song: its notes, and the sound of a part.
+
+Runs in the browser, next to usul_worker.browser. The kick is ducked into many tracks, and that is a part of
+their rendered pieces. For a song it stays so, sample for sample. The preview takes the ducking out of the
+pieces and applies it last, so that a new kick costs one piece and not six.
+"""
+
+import json
+from collections import OrderedDict
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import replace
+from functools import cached_property
+from typing import Any
+
+import numpy as np
+
+from usul_worker.beat import edited
+from usul_worker.beat.arrange import Part, Song
+from usul_worker.beat.choice import AUTO, FINISH, POLISHED, song_with
+from usul_worker.beat.rap import roll_notes
+from usul_worker.beat.song import BAR, Note
+from usul_worker.beat.style import Style
+from usul_worker.beat.writing import SCALES, written_for
+from usul_worker.engine import dsp, layers, mix, synth
+from usul_worker.pieces import DUCKED_BY, Load, Piece, frames
+from usul_worker.song_job import KEYS
+from usul_worker.song_render import (
+    HEADROOM_DB,
+    MASTER_LUFS,
+    _bus,
+    _loudness,
+    _PartWork,
+    _piece,
+    _pieces_of,
+    _wrapped,
+    gains_of,
+)
+
+KEPT = 200_000_000  # Bytes of pieces. An edit replaces one or two, and an undo wants the old ones back.
+SILENT = 1e-3  # Of a single sound, where it is cut off.
+
+
+class _OpenStudio(layers.Studio):
+    """Notes the ducking under the kick instead of applying it."""
+
+    def __init__(self, studio: layers.Studio) -> None:
+        super().__init__(studio.loop, 0, rooms=(studio.hall, studio.room))
+        self.ducking: list[dict[str, float]] = []
+
+    def ducked(
+        self, stem: np.ndarray, track: str, depth_db: float, release: float, hold: float = 0.035
+    ) -> np.ndarray:
+        if track != "kick":
+            return super().ducked(stem, track, depth_db, release, hold)
+        self.ducking.append({"depth_db": depth_db, "hold": hold, "release": release})
+        return stem
+
+
+class Preview:
+    """A bench whose pieces can still change their ducking. They sound like those of a song."""
+
+    def __init__(self) -> None:
+        self._made: OrderedDict[str, tuple[np.ndarray, list[dict[str, float]]]] = OrderedDict()
+
+    def load(self, piece: Piece) -> np.ndarray:
+        ducks = DUCKED_BY.get(piece.track) == "kick"
+        plain = replace(piece, ducked_by=()) if ducks else piece
+        if plain.key not in self._made:
+            studio: list[_OpenStudio] = []
+
+            def opened(of: layers.Studio) -> layers.Studio:
+                studio.append(_OpenStudio(of))
+                return studio[0]
+
+            self._made[plain.key] = (plain.render(opened), studio[0].ducking)
+            while len(self._made) > 1 and sum(audio.nbytes for audio, _ in self._made.values()) > KEPT:
+                self._made.popitem(last=False)
+        self._made.move_to_end(plain.key)
+        audio, ducking = self._made[plain.key]
+        starts = [synth.span(note, piece.per_tick)[0] for note in piece.ducked_by]
+        if ducks and starts:
+            for shape in ducking:
+                audio = audio * dsp.duck(len(audio), starts, **shape)[:, None]
+        return audio
+
+    def prepare(self, pieces: Iterable[Piece]) -> None:
+        for piece in pieces:
+            self.load(piece)
+
+    def each(self, function: Callable[[Load, Any], Any], items: Iterable[Any]) -> list[Any]:
+        return [function(self.load, item) for item in items]
+
+
+class Editor:
+    """One open song."""
+
+    def __init__(self, style: Style, payload: Mapping[str, Any]) -> None:
+        """`payload` is that of a request, with the tempo and key of the finished song."""
+        self._style, self._payload = style, payload
+        self._polished = payload["layers"].get(FINISH) == POLISHED
+        self._preview = Preview()
+        self._gains: dict[tuple[bool, str], float] = {}
+
+    @cached_property
+    def generated(self) -> dict:
+        """What the seed and the choices give."""
+        payload = self._payload
+
+        def song(length: str) -> Song:
+            chosen = {layer: sound for layer, sound in payload["layers"].items() if sound != AUTO}
+            tonic = KEYS.index(payload["key"])
+            return song_with(self._style, payload["seed"], length, chosen, bpm=payload["bpm"], tonic=tonic)
+
+        length = payload["length"]
+        return edited.write(self._style, song(length), None if length == "loop" else song("loop"))
+
+    @cached_property
+    def _opened(self) -> edited.Edited:
+        data = self._payload.get("song") or self.generated
+        return edited.read(data, self._style.id, self._payload["seed"])
+
+    def open(self) -> str:
+        """The notes as they are now and as they were generated, and what can be added to them."""
+        beat = self._opened.song.beat
+        return json.dumps(
+            {
+                "song": self._opened.data,
+                "generated": self.generated,
+                "scale": sorted((beat.tonic + step) % 12 for step in SCALES[beat.mode]),
+                "rolls": self._rolls(),
+            }
+        )
+
+    def _rolls(self) -> list[list[list[float]]]:
+        """Each as (tick, length, velocity, tune) from its first step. Those of all grooves of the style."""
+        rolls = dict.fromkeys(
+            roll for groove in self._style.grooves.values() for roll in groove.rolls if roll.steps <= 4
+        )
+        return [
+            [[note.tick, note.length, note.velocity, note.tune] for note in roll_notes(0, 0, roll)]
+            for roll in sorted(rolls, key=lambda roll: (roll.steps, -roll.every, roll.velocity, roll.tune))
+        ]
+
+    def gains(self) -> str:
+        """Of every track of the song and of its loop, as it was opened. An edit is saved with them."""
+        songs = (self._opened.song, self._opened.loop)
+        measured = [None if each is None else gains_of(self._style, each, self._preview) for each in songs]
+        return json.dumps(
+            [None if of is None else {"main": of[False], "switch": of[True]} for of in measured]
+        )
+
+    def part(self, data: str, index: int) -> bytes:
+        """A part of the song `data` as a loop: interleaved stereo, 32 bit floats, not mastered."""
+        song = edited.read(json.loads(data), self._style.id, self._payload["seed"]).song
+        audio = self._mixed(song, index) * self._drive
+        return mix._soft_clip(audio).astype("<f4").tobytes()
+
+    @cached_property
+    def _drive(self) -> float:
+        """Brings the hook, as it was opened, near the loudness that the master gives it."""
+        song = self._opened.song
+        hook = next(number for number, part in enumerate(song.parts) if part.name == "hook")
+        return dsp.db(MASTER_LUFS + HEADROOM_DB / 2 - mix.measured(self._mixed(song, hook)))
+
+    def _mixed(self, song: Song, index: int) -> np.ndarray:
+        style = written_for(self._style, song.beat.seed)
+        part = song.parts[index]
+        # What leads out of a part makes no sense in a loop.
+        entry = replace(part.entry, end=())
+        pieces = _pieces_of(style, song, part)
+        per_tick = song.flat().seconds_per_tick
+        gains = {track: self._gain(part.section.other_groove, track, song) for track in pieces}
+        work = _PartWork(part.section, entry, pieces, gains, per_tick, False, self._polished)
+        return _wrapped(_bus(self._preview.load, work), frames(part.section.bars, per_tick))
+
+    def _gain(self, other: bool, track: str, song: Song) -> float:
+        """The one of the song as it was opened. Only a track that it did not have follows its notes."""
+        if track in (given := (self._opened.song.gains or {}).get(other, {})):
+            return given[track]
+        if (other, track) not in self._gains:
+            opened = self._measured(self._opened.song, other, track)
+            if opened is None:
+                return self._measured(song, other, track) or 0.0
+            self._gains[other, track] = opened
+        return self._gains[other, track]
+
+    def _measured(self, song: Song, other: bool, track: str) -> float | None:
+        """As in a song: from the hook or the switch, or the first part that has the track."""
+        having = [p for p in song.parts if p.section.other_groove == other and track in p.tracks]
+        if not having:
+            return None
+        part = min(having, key=lambda each: each.name not in ("hook", "switch"))
+        style = written_for(self._style, song.beat.seed)
+        level = _loudness(self._preview.load, _pieces_of(style, song, part)[track])
+        return dsp.db(style.level_of(part.beat.groove, part.beat.colour, track) - level)
+
+    def sound(self, index: int, track: str, lane: str, pitch: int) -> bytes:
+        """One hit or one note of the 808, for a key that is pressed. The form is that of part()."""
+        song = self._opened.song
+        part: Part = song.parts[index]
+        style = written_for(self._style, song.beat.seed)
+        note = Note(0, BAR if pitch else 1, pitch, 110, lane)
+        hall = style.hall_of(part.beat.colour)
+        piece = _piece(track, style, part.beat, song.pad, {track: (note,)}, 1, hall, tail=1)
+        audio = piece.render() * self._gain(part.section.other_groove, track, song) * self._drive
+        loud = np.flatnonzero(np.abs(audio).max(axis=1) > SILENT)
+        audio = audio[: loud[-1] + 1] if len(loud) else audio[:1]
+        audio = audio * dsp.ramps(len(audio), 0, 0.01)[:, None]
+        return mix._soft_clip(audio).astype("<f4").tobytes()

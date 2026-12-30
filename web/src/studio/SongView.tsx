@@ -1,16 +1,18 @@
-import type { ReactNode } from 'react'
-import { isFinal, type Job, type Style } from '../api/beatApi.ts'
+import { useState, type ReactNode } from 'react'
+import { isFinal, type Job, type SongEditing, type Style } from '../api/beatApi.ts'
 import { useApi } from '../api/context.ts'
-import { useJob, useRetry, useSongInfo } from '../api/queries.ts'
+import { useJob, useMakeEdit, useRetry, useSongInfo } from '../api/queries.ts'
 import type { Player } from '../audio/player.ts'
+import { SongEditor } from '../editor/SongEditor.tsx'
 import { useTexts } from '../i18n/language.ts'
 import { failureOf, messageOf } from '../i18n/messages.ts'
 import { OFF, RHYTHM, wasSilenced, type Form } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
+import { openBeat } from './place.ts'
 import { Progress } from './Progress.tsx'
 import { RateSong } from './RateSong.tsx'
 import { SaveSong } from './SaveSong.tsx'
-import { SongPlayer } from './SongPlayer.tsx'
+import { SongPlayer, Volume } from './SongPlayer.tsx'
 import styles from './SongView.module.css'
 
 type Props = {
@@ -31,8 +33,9 @@ type Props = {
 export function SongView({ id, catalog, notice, onAgain, onReuse, formOf, busy, ...sound }: Props) {
   const t = useTexts()
   const retry = useRetry()
-  const { library, ratings } = useApi()
+  const { editor, library, ratings } = useApi()
   const job = useJob(id)
+  const [isEditing, setEditing] = useState(false)
 
   if (!job.data) {
     return (
@@ -65,25 +68,51 @@ export function SongView({ id, catalog, notice, onAgain, onReuse, formOf, busy, 
       {notice}
       {failure ? (
         <Notice message={failure}>
-          {current.styleId && (
-            <button type="button" className="button" disabled={busy} onClick={() => onAgain(current, failure.sameSeed)}>
-              {wasSilenced(current) ? t.againOnAuto : t.tryAgain}
-            </button>
+          {current.parentId && editor ? (
+            <EditAgain id={id} from={current.parentId} editor={editor} text={t.tryAgain} />
+          ) : (
+            current.styleId && (
+              <button type="button" className="button" disabled={busy} onClick={() => onAgain(current, failure.sameSeed)}>
+                {wasSilenced(current) ? t.againOnAuto : t.tryAgain}
+              </button>
+            )
           )}
         </Notice>
       ) : null}
       {current.filesDeleted && (
         <Notice message={t.filesDeleted}>
-          <button type="button" className="button" disabled={busy} onClick={() => onAgain(current, true)}>
-            {t.makeAgain}
-          </button>
+          {current.parentId && editor ? (
+            <EditAgain id={id} from={id} editor={editor} text={t.makeAgain} />
+          ) : (
+            <button type="button" className="button" disabled={busy} onClick={() => onAgain(current, true)}>
+              {t.makeAgain}
+            </button>
+          )}
         </Notice>
       )}
       {!isFinal(current) && <Progress job={current} connected={job.connected} />}
       {/* The same element before and after the end, so that a playing loop goes on. */}
-      {current.artifacts.length > 0 && <SongPlayer job={current} {...sound} />}
-      {ratings && current.state === 'COMPLETED' && current.styleId && <RateSong job={current} ratings={ratings} />}
-      {library && current.state === 'COMPLETED' && current.styleId && !current.filesDeleted && (
+      {current.artifacts.length > 0 && !isEditing && <SongPlayer job={current} {...sound} />}
+      {editor && isEditing && (
+        <SongEditor
+          job={current}
+          editing={editor}
+          player={sound.player}
+          volume={<Volume volume={sound.volume} onVolume={sound.onVolume} />}
+          onClose={() => setEditing(false)}
+          onSaved={openBeat}
+        />
+      )}
+      {editor && !isEditing && current.state === 'COMPLETED' && current.styleId && (
+        <div>
+          <button type="button" className="button" onClick={() => setEditing(true)}>
+            {t.edit}
+          </button>
+          <p className="small-print">{t.editHint}</p>
+        </div>
+      )}
+      {ratings && !isEditing && current.state === 'COMPLETED' && current.styleId && !current.parentId && <RateSong job={current} ratings={ratings} />}
+      {library && !isEditing && current.state === 'COMPLETED' && current.styleId && !current.filesDeleted && (
         <SaveSong job={current} library={library} />
       )}
       {form && (
@@ -94,6 +123,25 @@ export function SongView({ id, catalog, notice, onAgain, onReuse, formOf, busy, 
         </p>
       )}
     </section>
+  )
+}
+
+/** Makes the files of an edited song again, or tries once more. Its settings would give the song before the edit. */
+function EditAgain({ id, from, editor, text }: { id: string; from: string; editor: SongEditing; text: string }) {
+  const t = useTexts()
+  const make = useMakeEdit(editor, openBeat)
+  return (
+    <>
+      <button
+        type="button"
+        className="button"
+        disabled={make.isPending}
+        onClick={() => make.mutate({ id: from, song: () => editor.loadNotes(id), key: crypto.randomUUID() })}
+      >
+        {text}
+      </button>
+      {make.error && <Notice message={messageOf(make.error, t)} />}
+    </>
   )
 }
 
@@ -115,6 +163,7 @@ function FactList({ job, mode }: { job: Job; mode?: string }) {
     key,
     `${t.seed.toLocaleLowerCase()} ${job.seed}`,
     job.length && t.lengths[job.length],
+    job.parentId && t.edited,
   ].filter(Boolean)
   const layers = Object.entries(job.layers).map(
     ([layer, sound]) =>

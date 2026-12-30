@@ -28,6 +28,7 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 @Service
 class JobService {
@@ -75,24 +76,56 @@ class JobService {
     if (earlier.isPresent()) {
       return earlier.get();
     }
-    checkLimit();
+    long used = seed != null ? seed : random.nextLong(CreateJobRequest.MAX_SEED + 1);
+    return add(null, song, used, null, idempotencyKey, hash);
+  }
 
-    Job job =
-        Job.queued(
-            UUID.randomUUID(),
-            song,
-            seed != null ? seed : random.nextLong(CreateJobRequest.MAX_SEED + 1),
-            properties.modelVersion(),
-            now());
+  /**
+   * Makes a new song from the notes of another one. The other song stays as it is. Its files are
+   * not needed, so they can be gone.
+   */
+  @Transactional
+  public Job createEdit(UUID parentId, JsonNode notes, String idempotencyKey) {
+    Job parent = get(parentId);
+    if (parent.state() != JobState.COMPLETED || parent.song() == null) {
+      throw ApiException.notCompleted();
+    }
+    SongRules.check(notes, parent.song());
+    String hash = hash("edit|" + parentId + "|" + notes);
+    var earlier = lockAndFindEarlier(idempotencyKey, hash);
+    if (earlier.isPresent()) {
+      return earlier.get();
+    }
+    return add(parentId, parent.song(), parent.seed(), notes, idempotencyKey, hash);
+  }
+
+  private Job add(
+      UUID parentId,
+      SongSettings song,
+      long seed,
+      JsonNode notes,
+      String idempotencyKey,
+      String hash) {
+    checkLimit();
+    Job job = Job.queued(UUID.randomUUID(), parentId, song, seed, properties.modelVersion(), now());
     jobs.insert(job, idempotencyKey, hash);
-    outbox.add(request(job));
+    if (notes != null) {
+      jobs.insertSong(job.id(), notes);
+    }
+    outbox.add(request(job, notes));
     try (var ignored = MDC.putCloseable("jobId", job.id().toString())) {
-      LOG.info("Job created: {}, seed {}", song, job.seed());
+      LOG.info("Job created: {}, seed {}, edited from {}", song, job.seed(), parentId);
     }
     return job;
   }
 
-  private SongRequest request(Job job) {
+  /** The notes of an edited song. */
+  JsonNode song(UUID id) {
+    get(id);
+    return jobs.findSong(id).orElseThrow(ApiException::notEdited);
+  }
+
+  private SongRequest request(Job job, JsonNode notes) {
     SongSettings song = job.song();
     Map<String, String> layers = new LinkedHashMap<>();
     for (Style.Layer layer : styles.find(song.styleId()).orElseThrow().layers()) {
@@ -106,7 +139,8 @@ class JobService {
         song.length().value(),
         job.seed(),
         job.modelVersion(),
-        layers);
+        layers,
+        notes);
   }
 
   /** Asking again while they are made, or when they exist, changes nothing. */
@@ -121,7 +155,7 @@ class JobService {
     }
     Job asked = job.withStems(StemsState.MAKING, null, now());
     jobs.update(asked);
-    outbox.addStems(request(asked));
+    outbox.addStems(request(asked, jobs.findSong(id).orElse(null)));
     return asked;
   }
 
@@ -149,7 +183,8 @@ class JobService {
             song.length().value(),
             job.seed(),
             job.modelVersion(),
-            song.layers()),
+            song.layers(),
+            jobs.findSong(id).orElse(null)),
         files);
     return job;
   }

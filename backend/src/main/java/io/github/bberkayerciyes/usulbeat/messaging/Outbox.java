@@ -26,13 +26,17 @@ public class Outbox {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void add(SongRequest request) {
-    add(request, MessageTypes.REQUESTED);
+    add(request, request.song() == null ? MessageTypes.REQUESTED : MessageTypes.RENDER_REQUESTED);
   }
 
   /** Asks for the stems of a song that exists. */
   @Transactional(propagation = Propagation.MANDATORY)
   public void addStems(SongRequest request) {
-    add(request, MessageTypes.STEMS_REQUESTED);
+    add(
+        request,
+        request.song() == null
+            ? MessageTypes.STEMS_REQUESTED
+            : MessageTypes.EDITED_STEMS_REQUESTED);
   }
 
   private void add(SongRequest request, String type) {
@@ -45,6 +49,9 @@ public class Outbox {
     payload.put("seed", request.seed());
     payload.put("modelVersion", request.modelVersion());
     payload.put("layers", request.layers());
+    if (request.song() != null) {
+      payload.put("song", request.song());
+    }
     add(request.jobId(), type, payload);
   }
 

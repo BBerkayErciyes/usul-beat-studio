@@ -1,6 +1,6 @@
 # Editor for drums and 808
 
-A design, nothing is built. It replaces the part "Editor" of [rap-beat-maker.md](rap-beat-maker.md) for drums and 808, written after the
+Built on 2026-12-30, not heard yet. What was decided and what differs from this design is in section 8. It replaces the part "Editor" of [rap-beat-maker.md](rap-beat-maker.md) for drums and 808, written after the
 song model, the rhythms and the studio exist. Chords and melodies come later. The editor of the usul studio (tag `usul-studio-v1`,
 [design](phase-4b-editing.md)) is the source for undo, leaving with changes, and keyboard handling.
 
@@ -141,8 +141,35 @@ Each step is useful alone.
 
 The largest risk is step 3: Python in the browser on a phone. If it is too slow there, the editor is offered on computers only.
 
-## 8. Questions for Berkay
+## 8. Decisions
 
-1. Is "every hook" the right default, or "this part"?
-2. If the kick cannot be made fast (section 5): is it acceptable that the other tracks follow 1 to 4 seconds later?
-3. Is clicking or playing more important? It decides whether step 6 comes before step 5.
+The three questions of the design were answered with its own recommendation, because Berkay was away. Each can be changed.
+
+| Question | Chosen | Why |
+| --- | --- | --- |
+| Is "every hook" the right default, or "this part"? | This part, decided by Berkay on 2026-12-30 after trying it | A change stays where it was made. "All parts named Hook" is one click away: there only bars that were equal get it, and the page names the parts that stay different |
+| May other tracks follow a new kick seconds later? | They do not have to: option b, in the preview only | The ducking is applied while the preview is mixed. The renderer of songs is untouched, so no approved test had to change |
+| Clicking or playing first? | Clicking | It works with every device and is exact. Both are built, so the question decided only the order |
+
+Built differently from the design:
+
+- **Ticks.** Every whole tick inside a part is allowed, not a grid of 10. Swing and late drums put hits at other places.
+- **`edited` is not stored.** The page compares with the generated song, so the list can never be wrong.
+- **Gains only when something changed.** A song without a change is saved without them and measured as always, so the promise
+  "same bytes" does not depend on two computers that round alike.
+- **Leaving.** The usul studio asked before it closed with changes. Here they stay in the page until it is closed, also while
+  another song is open, and only closing the page asks.
+- **Percussion** has a row for each instrument that the song uses, not one row for all.
+- **The loop next to a song** follows its first hook.
+- **After an edit the rhythm field** makes a song from settings as before. The edited song is another one and stays, so nothing is
+  overwritten and nothing has to be asked.
+- **A song from an earlier version** cannot be edited: this version would write other notes for its seed.
+
+Measured with a boom bap loop in Chromium on a laptop: the song is open after 6 s and heard after 20 s. A change of the kick is
+heard after 0.9 s, a hat after 0.9 s, a velocity after 0.4 s. "Make a new song" takes 3 s until it is sent.
+
+## 9. Still open
+
+- Nobody but a script has used it. Does it feel right, and is 20 s until the first sound acceptable?
+- Phones: the layout fits, but the memory of a real phone was not tested.
+- Safari may play a key later than Chromium. The delay setting is for that.

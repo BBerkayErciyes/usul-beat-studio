@@ -7,8 +7,9 @@ import {
   type QueryKey,
 } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import type { Song } from '../editor/song.ts'
 import { parseSongFile } from '../song/songFile.ts'
-import { isFinal, type Job, type Ratings, type SongLibrary, type SongRequest } from './beatApi.ts'
+import { isFinal, type Job, type Ratings, type SongEditing, type SongLibrary, type SongRequest } from './beatApi.ts'
 import { useApi } from './context.ts'
 import { isTemporary } from './errors.ts'
 
@@ -121,6 +122,20 @@ export function useCreateSong(onCreated: (id: string) => void) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: ({ request, key }: { request: SongRequest; key: string }) => api.createJob(request, key),
+    onSuccess: (job) => {
+      store(client, job)
+      void client.invalidateQueries({ queryKey: JOBS })
+      onCreated(job.id)
+    },
+  })
+}
+
+/** Makes a song from edited notes. */
+export function useMakeEdit(editor: SongEditing, onCreated: (id: string) => void) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, song, key }: { id: string; song: Song | (() => Promise<Song>); key: string }) =>
+      Promise.resolve(typeof song === 'function' ? song() : song).then((notes) => editor.makeEdit(id, notes, key)),
     onSuccess: (job) => {
       store(client, job)
       void client.invalidateQueries({ queryKey: JOBS })
