@@ -1169,7 +1169,8 @@
           }
         },
         "required" : [ "song" ]
-      }
+      },
+      "JsonNode" : { }
     }
   }
 }
