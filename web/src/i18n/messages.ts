@@ -22,6 +22,7 @@ const SAME_SEED_CAN_WORK = new Set([
   'INTERNAL_ERROR',
   'INVALID_REQUEST',
   'MESSAGE_REJECTED',
+  'OUT_OF_MEMORY',
 ])
 
 /** What a person reads about a failed job, and whether the next try should use the same seed. */
