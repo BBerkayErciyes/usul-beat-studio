@@ -1,10 +1,14 @@
 # Starts the full system over the data of the version before, as on a computer that has run it already, tries every
-# feature once and takes the pictures of the README. Runs only for a push to the branch start-check.
+# feature once and takes the pictures of the README. Runs only when somebody starts it:
+# gh workflow run first-start.yml -f before=v1.0
 name: First start
 
 on:
-  push:
-    branches: [start-check]
+  workflow_dispatch:
+    inputs:
+      before:
+        description: Tag or branch of the version before
+        default: rap-approved-4
 
 permissions:
   contents: read
@@ -22,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ inputs.before }}
           path: usul-beat-studio
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,7 +60,7 @@ jobs:
           curl -fsS -X POST $api/jobs/$id/save
           curl -fsS $api/saved-songs
           df -h / && docker system df
-      - name: The same command as output/try-all.cmd
+      - name: The new version, over the data of the one before
         working-directory: usul-beat-studio-sound-test
         run: |
           time docker compose --env-file ../usul-beat-studio/.env --profile app up -d --build --wait
