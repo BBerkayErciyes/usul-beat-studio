@@ -1,6 +1,8 @@
 # A full editor for songs
 
-A design of 2026-12-30, nothing of it is built. It continues [editor.md](editor.md), whose editor for drums and 808 exists in
+A design of 2026-12-30. **Phase 0 was built and measured on the same day, and it misses three of its limits: memory, the delay in parts with a moving filter, and
+loudness. So nothing after it is built, and the editor keeps its present method.** Numbers and reasons: [editor-playback.md](../validation/editor-playback.md).
+The text below is the design as it was before. It continues [editor.md](editor.md), whose editor for drums and 808 exists in
 [pull request 26](https://github.com/BBerkayErciyes/usul-beat-studio/pull/26). Numbers marked *measured* come from the engine of this
 repository, section 3 says how. Sources are in section 13.
 
