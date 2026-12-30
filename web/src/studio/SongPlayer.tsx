@@ -5,6 +5,7 @@ import { useMakeStems, useRetry, useSongInfo, useSound } from '../api/queries.ts
 import type { Player } from '../audio/player.ts'
 import { useTexts } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
+import { Lyrics } from '../lyrics/Lyrics.tsx'
 import { clockTime, sectionKind, type SongInfo } from '../song/songFile.ts'
 import { Notice } from './Notice.tsx'
 import { PlayButton } from './PlayButton.tsx'
@@ -137,6 +138,8 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
           }}
         />
       )}
+
+      {job.styleId && info && <Lyrics key={job.id} job={job} info={info} />}
 
       <div>
         <h2 className={styles.heading}>{t.download}</h2>

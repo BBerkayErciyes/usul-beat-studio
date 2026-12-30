@@ -117,6 +117,50 @@ test('puts a voice over a beat, keeps it, and records one', async ({ page }) => 
   expect(sent).toEqual([])
 })
 
+test('counts syllables and rhymes of a text, and keeps it', async ({ page }) => {
+  test.setTimeout(RENDER * 2)
+  const sent: string[] = []
+  page.on('request', (request) => request.method() !== 'GET' && sent.push(request.url()))
+  await page.goto('./')
+  await length(page, 'Loop').click()
+  await page.getByRole('textbox', { name: 'Seed' }).fill('5')
+  await page.getByRole('button', { name: 'Make song' }).click()
+  await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
+
+  await page.getByRole('heading', { name: 'Lyrics' }).click()
+  const text = page.getByRole('textbox', { name: 'Hook at 0:00' })
+  await text.fill('sokaklar karanlık\nbiz bunu yarattık')
+  const bars = page.getByRole('list', { name: 'Bars of Hook at 0:00' }).getByRole('listitem')
+  await expect(bars).toHaveCount(8)
+  await expect(bars.nth(0)).toContainText('6 syllables')
+  await expect(bars.nth(1)).toContainText('strong rhyme of 3 syllables with bar 1')
+  // The space key writes, and does not play.
+  await text.press('End')
+  await text.press('Space')
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible()
+  // Each line stands beside what is said about it. In one step, because the page can still be scrolling.
+  const off = await text.evaluate((area) => {
+    const style = getComputedStyle(area)
+    const top = area.getBoundingClientRect().top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop)
+    return [...area.nextElementSibling!.children].map(
+      (row, index) => row.getBoundingClientRect().top - top - index * parseFloat(style.lineHeight),
+    )
+  })
+  expect(Math.max(...off.map(Math.abs))).toBeLessThan(1)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download text' }).click()])
+  expect(file.suggestedFilename()).toMatch(/seed5-loop-lyrics\.txt$/)
+  expect(await readFile(await file.path(), 'utf8')).toContain('sokaklar karanlık\nbiz bunu yarattık')
+
+  await page.reload()
+  await expect(page.getByRole('textbox', { name: 'Hook at 0:00' })).toHaveValue(/yarattık/, { timeout: RENDER })
+  expect(sent).toEqual([])
+})
+
 test('edits the drums and the 808 of a loop, and makes a new song of it', async ({ page }) => {
   test.setTimeout(RENDER * 4)
   await page.goto('./')
