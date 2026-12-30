@@ -149,7 +149,7 @@ The three questions of the design were answered with its own recommendation, bec
 
 | Question | Chosen | Why |
 | --- | --- | --- |
-| Is "every hook" the right default, or "this part"? | Every hook | Who changes a kick wants to hear it in the whole song. Only bars that were equal get it, the page names the parts that stay different, and one click changes to "only this part" |
+| Is "every hook" the right default, or "this part"? | This part, decided by Berkay on 2026-12-30 after trying it | A change stays where it was made. "All parts named Hook" is one click away: there only bars that were equal get it, and the page names the parts that stay different |
 | May other tracks follow a new kick seconds later? | They do not have to: option b, in the preview only | The ducking is applied while the preview is mixed. The renderer of songs is untouched, so no approved test had to change |
 | Clicking or playing first? | Clicking | It works with every device and is exact. Both are built, so the question decided only the order |
 

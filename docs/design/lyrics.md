@@ -1,6 +1,6 @@
 # Turkish rap lyrics for a beat
 
-A design, nothing is built and nothing was tried. Facts about other products were read on 2026-12-30, sources are in section 9.
+Step 1 of section 8 is built: counting and comparing, without a model. The rest is a design. Facts about other products were read on 2026-12-30, sources are in section 9.
 
 ## 1. What it is for
 
@@ -158,9 +158,23 @@ Tests for steps 1 and 3 need no model: words with a known count, pairs with a kn
 
 The recipe of a song does not change, and a text never changes the beat.
 
+**Step 1 as built** (`web/src/lyrics`, 2026-12-30). It works in the studio and in the demo, and sends nothing.
+
+- One text field for each part of the song, one line for each bar, so that writing, pasting and undo work as in any editor. Intro and outro
+  have none. A line after the last bar is named, not cut
+- The text belongs to style, seed and length. Another tempo or other sounds keep it, and an edited song shows it too. It is in the storage of
+  the browser and can be downloaded
+- An ending is only cut off when both words have it: *karanlık / yarattık* stays level 3, *gidiyorum / biliyorum* is judged as
+  *gid / bil*. Participles such as *-an* are not on the list, because *duman* and *zaman* would lose their rhyme. *da*, *mi* and the like count as
+  a part of the word before
+- Not countable: digits, signs, words without a vowel, words in capitals, and words with q, w or x. A foreign word in Turkish letters
+  is counted by its vowels, which can be wrong
+- Not built: half time or groove as a reason for another range, and short lines where the beat pauses. The song file does not say
+  where that is
+
 **Questions for Berkay**
 
-- Is step 1 useful without suggestions? It decides whether anything is built
+- Is step 1 useful without suggestions? It decides whether step 2 follows
 - May a topic leave the computer at all? If not, only the local way is left
 - Swearing is a part of the genre. Allow it, as a choice that is off at first? Proposed: yes, and never hate against groups
 - Who judges the flow? The numbers in section 3 need somebody who raps
