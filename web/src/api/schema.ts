@@ -496,6 +496,7 @@ export interface components {
             /** @description The whole song with every note, in the form of beat.render.requested.v4. */
             song: unknown;
         };
+        JsonNode: unknown;
     };
     responses: never;
     parameters: never;
