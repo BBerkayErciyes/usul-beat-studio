@@ -304,36 +304,6 @@ grooves:
       slide_chance: 0.6
       slide_to: { octave: 0.6, fifth: 0.4 }
 
-  shuffle: # Swung sixteenths, a dragging 808 between the kicks.
-    <<: *fresh
-    form: abac
-    kick_cells:
-      - [[0, 7], [0, 10, 15]]
-      - [[0, 3, 10], [7, 10]]
-      - [[0, 11], [3, 8, 11]]
-    backbeat:
-      cell: [[4, 12], [4, 12]]
-      answer: [[4, 12], [4, 11, 12]]
-      quiet: [[[7, 9], [15]], [[15], [7, 9]]]
-      lanes: [snare]
-    hat_pulses:
-      - [0, 3, 4, 7, 8, 11, 12, 15]
-      - [0, 2, 4, 6, 8, 10, 12, 14]
-    percussion: { lane: snap, cells: [[[], [7]], [[3], [3]]] }
-    bass:
-      cells:
-        - [[0, 7, 11], [3, 10]]
-        - [[0, 3], [0, 7, 14]]
-      follow_chance: 0
-      between_chance: 0
-      max_steps: 5
-      min_steps: 2
-      pitches: { root: 0.75, fifth: 0.12, octave: 0.13 }
-      slide_at: []
-      slide_chance: 0
-      slide_to: { octave: 0.6, fifth: 0.4 }
-    swing: 0.3
-
   dembow: # A snare on three and six over an even kick.
     <<: *fresh
     form: aaba
@@ -463,7 +433,7 @@ pads: [pad-warm, pad-choir]
 
 # What a user can choose for each layer instead of what the seed gives. A choice changes no other layer.
 choices:
-  rhythm: [classic, bounce, void, triplet, drill, drive, double_time, slow_motion, shuffle, dembow, displaced, stop_and_go, broken_beat]
+  rhythm: [classic, bounce, void, triplet, drill, drive, double_time, slow_motion, dembow, displaced, stop_and_go, broken_beat]
   kick: [kick-round, kick-deep, kick-punch, kick-long, kick-knock, kick-boom, kick-crunch, kick-slam, kick-heavy, kick-thud, kick-tight, kick-sub, kick-dirt, kick-rubber, kick-tape, kick-stomp]
   snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, snare-live, snare-crack, snare-wood, snare-bright, snare-snap, snare-ring, snare-dusty, snare-paper, rim-live, clap-1, clap-wide, clap-hands, clap-tight, clap-room, clap-tape]
   hats: [hat-short, hat-silk, hat-thin, hat-grain, hat-dark, hat-tick, hat-wash, hat-live, hat-stick, hat-pedal, hat-bright, hat-foil, hat-steel, hat-dust, hat-chip]

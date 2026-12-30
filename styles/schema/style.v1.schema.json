@@ -956,10 +956,9 @@
       }
     },
     "auto": {
-      "description": "The grooves that seeds are given. Without it: all.",
+      "description": "The grooves that seeds are given. A groove that is here twice is given twice as often. Without it: all.",
       "type": "array",
       "minItems": 3,
-      "uniqueItems": true,
       "items": {
         "type": "string"
       }
