@@ -3,13 +3,13 @@
 import hashlib
 import json
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from usul_worker.beat.arrange import LENGTHS, Song
-from usul_worker.beat.choice import AUTO, CHOICES, FINISH, POLISHED, song_with
+from usul_worker.beat.choice import AUTO, CHOICES, FINISH, POLISHED, NothingToPlay, song_with
 from usul_worker.beat.edited import Edited, EditError, read
 from usul_worker.beat.song import BAR
 from usul_worker.beat.style import Style
@@ -73,6 +73,8 @@ def _composed(request: SongRequest, style: Style, length: str) -> Song:
         return _edited(request, request.edited, style, length)
     try:
         return song_with(style, request.seed, length, request.layers, bpm=request.bpm, tonic=request.tonic)
+    except NothingToPlay:
+        raise
     except ValueError as error:
         raise RequestError(str(error)) from error
 
@@ -156,16 +158,11 @@ class SongMaker:
         return beat.bpm, KEYS[beat.tonic]
 
 
-def make_song(
-    request: SongRequest, style: Style, on_loop: Callable[[bytes], object] | None = None
-) -> SongFiles:
-    """In this process, without keeping anything. `on_loop` gets the loop before a song is rendered."""
+def make_song(request: SongRequest, style: Style) -> SongFiles:
+    """In this process, without keeping anything."""
     check(request, style)
     maker = SongMaker(OneBench())
-    loop = maker.loop(request, style)
-    if on_loop and request.length != "loop":
-        on_loop(loop)
-    return maker.song(request, style, loop)
+    return maker.song(request, style, maker.loop(request, style))
 
 
 def _write_stems(path: Path, stems) -> list[str]:

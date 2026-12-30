@@ -1,6 +1,6 @@
 # Mix and master: the finished mix
 
-An option, off by default. Without it a song is what it was, sample for sample. Nobody has heard it yet.
+The default for new songs since 2026-12-30, when Berkay had heard it. Without it a song is what it was, sample for sample.
 
 ## 1. What was measured
 
@@ -33,11 +33,12 @@ Everything is decided by the hook and then stays the same in the whole song, so 
 ## 3. Where it is
 
 - `engine/finish.py`. The steps 1 and 2 are also in the stems. The steps 3 and 4 belong to the whole mix and are not.
-- The choice is called `finish`: `auto` is today's mix, `polished` the new one. It travels with the layers, like the rhythm, so nothing
+- The choice is called `finish`: `auto` is the plain mix, `polished` the finished one. It travels with the layers, like the rhythm, so nothing
   new is stored in the database. It cannot be `off`.
 - New versions of the messages: `beat.job.requested.v8`, `beat.stems.requested.v3`, `beat.file.v8`. The model version stays `song-v3`,
   because no song without the option changes.
-- The form has a checkbox. A finished song can be made again with it: the seed and all other choices stay.
+- The form has a checkbox, which is on for a new song. The default is in the form only: a request, a saved song or a recipe that does
+  not name `finish` means the plain mix, as before, and "Use these settings" keeps it. A finished song can be made again with it: the seed and all other choices stay.
 
 ## 4. Checks
 

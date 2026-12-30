@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from usul_worker import metrics
+from usul_worker.beat.choice import NothingToPlay
 from usul_worker.beat.style import Style
 from usul_worker.messages import (
     Event,
@@ -102,6 +103,8 @@ class JobProcessor:
             check(request, style)
         except RequestError as error:
             raise JobError("INVALID_REQUEST", str(error)) from error
+        except NothingToPlay as error:  # Depends on the seed, so the backend cannot know it.
+            raise JobError("GENERATION_FAILED", str(error)) from error
         except (OSError, MemoryError) as error:
             raise JobError("INTERNAL_ERROR", "system error while generating", transient=True) from error
         except Exception as error:

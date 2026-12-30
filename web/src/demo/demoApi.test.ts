@@ -4,7 +4,7 @@ import type { Song } from '../editor/song.ts'
 import { memoryStore, type BeatStore } from './beatStore.ts'
 import { demoApi } from './demoApi.ts'
 import type { DemoData } from './demoData.ts'
-import { GeneratorError } from './generator.ts'
+import { GeneratorError, type OnLoop } from './generator.ts'
 import type { MadeSong } from './protocol.ts'
 
 const DATA: DemoData = {
@@ -28,7 +28,7 @@ const SONG: MadeSong = {
 function setUp(store: BeatStore = memoryStore()) {
   URL.createObjectURL = () => 'blob:file'
   URL.revokeObjectURL = () => {}
-  const make = vi.fn(async (message: string, onLoop: (loop: Uint8Array<ArrayBuffer>) => void) => {
+  const make = vi.fn(async (message: string, onLoop: OnLoop) => {
     void message
     void onLoop
     return SONG
@@ -81,7 +81,7 @@ describe('the demo', () => {
     const { api, make } = setUp()
     let finish = () => {}
     make.mockImplementationOnce(async (_, onLoop) => {
-      onLoop(bytes('early'))
+      onLoop(bytes('early'), 144, 'F')
       await new Promise<void>((resolve) => (finish = resolve))
       return SONG
     })
@@ -90,7 +90,10 @@ describe('the demo', () => {
       expect((await api.getJob(job.id)).state).toBe('RENDERING')
       return api.loadFile(job, 'loop')
     }))).toBe('early')
-    expect((await api.getJob(job.id)).artifacts.map(({ type }) => type)).toEqual(['loop'])
+    const early = await api.getJob(job.id)
+    expect(early.artifacts.map(({ type }) => type)).toEqual(['loop'])
+    // A voice over the loop, and the names of the files, belong to this tempo and key.
+    expect(early).toMatchObject({ bpm: 144, key: 'F' })
     finish()
     const done = await finished(api, job)
     expect(done.state).toBe('COMPLETED')

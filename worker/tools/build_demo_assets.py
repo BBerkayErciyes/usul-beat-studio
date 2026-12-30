@@ -16,6 +16,7 @@ import usul_worker
 from usul_worker.beat.choice import CHOICES
 from usul_worker.engine.sounds import SOUNDS
 from usul_worker.song_job import SONG_VERSION
+from usul_worker.sound_pack import packed
 from usul_worker.style_file import OFFERED, load_style, style_data
 
 PACKAGE = Path(usul_worker.__file__).parent
@@ -23,6 +24,7 @@ PACKAGE = Path(usul_worker.__file__).parent
 MODULES = [
     "__init__.py",
     "browser.py",
+    "crew.py",
     "editor.py",
     "beat",
     "engine",
@@ -33,10 +35,13 @@ MODULES = [
     "song_job.py",
     "song_midi.py",
     "song_render.py",
+    "sound_pack.py",
     "wav.py",
 ]
 # numpy comes with Pyodide, see web/scripts/demo-assets.mjs.
 LIBRARIES = ["mido", "packaging"]
+# In the folder of the sounds, but no instrument plays them. A test checks this.
+UNUSED = ("glitch-1", "glitch-2", "glitch-3")
 
 
 def write_core(path: Path) -> None:
@@ -52,16 +57,20 @@ def write_core(path: Path) -> None:
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, file in sorted(sources.items()):
             _add(archive, name, file.read_bytes().replace(b"\r\n", b"\n"))
-        # Sounds go in as they are: the demo never gets a lower quality.
+        # Every bit of the sounds stays, see sound_pack.py: the demo never gets a lower quality.
         for file in sorted(SOUNDS.iterdir()):
-            _add(archive, f"sounds/{file.name}", file.read_bytes())
+            if file.stem in UNUSED:
+                continue
+            is_sound = file.suffix == ".wav"
+            name = f"{file.stem}.packed" if is_sound else file.name
+            _add(archive, f"sounds/{name}", packed(file.read_bytes()) if is_sound else file.read_bytes())
         _add(archive, "generator.json", json.dumps(generator_data()).encode())
 
 
 def _add(archive: zipfile.ZipFile, name: str, content: bytes) -> None:
     entry = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
     entry.compress_type = zipfile.ZIP_DEFLATED
-    archive.writestr(entry, content)
+    archive.writestr(entry, content, compresslevel=9)
 
 
 def generator_data() -> dict[str, Any]:
@@ -70,8 +79,8 @@ def generator_data() -> dict[str, Any]:
 
 
 def page_data() -> dict[str, Any]:
-    """What the page asks the backend for in the full system, in the same form."""
-    styles = [load_style(style_id) for style_id in OFFERED]
+    """What the page asks the backend for in the full system, in the same form and order."""
+    styles = [load_style(style_id) for style_id in sorted(OFFERED)]
     return {
         "modelVersion": SONG_VERSION,
         "styles": [

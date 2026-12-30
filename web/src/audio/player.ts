@@ -242,12 +242,13 @@ export class Player {
     }
     source.start(startedAt, offset)
     this.#voice = { source, fade, buffer, startedAt, offset, duration: buffer.duration, loop }
+    this.#applyVolume()
     this.#sing()
     this.#setState('playing')
   }
 
   #level(): number {
-    return this.#volume ** 2 * (this.#vocal ? WITH_VOCAL : 1)
+    return this.#volume ** 2 * (this.#vocal && this.#vocal.key === this.#key ? WITH_VOCAL : 1)
   }
 
   #applyVolume(): void {

@@ -28,7 +28,9 @@ test('@core makes a loop in the browser, plays it, and makes it again', async ({
   expect(first.subarray(0, 4).toString()).toBe('RIFF')
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
-  // Only the settings are kept, and the same ones give the same file.
+  // Only the settings are kept, and the same ones give the same file, also in a browser that has no processor for a
+  // second worker.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 1 }))
   await page.reload()
   await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
   expect((await wav(page)).equals(first)).toBe(true)
@@ -190,9 +192,14 @@ test('gives the loop of a song long before the song', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Song WAV' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Play' }).click()
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
+  // The tempo and key of the seed are known with the loop: its name and a voice over it depend on them.
+  await expect(loopLink(page)).toHaveAttribute('download', /^hard-weight-draft-\d+bpm-[A-G](sharp)?-seed\d+-2min-loop\.wav$/)
+  await page.locator('input[type=file]').setInputFiles({ name: 'verse.wav', mimeType: 'audio/wav', buffer: tone() })
+  await expect(page.getByText('verse.wav')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Song WAV' })).toBeVisible({ timeout: RENDER })
-  // The loop that was started goes on.
+  // The loop that was started goes on, with its voice.
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await expect(page.getByText('verse.wav')).toBeVisible()
 })
 
 test('offers loops and songs of two minutes', async ({ page }) => {

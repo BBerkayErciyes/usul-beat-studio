@@ -39,6 +39,8 @@ export function Vocals({ job, sound, sections, player, onRecording }: Props) {
   const [asking, setAsking] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
   const recording = useRef<{ finish: () => void } | null>(null)
+  /** False once the page shows something else. */
+  const isHere = useRef(true)
   const { key } = sound
   const isOn = useSyncExternalStore(player.subscribe, () => player.key === key)
   const unsaved = useRef<{ timer: ReturnType<typeof setTimeout>; save: () => void } | null>(null)
@@ -67,13 +69,14 @@ export function Vocals({ job, sound, sections, player, onRecording }: Props) {
   useEffect(() => {
     if (!isOn) recording.current?.finish()
   }, [isOn])
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    isHere.current = true
+    return () => {
+      isHere.current = false
       recording.current?.finish()
       unsaved.current?.save()
-    },
-    [],
-  )
+    }
+  }, [])
 
   function keep(next: Vocal) {
     setVocal(next)
@@ -90,7 +93,11 @@ export function Vocals({ job, sound, sections, player, onRecording }: Props) {
   function add(name: string, channels: Parameters<typeof levelled>[0], offset: number) {
     const same = levelled(channels)
     if (!same) setProblem(t.vocalProblems.silent)
-    else keep({ name, channels: same, gainDb: 0, offset: Math.round(offset * 1000) / 1000 })
+    else {
+      keep({ name, channels: same, gainDb: 0, offset: Math.round(offset * 1000) / 1000 })
+      // A take cannot be sung again the same way, so it does not wait.
+      unsaved.current?.save()
+    }
   }
 
   function fail(error: unknown) {
@@ -100,20 +107,26 @@ export function Vocals({ job, sound, sections, player, onRecording }: Props) {
   async function start() {
     setProblem(null)
     setPhase('starting')
+    // From now on: the browser can ask for the microphone for a long time.
+    onRecording(true)
     player.stop()
+    const giveUp = () => {
+      onRecording(false)
+      setPhase('ready')
+    }
     try {
       const running = await record(await player.context())
       try {
-        await player.play(key, sound.data, from / secondsOfFile(sound.data), sound.loop)
+        if (isHere.current) await player.play(key, sound.data, from / secondsOfFile(sound.data), sound.loop)
       } catch (error) {
         running.cancel()
         throw error
       }
-      const heard = player.heard()
+      const heard = isHere.current ? player.heard() : null
       if (!heard) {
-        // Stopped while it was starting.
+        // Left or stopped while it was starting.
         running.cancel()
-        setPhase('ready')
+        giveUp()
         return
       }
       const limit = setTimeout(() => player.stop(), MAX_SECONDS * 1000)
@@ -130,10 +143,9 @@ export function Vocals({ job, sound, sections, player, onRecording }: Props) {
         },
       }
       setPhase('recording')
-      onRecording(true)
     } catch (error) {
       fail(error)
-      setPhase('ready')
+      giveUp()
     }
   }
 

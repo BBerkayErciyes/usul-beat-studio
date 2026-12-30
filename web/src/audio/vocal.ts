@@ -65,8 +65,8 @@ export function mixDown(beat: readonly Float32Array[], vocal: Vocal, loop: boole
     const result = new Float32Array(total)
     for (let at = 0; at < total; at += length) result.set(own, at)
     for (let i = Math.max(0, start); i < Math.min(end, total); i++) {
-      // Only an end that is cut needs the fade.
-      const fade = end > total ? Math.min(1, (total - i) / FADE) : 1
+      // Only where the voice is cut it needs a fade.
+      const fade = Math.min(1, start < 0 ? i / FADE : 1, end > total ? (total - i) / FADE : 1)
       result[i] += voice[i - start] * gain * fade
     }
     for (const sample of result) peak = Math.max(peak, Math.abs(sample))

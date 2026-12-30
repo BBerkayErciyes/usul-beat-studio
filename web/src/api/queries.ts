@@ -167,12 +167,18 @@ export function useSaveSong(library: SongLibrary) {
   })
 }
 
+/** Waits for the new list, but not to report a failure: the server that failed may not answer for a long time. */
+function askedAgain(client: QueryClient, queryKey: QueryKey, error: unknown): Promise<void> | undefined {
+  const asked = client.invalidateQueries({ queryKey })
+  return error ? undefined : asked
+}
+
 export function useDeleteSaved(library: SongLibrary) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => library.delete(id),
     // Also after a failure: the song can be gone already.
-    onSettled: () => client.invalidateQueries({ queryKey: SAVED }),
+    onSettled: (_, error) => askedAgain(client, SAVED, error),
   })
 }
 
@@ -190,7 +196,7 @@ export function useRate(ratings: Ratings) {
   return useMutation({
     mutationFn: ({ id, liked }: { id: string; liked: boolean | null }) => ratings.rate(id, liked),
     // The buttons show what is stored, also after a failure.
-    onSettled: () => client.invalidateQueries({ queryKey: RATINGS }),
+    onSettled: (_, error) => askedAgain(client, RATINGS, error),
   })
 }
 
