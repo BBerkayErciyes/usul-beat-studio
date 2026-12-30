@@ -104,7 +104,8 @@ public class SongLibrary {
         recipe.length(),
         recipe.seed(),
         recipe.modelVersion(),
-        new TreeMap<>(recipe.layers()));
+        new TreeMap<>(recipe.layers()),
+        recipe.song());
   }
 
   private static SavedFile copy(Source source, Path target) throws IOException {

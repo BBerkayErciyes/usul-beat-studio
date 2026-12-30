@@ -46,11 +46,14 @@ class RatingController {
       summary = "Rate a completed song",
       description = "Keeps the recipe of the song with it. Another rating replaces the first.")
   @ApiResponse(responseCode = "204", description = "Rated")
-  @ApiResponse(responseCode = "409", description = "Not completed")
+  @ApiResponse(responseCode = "409", description = "Not completed, or edited")
   void rate(@PathVariable UUID id, @Valid @RequestBody RatingRequest request) {
     Job job = jobs.get(id);
     if (job.state() != JobState.COMPLETED || job.song() == null) {
       throw ApiException.notCompleted();
+    }
+    if (job.isEdited()) {
+      throw ApiException.editedSong();
     }
     ratings.save(Rating.of(job, request.liked(), now()));
   }

@@ -47,7 +47,7 @@ class SongLibraryTest {
   }
 
   private static Recipe recipe(UUID job) {
-    return new Recipe(job, "dark-atmos-draft", 144, "F", "loop", 7, "song-v3", Map.of());
+    return new Recipe(job, "dark-atmos-draft", 144, "F", "loop", 7, "song-v3", Map.of(), null);
   }
 
   private static SongLibrary.Source source(String content) throws Exception {
