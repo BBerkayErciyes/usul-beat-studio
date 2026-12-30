@@ -18,6 +18,7 @@ usul-ml-train = "usul_ml.train:main"
 usul-ml-export = "usul_ml.export:main"
 usul-ml-evaluate = "usul_ml.evaluate:main"
 usul-ml-listening-set = "usul_ml.listening_set:main"
+usul-ml-rank = "usul_ml.ranking.main:main"
 
 [dependency-groups]
 dev = ["pytest==9.2.0", "ruff==0.17.8"]
