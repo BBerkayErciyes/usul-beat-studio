@@ -11,7 +11,7 @@ from pathlib import Path
 from usul_worker.beat.choice import AUTO
 from usul_worker.beat.style_data import parse_style
 from usul_worker.engine import sounds
-from usul_worker.song_job import KEYS, SONG_VERSION, SongRequest, make_song
+from usul_worker.song_job import KEYS, SONG_VERSION, SongRequest, edited_from, make_song
 
 
 class Generator:
@@ -43,6 +43,7 @@ class Generator:
             seed=payload["seed"],
             model_version=payload["modelVersion"],
             layers={layer: sound for layer, sound in payload["layers"].items() if sound != AUTO},
+            edited=edited_from(payload),
         )
         files = make_song(request, style, on_loop)
         return files.midi, files.wav, files.loop, files.metadata.decode(), files.bpm, files.key

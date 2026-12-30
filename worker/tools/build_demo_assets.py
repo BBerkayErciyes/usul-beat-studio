@@ -23,6 +23,7 @@ PACKAGE = Path(usul_worker.__file__).parent
 MODULES = [
     "__init__.py",
     "browser.py",
+    "editor.py",
     "beat",
     "engine",
     "filters.py",

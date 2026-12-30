@@ -99,9 +99,9 @@ class Piece:
             return layers.played(self.track, sound["instrument"])
         return LAYERS[self.track]
 
-    def render(self) -> np.ndarray:
-        """Frames x 2 with the tail, not yet at its level."""
-        studio = _studio(self._loop(), self.hall_seconds)
+    def render(self, opened: Callable[[Studio], Studio] = lambda studio: studio) -> np.ndarray:
+        """Frames x 2 with the tail, not yet at its level. `opened` is for the preview of the editor."""
+        studio = opened(_studio(self._loop(), self.hall_seconds))
         stem = self._layer()(studio)
         if self.track in ENDLESS:
             end = frames(self.bars, studio.per_tick)
