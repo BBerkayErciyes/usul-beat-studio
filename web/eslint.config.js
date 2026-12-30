@@ -6,7 +6,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig([
-  globalIgnores(['dist', 'dist-demo', 'dist-measure', '.demo-assets', '.engine-assets']),
+  globalIgnores(['dist', 'dist-demo', '.demo-assets', '.engine-assets']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

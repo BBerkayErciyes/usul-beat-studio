@@ -14,7 +14,6 @@
     "engine": "node scripts/python-assets.mjs",
     "build:demo": "node scripts/demo-assets.mjs && tsc -b && vite build --config vite.demo.config.ts",
     "serve:demo": "node scripts/serve-demo.mjs",
-    "build:measure": "tsc -b && vite build --config vite.measure.config.ts",
     "lint": "eslint . --max-warnings 0 && node scripts/api.mjs --check",
     "test": "vitest run",
     "test:e2e": "playwright test",

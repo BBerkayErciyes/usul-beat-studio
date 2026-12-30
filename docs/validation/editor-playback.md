@@ -43,8 +43,8 @@ Not covered: phones, "Finished mix", effects of a mixer, playing the whole song 
 ## Result
 
 Measured on 2026-12-30 on GitHub (4 processors, Linux), one browser on each machine: **the design misses three limits, so it does not go on.** The editor keeps
-the method of pull request 26, which is not changed. The parts that were built are in `web/src/editor/playback` and `worker/src/usul_worker/playback.py`, and
-nothing in the studio uses them.
+the method of pull request 26, which is not changed. The code was not merged. It is at commit `75485bc`
+of [pull request 32](https://github.com/BBerkayErciyes/usul-beat-studio/pull/32), and so is every file that this page names.
 
 An asterisk is a missed limit. WebKit is only reported.
 
@@ -92,4 +92,4 @@ the second, so L1 is only good against the present editor on the same machine.
 Two of the three have a known repair: new windows right after an edit (D1), and the level of the finished file, which exists when a song is opened (C4). Neither was built or
 measured. The memory has none yet: either less of it, or a decision that an editor may take about 1.5 GB for a long song. That decision is Berkay's.
 
-To measure: push to the branch `measure-playback` (`.github/workflows/playback.yml`).
+To measure: start from that commit and push it to the branch `measure-playback` (`.github/workflows/playback.yml`).
