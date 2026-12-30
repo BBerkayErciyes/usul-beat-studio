@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { DecodeError, Player } from './player.ts'
 
 class Node {
@@ -77,6 +77,20 @@ describe('player', () => {
     sources[0].onended!()
     expect(player.state).toBe('playing')
     expect(decodes()).toBe(1)
+  })
+
+  test('a slow file that is no longer wanted does not replace the one that plays', async () => {
+    const answers: ((buffer: unknown) => void)[] = []
+    const { player, sources } = setUp(() => new Promise((resolve) => answers.push(resolve)))
+    const slow = player.play('slow', SOUND, 0, false)
+    const wanted = player.play('wanted', SOUND, 0, false)
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    answers[1]({ duration: 10 })
+    await wanted
+    answers[0]({ duration: 99 })
+    await slow
+    player.seek(0.5)
+    expect(sources.at(-1)!.startedWith[1]).toBe(5)
   })
 
   test('a stop while the file is decoded stays a stop', async () => {

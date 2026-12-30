@@ -141,7 +141,7 @@ public class SongLibrary {
   }
 
   private Optional<Entry> find(UUID jobId) {
-    return all().stream().filter(entry -> entry.song().recipe().jobId().equals(jobId)).findFirst();
+    return all().stream().filter(entry -> jobId.equals(entry.song().recipe().jobId())).findFirst();
   }
 
   /** The id comes from a URL, so it must be the plain name of a folder. */
