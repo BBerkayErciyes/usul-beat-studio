@@ -1,6 +1,6 @@
 # Phase 7: rhythms that differ
 
-Planned on 2026-12-29 before building, built the same day. Nobody has heard the new rhythms yet. Written after the four styles of [phase 6](phase-6-variety-and-styles.md) had been heard
+Planned on 2026-12-29 before building, built the same day. Heard on 2026-12-30, see section 8. Written after the four styles of [phase 6](phase-6-variety-and-styles.md) had been heard
 (4 and 5 of 5) with one complaint: the rhythm sounds mostly the same in everything. What was heard has the tag
 `rap-approved-4`.
 
@@ -37,7 +37,7 @@ The 808 has its own cells in the new grooves: held, in the gaps of the kick, off
 grooves raise the hats and the percussion by some dB.
 
 Feels, as far as they suit the style: double time, half time, slow motion (one backbeat in two bars), swing, triplets, dembow,
-club, off the beat, stop and go. Each style has 7 or 8 new grooves, 45 in all.
+club, off the beat, stop and go. Each style has 6 to 8 new grooves, 41 in all.
 
 ## 3. Rhythm as a choice
 
@@ -99,3 +99,23 @@ Later hooks of a new groove keep the kick and change the 808, the fills and the 
 seconds for a loop and 44 to 49 for a song of two minutes on the same machine, with four processes.
 
 These numbers say that rhythms differ, not that they are good.
+
+## 8. Heard
+
+On 2026-12-30 everything was accepted except four grooves, which are gone: Shuffle (dark), Triplets (boom bap), Two step (melodic trap)
+and Swagger (phonk). The numbers above are from before that.
+
+The snare of Shuffle sounded off. Its snare lies on the grid. A swung kick lies beside it, less than a step away. Two
+step and Swagger had the same fault. Measured over 24 songs of each swung groove:
+
+| Groove | A kick within 95 ms of a loud snare, for each bar | Closest |
+| --- | --- | --- |
+| Shuffle | 0.40 | 37 ms |
+| Swagger | 0.22 | 52 ms |
+| Two step | 0.16 | 53 ms |
+| Lazy (boom bap) | 0.02 | 82 ms |
+| Roll out (phonk) | 0.01 | 52 ms |
+| The twelve other swung grooves | 0 | |
+
+A test keeps it so. Triplets of boom bap has no swing and does not have this fault. In Auto another groove of the same
+style took the place of each removed one, so only the seeds that had a removed groove give another song. `song-v3` was not released before, so it stays.

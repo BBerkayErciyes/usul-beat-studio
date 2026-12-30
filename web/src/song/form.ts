@@ -5,7 +5,7 @@ export const AUTO = 'auto'
 export const OFF = 'off'
 /** Which groove plays. It is sent as a layer, but has a field of its own and cannot be off. */
 export const RHYTHM = 'rhythm'
-/** The mix: plain on auto, or polished. The same is true for it. */
+/** The mix: polished, or the plain one on auto. The same is true for it. */
 export const FINISH = 'finish'
 export const POLISHED = 'polished'
 /** What is sent with the layers and is none. */
@@ -20,14 +20,11 @@ export type InvalidField = 'bpm' | 'seed'
 
 const FIRST_STYLE = 'dark-atmos-draft'
 
-export const initialForm = (styles: readonly Style[]): Form => ({
-  styleId: (styles.find(({ id }) => id === FIRST_STYLE) ?? styles[0]).id,
-  length: '2min',
-  bpm: '',
-  key: '',
-  seed: '',
-  layers: {},
-})
+/** A new song starts with the finished mix. A song that was made without it keeps the plain one, see formOf(). */
+export function initialForm(styles: readonly Style[]): Form {
+  const style = styles.find(({ id }) => id === FIRST_STYLE) ?? styles[0]
+  return { styleId: style.id, length: '2min', bpm: '', key: '', seed: '', layers: offered({ [FINISH]: POLISHED }, style) }
+}
 
 /** The choices that this style offers too. An 808 of one style can be missing in another. */
 export function offered(layers: Layers, style: Style): Layers {
