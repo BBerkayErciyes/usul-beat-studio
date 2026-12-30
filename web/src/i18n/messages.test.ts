@@ -73,7 +73,8 @@ test('every layer and sound that a style offers has a name in both languages', (
   for (const [, layer, sounds] of lines) {
     for (const texts of [en, tr]) {
       expect(texts.layerNames[layer], layer).toBeTruthy()
-      for (const sound of sounds.split(', ')) expect(texts.soundNames[sound], sound).toBeTruthy()
+      const names = layer === 'rhythm' ? texts.rhythmNames : texts.soundNames
+      for (const sound of sounds.split(', ')) expect(names[sound], sound).toBeTruthy()
     }
   }
 })

@@ -37,6 +37,8 @@ class JobService {
       List.of("kick", "snare", "hats", "808", "pad", "atmosphere", "melody");
   // Silent on auto in some styles.
   private static final List<String> EXTRA = List.of("counter", "texture");
+  // Which groove plays. It is chosen as a layer is, but it cannot be off.
+  private static final String RHYTHM = "rhythm";
 
   private final JobRepository jobs;
   private final StyleCatalog styles;
@@ -232,11 +234,12 @@ class JobService {
       if (!offered.containsKey(layer)) {
         throw ApiException.invalid("UNKNOWN_LAYER", "The style has no such layer.");
       }
-      if (!sound.equals(SongSettings.OFF) && !offered.get(layer).contains(sound)) {
+      boolean canBeOff = !layer.equals(RHYTHM);
+      if (!(canBeOff && sound.equals(SongSettings.OFF)) && !offered.get(layer).contains(sound)) {
         throw ApiException.invalid(
             "UNKNOWN_SOUND",
-            "The layer %s offers auto, off, %s."
-                .formatted(layer, String.join(", ", offered.get(layer))));
+            "The layer %s offers auto, %s%s."
+                .formatted(layer, canBeOff ? "off, " : "", String.join(", ", offered.get(layer))));
       }
     });
     boolean silent =

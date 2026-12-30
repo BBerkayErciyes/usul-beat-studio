@@ -174,6 +174,10 @@ def vinyl(studio: Studio) -> np.ndarray:
     return synth.vinyl(studio.length)
 
 
+def haze(studio: Studio) -> np.ndarray:
+    return _bed(studio, synth.haze(studio.notes("haze"), studio.length, studio.per_tick), 250, 0.8)
+
+
 # Melodies
 
 

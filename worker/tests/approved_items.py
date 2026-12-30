@@ -1,6 +1,7 @@
 """Everything that decides how an approved loop or song sounds, as digests. See test_approved.py."""
 
 import hashlib
+from dataclasses import replace
 
 from usul_worker.beat.arrange import Song, compose
 from usul_worker.beat.rap import RHYTHM, generate
@@ -27,7 +28,9 @@ def _notes(tracks) -> list:
 
 def _sound(style: Style, beat, tracks, hall: float) -> tuple:
     patch = sorted(style.bass_patches[beat.sounds["808"]].items())
-    levels = sorted((name, style.level_of(beat.groove, name)) for name, notes in tracks.items() if notes)
+    levels = sorted(
+        (name, style.level_of(beat.groove, beat.colour, name)) for name, notes in tracks.items() if notes
+    )
     return (beat.bpm, sorted(beat.sounds.items()), patch, levels, hall)
 
 
@@ -41,13 +44,16 @@ def digest_of_loop(style: Style, seed: int) -> str:
     return _digest((_notes(tracks), _sound(style, beat, tracks, style.hall_seconds)))
 
 
-def digest_of_song(style: Style, song: Song) -> list[list[str]]:
-    """(section, digest) of every part, in order."""
+def digest_of_song(style: Style, song: Song, without: tuple[str, ...] = ()) -> list[list[str]]:
+    """(section, digest) of every part, in order. `without` names tracks that may change."""
     result = []
     for part in song.parts:
+        part = replace(
+            part, tracks={name: notes for name, notes in part.tracks.items() if name not in without}
+        )
         what = (
             _notes(part.tracks),
-            _sound(style, part.beat, part.tracks, style.hall_of(style.grooves[part.beat.groove].colour)),
+            _sound(style, part.beat, part.tracks, style.hall_of(part.beat.colour)),
             part.start_bar,
             part.section.bars,
             part.section.voice_room,

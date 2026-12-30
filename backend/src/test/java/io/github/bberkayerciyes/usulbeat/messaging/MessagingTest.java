@@ -43,7 +43,7 @@ class MessagingTest extends BackendTest {
     assertThat(payload.get("key").asString()).isEqualTo("F#");
     assertThat(payload.get("length").asString()).isEqualTo("3min");
     assertThat(payload.get("seed").asLong()).isEqualTo(4294967295L);
-    assertThat(payload.get("modelVersion").asString()).isEqualTo("song-v2");
+    assertThat(payload.get("modelVersion").asString()).isEqualTo("song-v3");
   }
 
   @Test
@@ -57,7 +57,7 @@ class MessagingTest extends BackendTest {
     Message message = receiveRequest();
     String body = new String(message.getBody(), java.nio.charset.StandardCharsets.UTF_8);
     String schema =
-        Files.readString(Path.of("../contracts/schemas/beat.job.requested.v6.schema.json"));
+        Files.readString(Path.of("../contracts/schemas/beat.job.requested.v7.schema.json"));
     assertThat(
             SchemaRegistry.withDialect(Dialects.getDraft202012())
                 .getSchema(schema, InputFormat.JSON)
@@ -88,7 +88,7 @@ class MessagingTest extends BackendTest {
   void rowLockedByAnotherInstanceIsSkipped() {
     transaction.executeWithoutResult(status -> {
       // Not committed, so no publisher can take it. SKIP LOCKED must not wait for it either.
-      insertOutboxRow("beat.job.requested.v6");
+      insertOutboxRow("beat.job.requested.v7");
       CompletableFuture.runAsync(publisher::publishPending).orTimeout(3, TimeUnit.SECONDS).join();
       assertThat(unsent()).isEqualTo(1);
     });
@@ -99,7 +99,7 @@ class MessagingTest extends BackendTest {
   @Test
   void parallelPublishersDoNotSendTwice() {
     for (int i = 0; i < 40; i++) {
-      insertOutboxRow("beat.job.requested.v6");
+      insertOutboxRow("beat.job.requested.v7");
     }
     var second = context.getAutowireCapableBeanFactory().createBean(OutboxPublisher.class);
     var runs =
@@ -166,7 +166,7 @@ class MessagingTest extends BackendTest {
         UUID.randomUUID(),
         id,
         Map.of(
-            "seed", 7, "modelVersion", "song-v2", "bpm", 144, "key", "F", "artifacts", artifacts));
+            "seed", 7, "modelVersion", "song-v3", "bpm", 144, "key", "F", "artifacts", artifacts));
     await()
         .atMost(Duration.ofSeconds(10))
         .untilAsserted(() -> assertThat(deadLetterReasons()).containsOnly("rejected").hasSize(3));

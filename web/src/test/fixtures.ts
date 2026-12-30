@@ -13,7 +13,7 @@ export function job(changes: Partial<Job> = {}): Job {
     layers: {},
     filesDeleted: false,
     seed: 7,
-    modelVersion: 'song-v2',
+    modelVersion: 'song-v3',
     createdAt: '2026-12-29T10:00:00Z',
     updatedAt: '2026-12-29T10:00:00Z',
     artifacts: [],

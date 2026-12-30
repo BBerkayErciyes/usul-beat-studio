@@ -1,9 +1,10 @@
+import { readdirSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import type { Style } from '../api/beatApi.ts'
 import { fileName } from '../api/beatApi.ts'
 import { job } from '../test/fixtures.ts'
-import { formOf, initialForm, invalidFields, offered, toRequest } from './form.ts'
-import { clockTime, parseSongFile, sectionKind } from './songFile.ts'
+import { chosenWith, formOf, initialForm, invalidFields, offered, toRequest } from './form.ts'
+import { clockTime, parseSongFile, sectionKind, SONG_FORMATS } from './songFile.ts'
 
 const DARK: Style = {
   id: 'dark-atmos-draft',
@@ -11,6 +12,7 @@ const DARK: Style = {
   tempo: { min: 136, max: 152 },
   mode: 'harmonic_minor',
   layers: [
+    { id: 'rhythm', sounds: ['classic', 'dembow'] },
     { id: 'kick', sounds: ['kick-round', 'kick-boom'] },
     { id: '808', sounds: ['round'] },
   ],
@@ -33,6 +35,14 @@ describe('the form', () => {
     expect(invalidFields({ ...initialForm([DARK]), seed: '4294967295' }, DARK)).toEqual([])
   })
 
+  test('a rhythm is sent with the layers, goes back to auto, and is not taken to a style without it', () => {
+    const chosen = chosenWith({ '808': 'off' }, 'rhythm', 'dembow')
+    expect(toRequest({ ...initialForm([DARK]), layers: chosen }).layers).toEqual({ '808': 'off', rhythm: 'dembow' })
+    expect(chosenWith(chosen, 'rhythm', 'auto')).toEqual({ '808': 'off' })
+    expect(offered({ rhythm: 'cruise' }, DARK)).toEqual({})
+    expect(offered({ rhythm: 'off' }, DARK)).toEqual({})
+  })
+
   test('sends the layers that are not on auto', () => {
     const layers = { kick: 'kick-boom', '808': 'off' }
     expect(toRequest({ ...initialForm([DARK]), layers })).toEqual({ styleId: DARK.id, length: '2min', layers })
@@ -51,7 +61,14 @@ describe('the form', () => {
 })
 
 describe('beat.json', () => {
-  test.each([5, 6])('gives the sections with their place, format %i', (format_version) => {
+  test('reads what the worker writes now', () => {
+    const newest = Math.max(
+      ...readdirSync('../contracts/schemas').map((name) => Number(/^beat\.file\.v(\d+)\./.exec(name)?.[1] ?? 0)),
+    )
+    expect(SONG_FORMATS).toContain(newest)
+  })
+
+  test.each(SONG_FORMATS)('gives the sections with their place, format %i', (format_version) => {
     const info = parseSongFile(
       file({
         format_version,

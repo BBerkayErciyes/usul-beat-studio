@@ -176,6 +176,31 @@ def _cowbell(pitch: float, _: float) -> np.ndarray:
     return dsp.stereo(np.tanh(1.6 * tone * envelope) * dsp.ramps(total, 0.001, 0.1))
 
 
+def _cowbell_low(pitch: float, _: float) -> np.ndarray:
+    """A larger bell: longer, darker, with its own octave below."""
+    total = dsp.frames(0.9)
+    time = times(total)
+    base = hz(pitch)
+    tone = wave("square", np.full(total, base)) + 0.6 * wave("square", np.full(total, 1.4983 * base), 0.3)
+    tone += 0.5 * np.sin(np.pi * base * time)
+    tone = dsp.filtered_once(tone, dsp.high_pass(0.45 * base), dsp.low_pass(2200), tail=0)
+    envelope = 0.55 * np.exp(-time / 0.03) + 0.45 * np.exp(-time / 0.26)
+    return dsp.stereo(np.tanh(1.8 * tone * envelope) * dsp.ramps(total, 0.001, 0.15))
+
+
+def _cowbell_hot(pitch: float, _: float) -> np.ndarray:
+    """The bell through an overdriven input: dense and close."""
+    total = dsp.frames(0.6)
+    time = times(total)
+    base = hz(pitch)
+    tone = wave("square", np.full(total, base)) + 0.7 * wave("square", np.full(total, 1.4983 * base), 0.3)
+    tone = dsp.filtered_once(tone, dsp.high_pass(0.8 * base), dsp.low_pass(5200), tail=0)
+    envelope = 0.5 * np.exp(-time / 0.03) + 0.5 * np.exp(-time / 0.18)
+    driven = np.tanh(5 * tone * envelope)
+    driven = dsp.filtered_once(driven, dsp.low_pass(4200), tail=0)
+    return dsp.stereo(driven * dsp.ramps(total, 0.001, 0.12))
+
+
 # Blown, bowed, sung and held
 
 
@@ -378,6 +403,8 @@ INSTRUMENTS: Mapping[str, Instrument] = {
     "pizzicato": Instrument(_pizzicato, 64, 0.35),
     "synth-pluck": Instrument(_synth_pluck, 67, 0.3, EIGHTH),
     "cowbell": Instrument(_cowbell, 70, 0.14),
+    "cowbell-low": Instrument(_cowbell_low, 58, 0.2),
+    "cowbell-hot": Instrument(_cowbell_hot, 69, 0.1, EIGHTH),
     "flute": Instrument(_flute, 72, 0.35, held=True),
     "reed": Instrument(_reed, 64, 0.3, held=True),
     "muted-horn": Instrument(_muted_horn, 65, 0.25, held=True),

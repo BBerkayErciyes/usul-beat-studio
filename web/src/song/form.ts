@@ -3,6 +3,8 @@ import { KEYS, LENGTHS, LIMITS } from '../api/limits.ts'
 
 export const AUTO = 'auto'
 export const OFF = 'off'
+/** Which groove plays. It is sent as a layer, but has a field of its own and cannot be off. */
+export const RHYTHM = 'rhythm'
 
 /** Only the layers that are not on auto. */
 export type Layers = Readonly<Record<string, string>>
@@ -27,9 +29,16 @@ export function offered(layers: Layers, style: Style): Layers {
   return Object.fromEntries(
     Object.entries(layers).filter(([layer, sound]) => {
       const sounds = style.layers.find(({ id }) => id === layer)?.sounds
-      return sounds && (sound === OFF || sounds.includes(sound))
+      return sounds && ((sound === OFF && layer !== RHYTHM) || sounds.includes(sound))
     }),
   )
+}
+
+/** The same choices with another one for this layer. */
+export function chosenWith(layers: Layers, layer: string, sound: string): Layers {
+  const next = { ...layers, [layer]: sound }
+  if (sound === AUTO) delete next[layer]
+  return next
 }
 
 const whole = (text: string, min: number, max: number) =>

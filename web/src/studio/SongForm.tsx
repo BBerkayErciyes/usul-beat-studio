@@ -2,7 +2,7 @@ import type { FormEvent } from 'react'
 import type { Length, Style } from '../api/beatApi.ts'
 import { KEYS, LIMITS } from '../api/limits.ts'
 import { useTexts } from '../i18n/language.ts'
-import { invalidFields, offered, type Form, type InvalidField } from '../song/form.ts'
+import { AUTO, chosenWith, invalidFields, offered, RHYTHM, type Form, type InvalidField } from '../song/form.ts'
 import { LayerChoices } from './LayerChoices.tsx'
 import styles from './SongForm.module.css'
 
@@ -20,6 +20,7 @@ type Props = {
 export function SongForm({ catalog, lengths, form, refused, busy, onChange, onSubmit }: Props) {
   const t = useTexts()
   const style = catalog.find((each) => each.id === form.styleId) ?? catalog[0]
+  const rhythms = style.layers.find(({ id }) => id === RHYTHM)?.sounds ?? []
   const invalid = new Set([...invalidFields(form, style), ...refused])
 
   function submit(event: FormEvent) {
@@ -66,6 +67,27 @@ export function SongForm({ catalog, lengths, form, refused, busy, onChange, onSu
           ))}
         </div>
       </fieldset>
+
+      <div className={styles.rhythm}>
+        <label>
+          {t.rhythm}
+          <select
+            value={form.layers[RHYTHM] ?? AUTO}
+            aria-describedby="rhythm-hint"
+            onChange={(event) => onChange({ ...form, layers: chosenWith(form.layers, RHYTHM, event.target.value) })}
+          >
+            <option value={AUTO}>{t.auto}</option>
+            {rhythms.map((rhythm) => (
+              <option key={rhythm} value={rhythm}>
+                {t.rhythmNames[rhythm] ?? rhythm}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p id="rhythm-hint" className={styles.hint}>
+          {t.rhythmHint}
+        </p>
+      </div>
 
       <div className={styles.pair}>
         <label>

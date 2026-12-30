@@ -59,7 +59,7 @@ sequenceDiagram
   A->>D: insert job (QUEUED) and outbox row, one transaction
   A-->>B: 202 and job id
   B->>A: open SSE stream
-  A->>Q: outbox publisher sends beat.job.requested.v6
+  A->>Q: outbox publisher sends beat.job.requested.v7
   Q->>W: deliver
   W->>Q: progressed (GENERATING)
   W->>Q: progressed (RENDERING)
@@ -75,7 +75,7 @@ sequenceDiagram
 
 After `completed` the browser reads `beat.json` for the sections of the song and plays the WAV files through the backend.
 
-Stems are made when somebody asks: `POST /jobs/{id}/stems` sends `beat.stems.requested.v1`, and
+Stems are made when somebody asks: `POST /jobs/{id}/stems` sends `beat.stems.requested.v2`, and
 `beat.stems.finished.v1` answers with the file or an error code. The job stays `COMPLETED` meanwhile.
 
 The files of a song are deleted when the next song is completed, unless it was saved: `POST /jobs/{id}/save` copies it
@@ -110,7 +110,7 @@ stateDiagram-v2
 
 ## Reproducibility
 
-Each job stores the style id, tempo, key, length, seed, the chosen layers and the model version (`song-v2`, which covers rules, style files and
+Each job stores the style id, tempo, key, length, seed, the chosen layers and the model version (`song-v3`, which covers rules, style files and
 sounds). The same input gives the same MIDI bytes. For WAV this holds only with the same renderer version and platform,
 because of floating point differences. Approved songs are held by `worker/tests/test_approved.py`.
 

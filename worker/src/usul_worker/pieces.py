@@ -46,6 +46,7 @@ LAYERS: Mapping[str, Layer] = {
     "counter": layers.glass_counter,
     "pluck": layers.soft_pluck,
     "vinyl": layers.vinyl,
+    "haze": layers.haze,
 }
 # Tracks that any instrument can play. The song names it.
 PLAYED = ("lead", "keys", "second")

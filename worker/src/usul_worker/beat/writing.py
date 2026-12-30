@@ -95,7 +95,10 @@ def written_for(style: Style, seed: int) -> Style:
         return style
     of = style.writing
     progression = dealt(style, seed, "harmony", of.progressions)
-    palette = dealt(style, seed, "palette", of.palettes, kind=lambda each: each.lead)
+    palettes = of.palettes
+    if style.heard and seed in style.heard.seeds:
+        palettes = palettes[: style.heard.palettes]
+    palette = dealt(style, seed, "palette", palettes, kind=lambda each: each.lead)
     scale = SCALES[progression.mode]
     chords = _voicings(progression, 60)
     rhythms = palette.rhythms or tuple(of.rhythms)
@@ -116,9 +119,9 @@ def written_for(style: Style, seed: int) -> Style:
     if palette.keys:
         comp = dealt(style, seed, "comp " + "+".join(palette.comps), palette.comps)
         accents["keys"] = _comped(of.comps[comp], chords)
-    if "vinyl" in of.beds:
-        accents["vinyl"] = ((0, 0, 16 * BARS, 45, 100),)
     beds: dict[str, tuple] = {}
+    if "haze" in of.beds:  # The two highest notes of each chord, an octave above it.
+        beds["haze"] = tuple(tuple(pitch + 12 for pitch in chord[-2:]) for chord in chords)
     if palette.pad:
         beds["pad"] = chords
     if "atmosphere" in of.beds:

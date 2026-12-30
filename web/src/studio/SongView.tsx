@@ -5,7 +5,7 @@ import { useJob, useRetry, useSongInfo } from '../api/queries.ts'
 import type { Player } from '../audio/player.ts'
 import { useTexts } from '../i18n/language.ts'
 import { failureOf, messageOf } from '../i18n/messages.ts'
-import { OFF, type Form } from '../song/form.ts'
+import { OFF, RHYTHM, type Form } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
 import { Progress } from './Progress.tsx'
 import { SaveSong } from './SaveSong.tsx'
@@ -115,7 +115,8 @@ function FactList({ job, mode }: { job: Job; mode?: string }) {
     job.length && t.lengths[job.length],
   ].filter(Boolean)
   const layers = Object.entries(job.layers).map(
-    ([layer, sound]) => `${t.layerNames[layer] ?? layer}: ${sound === OFF ? t.off : (t.soundNames[sound] ?? sound)}`,
+    ([layer, sound]) =>
+      `${t.layerNames[layer] ?? layer}: ${sound === OFF ? t.off : ((layer === RHYTHM ? t.rhythmNames : t.soundNames)[sound] ?? sound)}`,
   )
   return (
     <>

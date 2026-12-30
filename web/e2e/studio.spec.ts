@@ -133,9 +133,11 @@ test('makes a loop of a new style, with the scale of its seed', async ({ page })
   }
   await length(page, 'Loop').click()
   await seedField(page).fill('2')
+  await page.getByRole('combobox', { name: 'Rhythm' }).selectOption('Half time')
   await page.getByRole('button', { name: 'Make song' }).click()
   await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible({ timeout: 120_000 })
   await expect(page.getByRole('heading', { name: 'Boom Bap' })).toBeVisible()
+  await expect(page.getByText('Rhythm: Half time')).toBeVisible()
   await expect(page.getByText(/^\d\d BPM · [A-G][#b]? [a-z ]+ · seed 2 · Loop$/)).toBeVisible()
 })
 

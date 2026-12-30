@@ -9,6 +9,7 @@
 }
 
 .form legend,
+.rhythm label,
 .pair label,
 .seed label {
   padding: 0;
@@ -96,6 +97,7 @@
   gap: 6px 12px;
 }
 
+.rhythm label,
 .pair label,
 .seed label {
   display: grid;
@@ -121,6 +123,7 @@
   border-color: var(--oxblood);
 }
 
+.rhythm,
 .seed {
   display: grid;
   gap: 6px;

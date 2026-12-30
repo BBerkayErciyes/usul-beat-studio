@@ -7,7 +7,7 @@ import { GeneratorError } from './generator.ts'
 import type { MadeSong } from './protocol.ts'
 
 const DATA: DemoData = {
-  modelVersion: 'song-v2',
+  modelVersion: 'song-v3',
   styles: [{ id: 'dark', name: 'Dark', tempo: { min: 136, max: 152 }, mode: 'harmonic_minor', layers: [{ id: 'kick', sounds: ['kick-boom'] }, { id: 'pad', sounds: [] }] }],
   python: { path: 'pyodide/', bytes: 1 },
   core: 'core.zip',

@@ -5,7 +5,7 @@ from functools import cache
 import pytest
 
 from usul_worker.beat.arrange import compose
-from usul_worker.beat.choice import LAYERS, with_choices
+from usul_worker.beat.choice import LAYERS, song_with, with_choices
 from usul_worker.engine.instruments import drum
 from usul_worker.pieces import OneBench, Piece
 from usul_worker.song_midi import write_midi
@@ -92,6 +92,10 @@ def test_what_cannot_be_chosen():
     song = compose(style, 1, "loop")
     with pytest.raises(ValueError, match="no sound pluck"):
         with_choices(song, style, {"808": "pluck"})
+    with pytest.raises(ValueError, match="no layer rhythm"):
+        with_choices(song, style, {"rhythm": "club"})
+    with pytest.raises(ValueError, match="no rhythm off"):
+        song_with(style, 1, "loop", {"rhythm": "off"})
     with pytest.raises(ValueError, match="nothing is left"):
         with_choices(song, style, dict.fromkeys(LAYERS, "off"))
 

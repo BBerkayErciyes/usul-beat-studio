@@ -492,6 +492,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "rhythm",
         "kick",
         "snare",
         "hats",
@@ -504,6 +505,16 @@
         "transitions"
       ],
       "properties": {
+        "rhythm": {
+          "description": "All grooves of the style, in their order. It cannot be off.",
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+          }
+        },
         "kick": {
           "type": "array",
           "minItems": 1,
@@ -596,6 +607,8 @@
               "pizzicato",
               "synth-pluck",
               "cowbell",
+              "cowbell-low",
+              "cowbell-hot",
               "flute",
               "reed",
               "muted-horn",
@@ -633,6 +646,7 @@
           "items": {
             "enum": [
               "groan",
+              "haze",
               "vinyl"
             ]
           }
@@ -817,6 +831,8 @@
                   "pizzicato",
                   "synth-pluck",
                   "cowbell",
+                  "cowbell-low",
+                  "cowbell-hot",
                   "flute",
                   "reed",
                   "muted-horn",
@@ -850,6 +866,8 @@
                   "pizzicato",
                   "synth-pluck",
                   "cowbell",
+                  "cowbell-low",
+                  "cowbell-hot",
                   "flute",
                   "reed",
                   "muted-horn",
@@ -890,7 +908,8 @@
                   "sine-lead",
                   "bowed-glass",
                   "music-box",
-                  "muted-horn"
+                  "muted-horn",
+                  "cowbell-low"
                 ]
               },
               "second_middle": {
@@ -929,9 +948,48 @@
             "enum": [
               "atmosphere",
               "growl",
+              "haze",
               "vinyl"
             ]
           }
+        }
+      }
+    },
+    "auto": {
+      "description": "The grooves that seeds are given. A groove that is here twice is given twice as often. Without it: all.",
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "string"
+      }
+    },
+    "heard": {
+      "description": "Seeds that were approved by ear and keep the material they were made from.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seeds",
+        "grooves",
+        "palettes"
+      ],
+      "properties": {
+        "seeds": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1
+        },
+        "grooves": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 3
+        },
+        "palettes": {
+          "type": "integer",
+          "minimum": 3
         }
       }
     }
@@ -1099,7 +1157,7 @@
         "cells": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/cell"
+            "$ref": "#/$defs/free_cell"
           },
           "minItems": 1
         },
@@ -1220,12 +1278,7 @@
         "kick_cells": {
           "type": "array",
           "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/bar"
-            },
-            "minItems": 2,
-            "maxItems": 2
+            "$ref": "#/$defs/free_cell"
           },
           "minItems": 1
         },
@@ -1245,12 +1298,7 @@
           ],
           "properties": {
             "cell": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/bar"
-              },
-              "minItems": 2,
-              "maxItems": 2
+              "$ref": "#/$defs/free_cell"
             },
             "lanes": {
               "type": "array",
@@ -1262,6 +1310,18 @@
               },
               "minItems": 1,
               "maxItems": 2
+            },
+            "answer": {
+              "$ref": "#/$defs/free_cell",
+              "description": "Where the letter of the form is b."
+            },
+            "quiet": {
+              "description": "Soft snare hits between the loud ones.",
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/free_cell"
+              }
             }
           }
         },
@@ -1395,6 +1455,51 @@
           "type": "number",
           "minimum": 0,
           "maximum": 0.5
+        },
+        "form": {
+          "description": "A letter for each two bars of eight: which figure plays.",
+          "type": "string",
+          "pattern": "^[a-c]{4}$"
+        },
+        "fills": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/fill"
+          }
+        },
+        "drops": {
+          "description": "Moments in which drums or 808 stop. One of these plays.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/drum_gap"
+            }
+          }
+        },
+        "verse": {
+          "description": "The groove that the verses play instead.",
+          "type": "string"
+        },
+        "late": {
+          "description": "Ticks behind the beat, by track.",
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "kick",
+              "snare",
+              "hats",
+              "percussion",
+              "808"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 40
+          }
         }
       }
     },
@@ -1436,6 +1541,7 @@
               "lead",
               "keys",
               "second",
+              "haze",
               "vinyl"
             ]
           },
@@ -1512,6 +1618,7 @@
                     "lead",
                     "keys",
                     "second",
+                    "haze",
                     "vinyl"
                   ]
                 },
@@ -1687,6 +1794,85 @@
           }
         }
       }
+    },
+    "drum_gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bar",
+        "step",
+        "steps",
+        "tracks"
+      ],
+      "properties": {
+        "bar": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "kick",
+              "snare",
+              "hats",
+              "percussion",
+              "808"
+            ]
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "fill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start"
+      ],
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 15
+        },
+        "kick": {
+          "$ref": "#/$defs/pulse"
+        },
+        "snare": {
+          "$ref": "#/$defs/pulse"
+        },
+        "hats": {
+          "$ref": "#/$defs/pulse"
+        },
+        "open": {
+          "$ref": "#/$defs/pulse"
+        }
+      }
+    },
+    "free_cell": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 16
+        },
+        "uniqueItems": true
+      },
+      "minItems": 2,
+      "maxItems": 2
     }
   },
   "oneOf": [

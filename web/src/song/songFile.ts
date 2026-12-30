@@ -14,6 +14,9 @@ export type SongInfo = {
   sections: readonly Section[]
 }
 
+/** The formats of beat.json that have sections. */
+export const SONG_FORMATS: readonly number[] = [5, 6, 7]
+
 /** beat.json of a song. Null for a beat of the earlier usul studio, which has no sections. */
 export function parseSongFile(data: ArrayBuffer): SongInfo | null {
   const file = JSON.parse(new TextDecoder().decode(data)) as {
@@ -24,7 +27,7 @@ export function parseSongFile(data: ArrayBuffer): SongInfo | null {
     seconds: number
     sections: { name: string; start_seconds: number; bars: number }[]
   }
-  if (file.format_version !== 5 && file.format_version !== 6) return null
+  if (!SONG_FORMATS.includes(file.format_version ?? 1)) return null
   const { bpm, key, mode, seconds, sections } = file
   return {
     bpm,

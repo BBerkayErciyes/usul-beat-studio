@@ -180,7 +180,7 @@ class SavedSongTest extends BackendTest {
     post(id, "stems").expectStatus().isAccepted();
     post(id, "stems").expectStatus().isAccepted();
     JsonNode message = json.readTree(receiveRequest().getBody());
-    assertThat(message.get("type").asString()).isEqualTo("beat.stems.requested.v1");
+    assertThat(message.get("type").asString()).isEqualTo("beat.stems.requested.v2");
     assertThat(message.get("payload").get("bpm").asInt()).isEqualTo(144);
     assertThat(rabbit.receive(REQUESTS, 300)).as("asked once").isNull();
     assertThat(job(id).get("stems").asString()).isEqualTo("MAKING");
@@ -231,7 +231,7 @@ class SavedSongTest extends BackendTest {
         UUID.randomUUID(),
         id,
         Map.of(
-            "seed", 7, "modelVersion", "song-v2", "bpm", 144, "key", "F", "artifacts", artifacts));
+            "seed", 7, "modelVersion", "song-v3", "bpm", 144, "key", "F", "artifacts", artifacts));
     awaitState(id, "COMPLETED");
   }
 

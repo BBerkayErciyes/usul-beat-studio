@@ -7,8 +7,8 @@ that a style does not write are written here from its harmony. Standard library 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 
-from usul_worker.beat.arrange import Part, Song, cut, gaps_of, shift_of
-from usul_worker.beat.song import BAR, STEP, Note
+from usul_worker.beat.arrange import Part, Song, compose, gaps_of, shift_of
+from usul_worker.beat.song import BAR, STEP, Note, cut
 from usul_worker.beat.style import Style
 from usul_worker.beat.writing import written_for
 
@@ -25,6 +25,8 @@ LAYERS = (
     "transitions",
 )
 AUTO, OFF = "auto", "off"
+RHYTHM = "rhythm"  # Which groove plays. Unlike a layer it is decided before the song is written.
+CHOICES = (RHYTHM, *LAYERS)
 
 # The tracks of a layer. The track of the motifs is the melody, whatever it is called.
 _TRACKS = {
@@ -36,7 +38,7 @@ _TRACKS = {
     "atmosphere": ("atmosphere", "growl"),
     "melody": ("melody", "brass", "piano", "chant", "toll", "pulse", "lead"),
     "counter": ("counter", "pluck", "second"),
-    "texture": ("groan", "vinyl"),
+    "texture": ("groan", "haze", "vinyl"),
     "transitions": (),
 }
 _KINDS = {"kick": "kick", "snare": "snare", "hats": "hat", "808": "808"}
@@ -64,6 +66,8 @@ _MELODIES = {
     "pizzicato": ("lead", 64),
     "synth-pluck": ("lead", 67),
     "cowbell": ("lead", 70),
+    "cowbell-low": ("lead", 58),
+    "cowbell-hot": ("lead", 69),
     "flute": ("lead", 72),
     "reed": ("lead", 64),
     "muted-horn": ("lead", 65),
@@ -91,10 +95,29 @@ _SWELLS, _HITS = ("riser", "reverse", "swell"), ("impact", "boom", "crash")
 Tracks = dict[str, tuple[Note, ...]]
 
 
+def song_with(
+    style: Style,
+    seed: int,
+    length: str,
+    chosen: Mapping[str, str],
+    *,
+    bpm: int | None = None,
+    tonic: int | None = None,
+) -> Song:
+    """The song of a seed with everything that was chosen for it."""
+    rhythm = chosen.get(RHYTHM, AUTO)
+    if rhythm != AUTO and rhythm not in style.grooves:
+        raise ValueError(f"this style has no rhythm {rhythm}")
+    song = compose(style, seed, length, bpm=bpm, tonic=tonic, rhythm="" if rhythm == AUTO else rhythm)
+    return with_choices(song, style, {name: sound for name, sound in chosen.items() if name != RHYTHM})
+
+
 def with_choices(song: Song, style: Style, chosen: Mapping[str, str]) -> Song:
     """`chosen` has the layers that are not on auto. An id that the style does not offer is a ValueError."""
     chosen = {layer: sound for layer, sound in chosen.items() if sound != AUTO}
     for layer, sound in chosen.items():
+        if layer not in LAYERS:
+            raise ValueError(f"there is no layer {layer}")
         if sound != OFF and sound not in style.choices.get(layer, ()):
             raise ValueError(f"this style has no sound {sound} for the layer {layer}")
     if not chosen:
@@ -136,7 +159,7 @@ def with_choices(song: Song, style: Style, chosen: Mapping[str, str]) -> Song:
 
 
 def _motif_track(style: Style, part: Part) -> str:
-    return style.music[style.grooves[part.beat.groove].colour].motif_track
+    return style.music[part.beat.colour].motif_track
 
 
 def _octaves(song: Song, style: Style, sound: str) -> int:
@@ -181,9 +204,13 @@ def _tracks(part: Part, song: Song, style: Style, chosen: Mapping[str, str], oct
         written(name, lambda: _tones(part, 36, 0, 128) if bed == "drone" else _tones(part, 24, 32, 24, 4))
     texture = chosen.get("texture", OFF)
     if texture != OFF:
-        name, other = ("groan", "vinyl") if texture == "groan" else ("vinyl", "groan")
-        drop(other)
-        written(name, lambda: _tones(part, 45, 48, 13, 4) if name == "groan" else _tones(part, 45, 0, 128))
+        drop(*(each for each in _TRACKS["texture"] if each != texture))
+        write = {
+            "groan": lambda: _tones(part, 45, 48, 13, 4),
+            "haze": lambda: _chords(part, style, 12, 2),
+            "vinyl": lambda: _tones(part, 45, 0, 128),
+        }
+        written(texture, write[texture])
 
     choice = chosen.get("melody", AUTO)
     if choice == AUTO and melody:
@@ -223,7 +250,7 @@ def _tones(part: Part, lowest: int, step: int, steps: int, every: int = 8) -> li
 
 def _chord(part: Part, style: Style, number: int) -> tuple[int, ...]:
     """The chord with this number: as the style has written it, or its root and fifth."""
-    of = style.music[style.grooves[part.beat.groove].colour]
+    of = style.music[part.beat.colour]
     chords = of.beds.get("pad", ())
     if chords:
         shift = shift_of(style, part.beat.tonic)
@@ -232,12 +259,12 @@ def _chord(part: Part, style: Style, number: int) -> tuple[int, ...]:
     return (root, root + 7, root + 12)
 
 
-def _chords(part: Part, style: Style) -> list[Note]:
+def _chords(part: Part, style: Style, up: int = 0, highest: int = 9) -> list[Note]:
     each = 8 // len(style.chord_roots)  # Bars of a chord.
     return [
-        Note(each * number * BAR, each * BAR, pitch, 100)
+        Note(each * number * BAR, each * BAR, pitch + up, 100)
         for number in range((part.section.bars + each - 1) // each)
-        for pitch in _chord(part, style, number)
+        for pitch in _chord(part, style, number)[-highest:]
     ]
 
 

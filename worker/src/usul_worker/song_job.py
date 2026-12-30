@@ -7,8 +7,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from usul_worker.beat.arrange import LENGTHS, Song, compose
-from usul_worker.beat.choice import AUTO, LAYERS, with_choices
+from usul_worker.beat.arrange import LENGTHS, Song
+from usul_worker.beat.choice import AUTO, CHOICES, song_with
 from usul_worker.beat.song import BAR
 from usul_worker.beat.style import Style
 from usul_worker.pieces import Bench, OneBench
@@ -17,7 +17,7 @@ from usul_worker.song_render import render_hook_loop, render_loop_stems, render_
 from usul_worker.wav import encode_wav
 
 # Covers the notes and the sound of a song. A change of either is a new version.
-SONG_VERSION = "song-v2"
+SONG_VERSION = "song-v3"
 KEYS = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 # Stems are written this far down, so that a loud instrument alone does not clip. They still add up.
 STEM_GAIN = 0.5
@@ -55,15 +55,14 @@ def check(request: SongRequest, style: Style) -> None:
         raise RequestError(f"there is no length {request.length}")
     if request.bpm is not None and not low <= request.bpm <= high:
         raise RequestError(f"the tempo of this style is {low} to {high}")
-    if unknown := set(request.layers) - set(LAYERS):
+    if unknown := set(request.layers) - set(CHOICES):
         raise RequestError(f"there is no layer {min(unknown)}")
     _composed(request, style, "loop")
 
 
 def _composed(request: SongRequest, style: Style, length: str) -> Song:
-    song = compose(style, request.seed, length, bpm=request.bpm, tonic=request.tonic)
     try:
-        return with_choices(song, style, request.layers)
+        return song_with(style, request.seed, length, request.layers, bpm=request.bpm, tonic=request.tonic)
     except ValueError as error:
         raise RequestError(str(error)) from error
 
@@ -85,7 +84,7 @@ class SongMaker:
         wav = loop if is_loop else encode_wav(render_song(style, song, self._bench).mix)
         key = KEYS[song.beat.tonic]
         metadata = {
-            "format_version": 6,
+            "format_version": 7,
             "model_version": request.model_version,
             "style": {"id": style.id, "name": style.name},
             "seed": request.seed,
@@ -93,7 +92,7 @@ class SongMaker:
             "key": key,
             "mode": song.beat.mode,
             "length": request.length,
-            "layers": {layer: request.layers.get(layer, AUTO) for layer in LAYERS},
+            "layers": {layer: request.layers.get(layer, AUTO) for layer in CHOICES},
             "seconds": round(song.bars * BAR * song.flat().seconds_per_tick, 3),
             "groove": song.beat.groove,
             "sounds": dict(song.beat.sounds),

@@ -52,4 +52,4 @@ def test_seeds_are_told_apart(style_id):
     assert np.mean(same) >= 0.15
     assert np.mean(same + other) >= 0.83
     # The seeds of the rhythm loops, one of each groove: every pair.
-    assert all(clearly_different(a, b) for a, b in combinations(heard[: len(style.grooves)], 2))
+    assert all(clearly_different(a, b) for a, b in combinations(heard[: len(style.auto)], 2))
