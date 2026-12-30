@@ -79,24 +79,46 @@ test('a song is made, played and jumped through', async ({ page, browser }) => {
 })
 
 test('the list of rhythms', async ({ baseURL }) => {
-  // The list belongs to the system and not to the page, so only a picture of the screen has it.
-  const browser = await chromium.launch({ headless: false, args: ['--window-position=0,0', '--window-size=1440,1000'] })
+  test.setTimeout(120_000)
+  // The list belongs to the system and not to the page, so only a picture of the screen has it. Which way of drawing
+  // reaches a virtual screen depends on the computer.
+  const problems: unknown[] = []
+  for (const drawing of [['--disable-gpu'], ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'], []]) {
+    try {
+      return await takeList(baseURL!, drawing)
+    } catch (error) {
+      problems.push(error)
+    }
+  }
+  throw new AggregateError(problems, problems.join('\n'))
+})
+
+async function takeList(baseURL: string, drawing: string[]) {
+  const browser = await chromium.launch({
+    headless: false,
+    args: ['--window-position=0,0', '--window-size=1440,1000', ...drawing],
+  })
   try {
     const page = await browser.newPage({ viewport: null, baseURL })
     await page.goto('/')
     const rhythm = page.getByRole('combobox', { name: 'Rhythm' })
     await expect(rhythm).toBeVisible()
+    await page.bringToFront()
     const box = await page.evaluate(() => {
       const [x, y] = [screenX + (outerWidth - innerWidth) / 2, screenY + outerHeight - innerHeight]
-      return [x, y, x + innerWidth, y + innerHeight].map(Math.round)
+      return [x, y, x + innerWidth, y + innerHeight].map((value) => String(Math.round(value)))
     })
+    await page.waitForTimeout(2000)
+    mkdirSync('test-results', { recursive: true })
+    const closed = resolve('test-results/closed.png')
+    python('grab-screen.py', closed, ...box)
     // The click can wait for the list to close.
     const click = rhythm.click({ timeout: 10_000 }).catch(() => undefined)
     await page.waitForTimeout(1500)
-    python('grab-screen.py', join(TARGET, 'rhythm.png'), ...box.map(String))
+    python('grab-screen.py', join(TARGET, 'rhythm.png'), ...box, closed)
     await page.keyboard.press('Escape')
     await click
   } finally {
     await browser.close()
   }
-})
+}

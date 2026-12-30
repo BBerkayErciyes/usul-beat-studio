@@ -14,8 +14,12 @@ images = [Image.open(folder / step["name"]).convert("RGB").resize(SIZE, Image.LA
 sample = Image.new("RGB", (SIZE[0], SIZE[1] * 2))
 sample.paste(images[0], (0, 0))
 sample.paste(images[-1], (0, SIZE[1]))
+# The line that moves covers few pixels, and its colour would be lost.
+sample.paste((0x96, 0x18, 0x2B), (0, 0, 200, 200))
 palette = sample.quantize(64, dither=Image.Dither.NONE)
 flat = [image.quantize(palette=palette, dither=Image.Dither.NONE) for image in images]
 durations = [step["ms"] for step in steps]
-flat[0].save(target, save_all=True, append_images=flat[1:], duration=durations, loop=0, optimize=True, disposal=1)
+flat[0].save(
+    target, save_all=True, append_images=flat[1:], duration=durations, loop=0, optimize=True, disposal=1
+)
 print(len(flat), "frames,", target.stat().st_size // 1024, "kB")
