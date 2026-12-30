@@ -10,8 +10,9 @@ harmony: { mode: varied }
 
 bass_range: [28, 39]
 
-# What Auto gives. Grooves that are close to one of these are played when they are chosen.
-auto: [glide, float, skate, double_time, slow_motion, triplets, dembow, two_step, late_snare, stop_and_go, club]
+# What Auto gives. Grooves that are close to one of these are played when they are chosen. The one that is here
+# twice took the place of a groove that was removed: so all other seeds stay as they are.
+auto: [glide, float, skate, double_time, slow_motion, triplets, dembow, dembow, late_snare, stop_and_go, club]
 # These seeds were heard and approved. They keep the material of that time.
 heard: { seeds: [1, 2, 3, 4], grooves: [glide, float, bounce, halfstep, skate], palettes: 12 }
 
@@ -297,35 +298,6 @@ grooves:
       slide_chance: 0
       slide_to: { octave: 0.6, fifth: 0.4 }
 
-  two_step: # A swung shuffle: the kick skips beats, the hats sit off them.
-    <<: *fresh
-    form: abac
-    kick_cells:
-      - [[0, 10], [0, 10]]
-      - [[0, 7], [2, 10]]
-      - [[0, 11], [7, 10]]
-    backbeat:
-      cell: [[4, 12], [4, 12]]
-      answer: [[4, 12], [4, 11]]
-      quiet: [[[7, 15], [9]], [[9], [7, 15]]]
-      lanes: [snare]
-    hat_pulses:
-      - [2, 3, 6, 7, 10, 11, 14]
-      - [2, 5, 6, 10, 13, 14]
-    percussion: { lane: shaker, cells: [[[0, 3, 4, 7, 8, 11, 12, 15], [0, 3, 4, 7, 8, 11, 12, 15]], [[2, 6, 10, 14], [2, 6, 10, 14]]] }
-    bass:
-      cells:
-        - [[0, 3, 11], [7]]
-        - [[2, 7], [0, 10]]
-      follow_chance: 0
-      between_chance: 0
-      max_steps: 4
-      pitches: { root: 0.75, fifth: 0.12, octave: 0.13 }
-      slide_at: []
-      slide_chance: 0
-      slide_to: { octave: 0.6, fifth: 0.4 }
-    swing: 0.28
-
   late_snare: # The second backbeat comes late, the kick leaves room for it.
     <<: *fresh
     form: aaba
@@ -467,7 +439,8 @@ writing:
 
 # What a user can choose for each layer instead of what the seed gives. A choice changes no other layer.
 choices:
-  rhythm: [glide, float, bounce, halfstep, skate, double_time, slow_motion, triplets, dembow, two_step, late_snare, stop_and_go, club]
+  rhythm: [glide, float, bounce, halfstep, skate, double_time, slow_motion, triplets, dembow, late_snare, stop_and_go, club]
+  finish: [polished]
   kick: [kick-round, kick-deep, kick-punch, kick-long, kick-knock, kick-boom, kick-crunch, kick-slam, kick-heavy, kick-thud, kick-tight, kick-sub, kick-dirt, kick-rubber, kick-tape, kick-stomp]
   snare: [snare-dry, snare-low, snare-tight, snare-crisp, snare-fat, snare-slam, snare-hush, snare-live, snare-crack, snare-wood, snare-bright, snare-snap, snare-ring, snare-dusty, snare-paper, rim-live, clap-1, clap-wide, clap-hands, clap-tight, clap-room, clap-tape]
   hats: [hat-short, hat-silk, hat-thin, hat-grain, hat-dark, hat-tick, hat-wash, hat-live, hat-stick, hat-pedal, hat-bright, hat-foil, hat-steel, hat-dust, hat-chip]

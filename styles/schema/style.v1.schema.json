@@ -493,6 +493,7 @@
       "additionalProperties": false,
       "required": [
         "rhythm",
+        "finish",
         "kick",
         "snare",
         "hats",
@@ -514,6 +515,12 @@
             "type": "string",
             "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
           }
+        },
+        "finish": {
+          "description": "The mixes besides the plain one. It cannot be off.",
+          "const": [
+            "polished"
+          ]
         },
         "kick": {
           "type": "array",
@@ -956,10 +963,9 @@
       }
     },
     "auto": {
-      "description": "The grooves that seeds are given. Without it: all.",
+      "description": "The grooves that seeds are given. A groove that is here twice is given twice as often. Without it: all.",
       "type": "array",
       "minItems": 3,
-      "uniqueItems": true,
       "items": {
         "type": "string"
       }

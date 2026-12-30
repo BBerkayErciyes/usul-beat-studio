@@ -113,7 +113,7 @@ def test_a_loop_has_midi_wav_and_its_description_and_stems_when_asked(events):
     song = store.songs[request.job_id]
     assert (song.bpm, song.key, song.loop) == (170, "F#", None)
     metadata = json.loads(song.metadata)
-    assert list(validator("beat.file.v7").iter_errors(metadata)) == []
+    assert list(validator("beat.file.v8").iter_errors(metadata)) == []
     assert metadata["wav"]["sha256"] == sha256(song.wav).hexdigest()
     assert set(metadata["layers"].values()) == {"auto"}
 
