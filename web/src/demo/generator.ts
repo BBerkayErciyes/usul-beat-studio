@@ -14,7 +14,8 @@ export class GeneratorError extends Error {
 }
 
 type Files = { python: string; core: string; bytes: number }
-type Waiting = { resolve: (song: MadeSong) => void; reject: (error: GeneratorError) => void }
+type OnLoop = (loop: Uint8Array<ArrayBuffer>) => void
+type Waiting = { onLoop: OnLoop; resolve: (song: MadeSong) => void; reject: (error: GeneratorError) => void }
 
 /** The Python generator of the project in a web worker. It is loaded once, in the background. */
 export class Generator {
@@ -53,12 +54,13 @@ export class Generator {
     return this.#loaded
   }
 
-  async make(message: string): Promise<MadeSong> {
+  /** `onLoop` gets the loop of a song before the rest is ready. */
+  async make(message: string, onLoop: OnLoop): Promise<MadeSong> {
     await this.load()
     const worker = await this.#loaded!
     const id = ++this.#lastId
     return new Promise((resolve, reject) => {
-      this.#waiting.set(id, { resolve, reject })
+      this.#waiting.set(id, { onLoop, resolve, reject })
       worker.postMessage({ type: 'make', id, message } satisfies ToWorker)
     })
   }
@@ -87,6 +89,7 @@ export class Generator {
 
   #answer(data: Extract<FromWorker, { id: number }>) {
     const waiting = this.#waiting.get(data.id)
+    if (data.type === 'loop') return waiting?.onLoop(data.loop)
     this.#waiting.delete(data.id)
     if (data.type === 'made') waiting?.resolve(data.song)
     else waiting?.reject(new GeneratorError('GENERATION_FAILED', data.reason))

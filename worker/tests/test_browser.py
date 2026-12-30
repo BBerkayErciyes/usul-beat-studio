@@ -13,7 +13,7 @@ from job_requests import song_body
 
 from usul_worker.browser import Generator
 from usul_worker.messages import read_request
-from usul_worker.song_job import make_song
+from usul_worker.song_job import SongMaker, make_song
 from usul_worker.style_file import OFFERED, load_style
 
 TOOL = Path(__file__).parents[1] / "tools" / "build_demo_assets.py"
@@ -41,6 +41,16 @@ def test_the_browser_makes_the_files_of_the_worker(tool, style_id, changes):
     midi, wav, loop, metadata, bpm, key = Generator(json.dumps(tool.generator_data())).make(body.decode())
     assert (midi, wav, loop, metadata.encode()) == (worker.midi, worker.wav, worker.loop, worker.metadata)
     assert (bpm, key) == (worker.bpm, worker.key)
+
+
+def test_the_loop_of_a_song_is_given_first(monkeypatch):
+    calls = []
+    monkeypatch.setattr(SongMaker, "loop", lambda *_: b"loop")
+    monkeypatch.setattr(SongMaker, "song", lambda *_: calls.append("song"))
+    for length in ("2min", "loop"):
+        request = read_request(song_body(styleId="drill-draft", length=length))
+        make_song(request, load_style("drill-draft"), calls.append)
+    assert calls == [b"loop", "song", "song"]
 
 
 def test_the_archive_is_enough_and_always_the_same(tool, tmp_path):
