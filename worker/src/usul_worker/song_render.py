@@ -15,7 +15,7 @@ from usul_worker.beat.rap import RHYTHM, Beat, generate
 from usul_worker.beat.song import Note
 from usul_worker.beat.style import Entry, Section, Style
 from usul_worker.beat.writing import written_for
-from usul_worker.engine import dsp, mix, synth
+from usul_worker.engine import dsp, finish, mix, synth
 from usul_worker.engine.dsp import SR
 from usul_worker.engine.sounds import sound
 from usul_worker.pieces import DUCKED_BY, LANES, PLAYED, TAIL_BARS, Bench, Load, OneBench, Piece, frames
@@ -97,6 +97,7 @@ class _PartWork:
     gains: Mapping[str, float]
     per_tick: float
     alone: bool  # The backing instead of the sum.
+    polished: bool
 
 
 def _bus(load: Load, part: _PartWork) -> np.ndarray:
@@ -117,7 +118,11 @@ def _bus(load: Load, part: _PartWork) -> np.ndarray:
             low, high = BREATH_HZ
             cutoff = low * (high / low) ** ((1 - np.cos(phase)) / 2)
             audio = dsp.swept(audio, cutoff, lambda f: dsp.low_pass(f, 0.9))
+        if part.polished and track in finish.TOPS:
+            audio = finish.tops(audio)
         (backing if track in MUSIC else drums)[:] += audio
+    if part.polished and any(track in MUSIC for track in part.pieces):
+        backing = finish.music(backing)
 
     if part.section.filter:
         first, last = (CLOSED_HZ, OPENED_HZ) if part.section.filter == "opens" else (OPENED_HZ, CLOSED_HZ)
@@ -203,13 +208,14 @@ class _Prepared:
     gains: dict[bool, dict[str, float]]  # By other_groove, then by track.
     per_tick: float
     total: int  # Frames of the song with its tail.
+    polished: bool
 
 
 def _loudness(load: Load, piece: Piece) -> float:
     return mix.measured(load(piece)[: frames(piece.bars, piece.per_tick)].astype(float))
 
 
-def _prepared(style: Style, song: Song, bench: Bench | None = None) -> _Prepared:
+def _prepared(style: Style, song: Song, bench: Bench | None = None, polished: bool = False) -> _Prepared:
     style = written_for(style, song.beat.seed)
     bench = bench or OneBench()
     per_tick = song.flat().seconds_per_tick
@@ -231,7 +237,7 @@ def _prepared(style: Style, song: Song, bench: Bench | None = None) -> _Prepared
     gains: dict[bool, dict[str, float]] = {False: {}, True: {}}
     for ((other, track), (part, _)), level in zip(measured.items(), levels, strict=True):
         gains[other][track] = dsp.db(style.level_of(part.beat.groove, part.beat.colour, track) - level)
-    return _Prepared(bench, pieces, gains, per_tick, frames(song.bars + TAIL_BARS, per_tick))
+    return _Prepared(bench, pieces, gains, per_tick, frames(song.bars + TAIL_BARS, per_tick), polished)
 
 
 def _laid(song: Song, prepared: _Prepared, track: str | None = None, *, backing: bool = False) -> np.ndarray:
@@ -246,7 +252,7 @@ def _laid(song: Song, prepared: _Prepared, track: str | None = None, *, backing:
             pieces = {track: pieces[track]}
         parts.append(part)
         gains = prepared.gains[part.section.other_groove]
-        work.append(_PartWork(part.section, part.entry, pieces, gains, per_tick, backing))
+        work.append(_PartWork(part.section, part.entry, pieces, gains, per_tick, backing, prepared.polished))
     for part, bus in zip(parts, prepared.bench.each(_bus, work), strict=True):
         start = frames(part.start_bar, per_tick)
         length = min(len(bus), total - start)
@@ -277,9 +283,18 @@ def _effects(style: Style, song: Song, prepared: _Prepared, reference: float) ->
     return _transitions(style, song, prepared.total, prepared.per_tick, reference, swells)
 
 
-def render_song(style: Style, song: Song, bench: Bench | None = None, *, backing: bool = False) -> Audio:
+def _mastered(premix: np.ndarray, hook: slice, polished: bool) -> np.ndarray:
+    if not polished:
+        return mix.master(premix, mix.drive_for(premix[hook], MASTER_LUFS))
+    premix = finish.Finish.of(premix[hook])(premix)
+    return mix.master(premix, mix.drive_for(premix[hook], MASTER_LUFS, finish.CORRECTIONS))
+
+
+def render_song(
+    style: Style, song: Song, bench: Bench | None = None, *, backing: bool = False, polished: bool = False
+) -> Audio:
     """The backing is for measuring only and takes time of its own."""
-    prepared = _prepared(style, song, bench)
+    prepared = _prepared(style, song, bench, polished)
     premix = _laid(song, prepared)
     hook = _hook(song, prepared.per_tick)
     reference = float(np.abs(premix[hook]).max())
@@ -287,15 +302,16 @@ def render_song(style: Style, song: Song, bench: Bench | None = None, *, backing
     gain = dsp.db(HEADROOM_DB) / reference
     premix *= gain
     behind = _laid(song, prepared, backing=True) * gain if backing else None
-    drive = mix.drive_for(premix[hook], MASTER_LUFS)
-    return Audio(mix.master(premix, drive), behind, hook)
+    return Audio(_mastered(premix, hook, polished), behind, hook)
 
 
-def render_stems(style: Style, song: Song, bench: Bench | None = None) -> Iterator[tuple[str, np.ndarray]]:
+def render_stems(
+    style: Style, song: Song, bench: Bench | None = None, *, polished: bool = False
+) -> Iterator[tuple[str, np.ndarray]]:
     """Every instrument alone and the transitions, as (name, frames x 2), at the level they have in the song
     before the master. They add up to what the master gets. One at a time, so that a long song fits in memory.
     """
-    prepared = _prepared(style, song, bench)
+    prepared = _prepared(style, song, bench, polished)
     premix = _laid(song, prepared)
     reference = float(np.abs(premix[_hook(song, prepared.per_tick)]).max())
     del premix
@@ -315,19 +331,21 @@ def _wrapped(premix: np.ndarray, length: int) -> np.ndarray:
     return result
 
 
-def render_hook_loop(style: Style, song: Song, bench: Bench | None = None) -> np.ndarray:
+def render_hook_loop(
+    style: Style, song: Song, bench: Bench | None = None, *, polished: bool = False
+) -> np.ndarray:
     """The hook of a song with all its layers, as a loop without a seam. `song` is composed as a loop."""
-    prepared = _prepared(style, song, bench)
+    prepared = _prepared(style, song, bench, polished)
     premix = _wrapped(_laid(song, prepared), frames(song.bars, prepared.per_tick))
     premix *= dsp.db(HEADROOM_DB) / np.abs(premix).max()
-    return mix.master(premix, mix.drive_for(premix, MASTER_LUFS))
+    return _mastered(premix, slice(None), polished)
 
 
 def render_loop_stems(
-    style: Style, song: Song, bench: Bench | None = None
+    style: Style, song: Song, bench: Bench | None = None, *, polished: bool = False
 ) -> Iterator[tuple[str, np.ndarray]]:
     """Like render_stems, for a loop."""
-    prepared = _prepared(style, song, bench)
+    prepared = _prepared(style, song, bench, polished)
     length = frames(song.bars, prepared.per_tick)
     gain = dsp.db(HEADROOM_DB) / np.abs(_wrapped(_laid(song, prepared), length)).max()
     for track in prepared.pieces[0]:

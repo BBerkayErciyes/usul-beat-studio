@@ -42,6 +42,8 @@ export const tr: Texts = {
   off: 'kapalı',
   rhythm: 'Ritim',
   rhythmHint: "Yalnızca davulu ve 808'i değiştirir. Aynı melodide ritim denemek için seed'i sabit tut.",
+  finish: 'Bitmiş miks',
+  finishHint: 'Daha net, geniş ve dengeli. Kapalı: eski miks.',
   rhythmNames: {
     head_nod: 'Kafa sallatan',
     stumble: 'Tökezleyen',
@@ -98,6 +100,7 @@ export const tr: Texts = {
   },
   layerNames: {
     rhythm: 'Ritim',
+    finish: 'Miks',
     kick: 'Kick',
     snare: 'Trampet ve clap',
     hats: 'Hi-hat',
@@ -110,6 +113,7 @@ export const tr: Texts = {
     transitions: 'Geçişler',
   },
   soundNames: {
+    polished: 'Bitmiş',
     'kick-round': 'Yuvarlak',
     'kick-deep': 'Derin',
     'kick-punch': 'Vurucu',

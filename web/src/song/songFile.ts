@@ -15,7 +15,7 @@ export type SongInfo = {
 }
 
 /** The formats of beat.json that have sections. */
-export const SONG_FORMATS: readonly number[] = [5, 6, 7]
+export const SONG_FORMATS: readonly number[] = [5, 6, 7, 8]
 
 /** beat.json of a song. Null for a beat of the earlier usul studio, which has no sections. */
 export function parseSongFile(data: ArrayBuffer): SongInfo | null {

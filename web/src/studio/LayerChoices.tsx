@@ -1,6 +1,6 @@
 import type { Style } from '../api/beatApi.ts'
 import { useTexts } from '../i18n/language.ts'
-import { AUTO, chosenWith, OFF, RHYTHM, type Layers } from '../song/form.ts'
+import { AUTO, chosenWith, NOT_LAYERS, OFF, type Layers } from '../song/form.ts'
 import styles from './LayerChoices.module.css'
 
 type Props = {
@@ -13,10 +13,10 @@ type Props = {
 /** Every layer on auto, off, or with a sound of its own. */
 export function LayerChoices({ style, chosen, onChange }: Props) {
   const t = useTexts()
-  const { [RHYTHM]: rhythm, ...sounds } = chosen
-  const count = Object.keys(sounds).length
+  const others = Object.fromEntries(Object.entries(chosen).filter(([id]) => NOT_LAYERS.includes(id)))
+  const count = Object.keys(chosen).length - Object.keys(others).length
 
-  const layers = style.layers.filter(({ id }) => id !== RHYTHM)
+  const layers = style.layers.filter(({ id }) => !NOT_LAYERS.includes(id))
 
   return (
     <details className={styles.layers}>
@@ -41,7 +41,7 @@ export function LayerChoices({ style, chosen, onChange }: Props) {
         ))}
       </div>
       {count > 0 && (
-        <button type="button" className="link" onClick={() => onChange(rhythm ? { [RHYTHM]: rhythm } : {})}>
+        <button type="button" className="link" onClick={() => onChange(others)}>
           {t.layersReset}
         </button>
       )}

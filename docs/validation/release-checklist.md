@@ -175,6 +175,7 @@ açılır (depoda değil). Cevapları oradaki düğmeyle kopyala.
 - Cila turu: `output/polish-test/index.html`. Sonuç: ______
 - Yeni stiller ve çeşitlilik (9 dk): `output/variety-test/index.html`, yapan: `uv run python tools/build_variety_page.py ../output/variety-test`. Sonuç: (2026-12-29) hepsi 4 ya da 5, seed'ler açıkça farklı, ama ritim her yerde aynı. Boom bap'teki çıtırtı istenmiyor.
 - Aynı melodi, başka ritim (7 dk): `output/rhythm-test/index.html`, yapan: `uv run python tools/build_rhythm_page.py ../output/rhythm-test`. Sonuç: ______
+- Bitmiş miks, önce ve sonra (6 dk): `output/mix-test/index.html`, yapan: `uv run python tools/build_mix_page.py ../output/mix-test`. Sonuç: ______
 
 ## H. Rap stüdyosu (15 dk, render bekleme dahil)
 
