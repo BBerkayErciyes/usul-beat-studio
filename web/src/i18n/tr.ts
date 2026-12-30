@@ -333,7 +333,7 @@ export const tr: Texts = {
     instrument: 'Ne düzenlenecek',
     drums: 'Davul',
     scope: 'Değişiklik nereye uygulansın',
-    every: (part) => `Hepsi: ${part}`,
+    every: (part) => `Bütün ${part} bölümleri`,
     one: 'Yalnızca bu bölüm',
     different: (parts) => `Bazı ölçüleri farklı, onlar kendi notalarını korur: ${parts}`,
     bars: 'Bu bölümün ölçüleri',

@@ -116,7 +116,7 @@ function OpenEditor({ job, editing, player, volume, onSaved, engine, opened }: P
   const [draft, setDraft] = useState<Draft>(() => drafts.get(job.id) ?? draftOf(opened.song))
   const { song } = draft
   const [index, setIndex] = useState(() => Math.max(0, song.song.parts.findIndex(({ name }) => name === 'hook')))
-  const [scope, setScope] = useState<Scope>('every')
+  const [scope, setScope] = useState<Scope>('one')
   const [instrument, setInstrument] = useState<'drums' | typeof BASS>('drums')
   const [bar, setBar] = useState(0)
   const [splits, setSplits] = useState<Readonly<Record<number, number>>>({})
@@ -293,7 +293,7 @@ function OpenEditor({ job, editing, player, volume, onSaved, engine, opened }: P
             name="scope"
             label={e.scope}
             value={scope}
-            options={{ every: e.every(t.sectionNames[sectionKind(part.name)] ?? part.name), one: e.one }}
+            options={{ one: e.one, every: e.every(t.sectionNames[sectionKind(part.name)] ?? part.name) }}
             onChange={(next) => setScope(next as Scope)}
           />
         )}

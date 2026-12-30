@@ -332,7 +332,7 @@ export const en = {
     instrument: 'What to edit',
     drums: 'Drums',
     scope: 'Where a change goes',
-    every: (part: string) => `Every part: ${part}`,
+    every: (part: string) => `All parts named ${part}`,
     one: 'Only this part',
     different: (parts: string) => `Some bars differ and keep their own notes: ${parts}`,
     bars: 'Bars of this part',
