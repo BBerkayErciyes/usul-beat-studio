@@ -4,6 +4,8 @@ Built on 2026-12-30, not heard yet. What was decided and what differs from this 
 song model, the rhythms and the studio exist. Chords and melodies come later. The editor of the usul studio (tag `usul-studio-v1`,
 [design](phase-4b-editing.md)) is the source for undo, leaving with changes, and keyboard handling.
 
+How it could become an editor for all layers, with a timeline and a mixer: [pro-editor.md](pro-editor.md), a design.
+
 ## 1. What it has to fit
 
 Measured on seed 3 of three styles, songs of 2 minutes, one process:
