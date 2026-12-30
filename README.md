@@ -4,18 +4,23 @@ A web app that makes rap beats. Pick a style, a tempo, a key, a seed and a lengt
 with its 8 bar loop, a MIDI file and, on request, stems. The rhythm can be left to the seed or chosen
 by name, and every layer, from the kick to the transitions, can be left to the seed, turned off or given another sound.
 
-![The studio with a finished song: its parts as blocks, play, and the downloads](docs/screenshots/studio.png)
+![A song is made, played and jumped through, without sound](docs/screenshots/studio.gif)
 
 **Live demo:** not published yet.
 
-<!-- Screenshots to add to docs/screenshots before publishing, with the full system running:
-     studio.png      the page above, again with the rhythm choice
-     rhythm.png      the form with the list of rhythms open
-     phone.png       the page at 390 pixels
-     studio.gif      a song is made, played, and jumped through -->
-
 > **A work in progress.** The sounds and patterns are drafts made in code. Not published: there is no live demo yet.
 > The project began as a studio for Turkish rhythms. That one is tagged `usul-studio-v1`.
+
+<details>
+<summary>Pictures: a finished song, the list of rhythms, a phone</summary>
+
+![The studio with a finished song: its parts as blocks, play, and the downloads](docs/screenshots/studio.png)
+
+![The form with the list of rhythms open](docs/screenshots/rhythm.png)
+
+<img src="docs/screenshots/phone.png" width="390" alt="The same song on a phone, 390 pixels wide">
+
+</details>
 
 | Style | Tempo | Character |
 | --- | --- | --- |

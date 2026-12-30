@@ -41,3 +41,5 @@ npx playwright install chromium      # once, in web/
 python e2e/run.py studio
 python e2e/run.py screenshots        # writes docs/screenshots
 ```
+
+The pictures need uv, and the list of rhythms needs a screen, a virtual one is enough: `xvfb-run`.
