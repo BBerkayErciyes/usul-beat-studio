@@ -9,6 +9,7 @@ import { clockTime, sectionKind, type SongInfo } from '../song/songFile.ts'
 import { Notice } from './Notice.tsx'
 import { PlayButton } from './PlayButton.tsx'
 import styles from './SongPlayer.module.css'
+import { Vocals } from './Vocals.tsx'
 import { useSpaceKey } from './useSpaceKey.ts'
 
 /** The player can also play a saved song. */
@@ -35,6 +36,8 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
   const info = useSongInfo(job).data
   const state = useSyncExternalStore(player.subscribe, () => (isOwn(player, job) ? player.state : 'stopped'))
   const [failure, setFailure] = useState<unknown>(null)
+  /** A jump would tear the recording from its place. */
+  const [isRecording, setRecording] = useState(false)
   /** Where the next play starts, as a fraction. */
   const from = useRef(0)
 
@@ -95,7 +98,7 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
       )}
 
       {info && sections && sections.length > 1 && (
-        <Sections info={info} job={job} player={player} ready={sound.data !== undefined} onJump={jump} />
+        <Sections info={info} job={job} player={player} ready={sound.data !== undefined && !isRecording} onJump={jump} />
       )}
 
       <div className={styles.controls}>
@@ -123,6 +126,21 @@ export function SongPlayer({ job, player, volume, onVolume }: Props) {
           )}
         </Notice>
       ) : null}
+
+      {job.styleId && sound.data && (
+        <Vocals
+          key={`${job.id}:${type}`}
+          job={job}
+          sound={{ key: `${job.id}:${type}`, data: sound.data, loop: version === 'loop' }}
+          sections={sections ?? []}
+          player={player}
+          onRecording={(started) => {
+            setRecording(started)
+            // The loop stays when the song is ready meanwhile.
+            if (started) setChosen(version)
+          }}
+        />
+      )}
 
       <div>
         <h2 className={styles.heading}>{t.download}</h2>
