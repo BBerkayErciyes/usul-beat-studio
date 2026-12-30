@@ -1,0 +1,88 @@
+# Starts the full system over the data of the version before, as on a computer that has run it already, tries every
+# feature once and takes the pictures of the README. Runs only when somebody starts it:
+# gh workflow run first-start.yml -f before=v1.0
+name: First start
+
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: Tag or branch of the version before
+        default: rap-approved-4
+
+permissions:
+  contents: read
+
+concurrency:
+  group: first-start
+  cancel-in-progress: true
+
+jobs:
+  first-start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SAVED_DIR: ${{ github.workspace }}/usul-beat-studio/saved
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.before }}
+          path: usul-beat-studio
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: usul-beat-studio-sound-test
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+          enable-cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: usul-beat-studio-sound-test/web/.nvmrc
+          cache: npm
+          cache-dependency-path: usul-beat-studio-sound-test/web/package-lock.json
+      - name: Install the browser, while the version before is built
+        working-directory: usul-beat-studio-sound-test/web
+        run: |
+          (code=0; { npm ci && npx playwright install --with-deps chromium; } || code=$?; echo $code > /tmp/browser.exit) > /tmp/browser.log 2>&1 &
+      - name: The version before, with a saved song
+        working-directory: usul-beat-studio
+        run: |
+          cp .env.example .env
+          mkdir saved && chmod 777 saved
+          docker compose --env-file .env --profile app up -d --build --wait backend worker
+          api=http://127.0.0.1:18080/api/v1
+          id=$(curl -fsS -H 'Content-Type: application/json' -d '{"styleId":"dark-atmos-draft","length":"loop","seed":3}' $api/jobs | jq -r .id)
+          for _ in $(seq 60); do
+            state=$(curl -fsS $api/jobs/$id | jq -r .state)
+            [ "$state" = COMPLETED ] && break
+            sleep 2
+          done
+          curl -fsS -X POST $api/jobs/$id/save
+          curl -fsS $api/saved-songs
+          df -h / && docker system df
+      - name: The new version, over the data of the one before
+        working-directory: usul-beat-studio-sound-test
+        run: |
+          time docker compose --env-file ../usul-beat-studio/.env --profile app up -d --build --wait
+          docker compose ps
+          df -h / && docker system df && docker stats --no-stream
+      - name: Try everything and take the pictures
+        working-directory: usul-beat-studio-sound-test/web
+        env:
+          OLD_SONG: "1"
+        run: |
+          timeout 300 sh -c 'until [ -s /tmp/browser.exit ]; do sleep 2; done'
+          tail -n 5 /tmp/browser.log && [ "$(cat /tmp/browser.exit)" = 0 ]
+          xvfb-run -a -s "-screen 0 1440x1000x24" npx playwright test --project=smoke --project=screenshots
+      - if: ${{ !cancelled() }}
+        working-directory: usul-beat-studio-sound-test
+        run: |
+          docker stats --no-stream
+          docker compose logs --tail 60 backend worker web
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: first-start
+          path: |
+            usul-beat-studio-sound-test/docs/screenshots
+            usul-beat-studio-sound-test/web/test-results

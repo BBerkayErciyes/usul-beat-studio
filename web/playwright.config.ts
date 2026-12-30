@@ -16,5 +16,14 @@ export default defineConfig({
   projects: [
     { name: 'studio', testMatch: 'studio.spec.ts' },
     { name: 'screenshots', testMatch: 'screenshots.spec.ts' },
+    {
+      name: 'smoke',
+      testMatch: 'smoke.spec.ts',
+      // A microphone that beeps.
+      use: {
+        permissions: ['microphone'],
+        launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+      },
+    },
   ],
 })
