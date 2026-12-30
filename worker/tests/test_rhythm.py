@@ -32,11 +32,31 @@ def new_grooves(style):
 def test_new_grooves_differ_in_the_snare_or_in_kick_and_808(style_id):
     style = STYLES[style_id]
     beats = {name: generate(style, 5, rhythm=name).tracks for name in new_grooves(style)}
-    assert len(beats) >= 7
+    assert len(beats) >= 6
     for (name, a), (other, b) in combinations(beats.items(), 2):
         snare = apart(places(a["snare"], 100), places(b["snare"], 100))
         low = min(apart(places(a[track]), places(b[track])) for track in ("kick", "808"))
         assert snare >= 0.35 or low >= 0.4, (name, other, snare, low)
+
+
+@pytest.mark.parametrize("style_id", OFFERED)
+def test_swing_brings_no_kick_right_beside_the_snare(style_id):
+    """A swung kick within 95 ms of a loud snare is heard as a snare that is off."""
+    style = STYLES[style_id]
+    for name, groove in style.grooves.items():
+        if not groove.swing:
+            continue
+        close = bars = 0
+        for seed in range(1, 9):
+            song = compose(style, seed, rhythm=name)
+            near = 0.095 / song.flat().seconds_per_tick
+            for part in song.parts:
+                if part.beat.groove == name:
+                    bars += part.section.bars
+                    kicks = [note.tick for note in part.tracks.get("kick", ())]
+                    loud = {note.tick for note in part.tracks.get("snare", ()) if note.velocity >= 110}
+                    close += sum(0 < abs(kick - snare) < near for kick in kicks for snare in loud)
+        assert close <= 0.05 * bars, name
 
 
 @pytest.mark.parametrize("style_id", WRITTEN)

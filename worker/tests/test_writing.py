@@ -130,7 +130,7 @@ def test_the_tempo_ranges_and_backbeats_tell_the_styles_apart():
     assert ranges["boom-bap-draft"][1] < min(r[0] for name, r in ranges.items() if name != "boom-bap-draft")
     boom, drill = load_style("boom-bap-draft"), load_style("drill-draft")
     assert all(g.rolls_per_loop == (0, 0) for g in boom.grooves.values())
-    assert {name for name, g in boom.grooves.items() if not g.swing} == {"triplets"}
+    assert all(g.swing for g in boom.grooves.values())
     assert all(g.bass.figures for g in boom.grooves.values())
     for seed in range(1, 21):
         assert not any(note.slide for note in generate(boom, seed).tracks["808"])
