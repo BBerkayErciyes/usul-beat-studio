@@ -39,6 +39,7 @@ export const tr: Texts = {
   layersHint:
     'Otomatikte seed karar verir. Biten bir şarkının tek katmanını değiştirmek için önce orada "Bu ayarları kullan"a bas, böylece seed aynı kalır.',
   layersReset: 'Hepsi otomatik',
+  againOnAuto: 'Bütün katmanlar otomatikken yeniden dene',
   off: 'kapalı',
   rhythm: 'Ritim',
   rhythmHint: "Yalnızca davulu ve 808'i değiştirir. Aynı melodide ritim denemek için seed'i sabit tut.",
@@ -375,7 +376,7 @@ export const tr: Texts = {
     TEMPO_OUT_OF_RANGE: { title: 'Bu tempo stile uymuyor', text: 'Aralığın içinden bir değer seç.' },
     UNKNOWN_LAYER: { title: 'Bu stilde bu katman yok', text: 'Sayfayı yenile ve yeniden seç.' },
     UNKNOWN_SOUND: { title: 'Bu stilde bu ses yok', text: 'Sayfayı yenile ve yeniden seç.' },
-    NOTHING_TO_PLAY: { title: 'Bütün katmanlar kapalı', text: 'En az birini aç.' },
+    NOTHING_TO_PLAY: { title: 'Bütün katmanlar kapalıydı', text: 'Hepsi otomatiğe döndü. Yalnızca bazılarını kapat ya da şarkıyı böyle yap.' },
     FILES_DELETED: { title: 'Bu şarkının dosyaları silindi', text: 'Sayfayı yenile, sonra yeniden yap.' },
     JOB_NOT_COMPLETED: { title: 'Şarkı henüz bitmedi', text: 'Hazır olmasını bekle.' },
     OTHER_VERSION: { title: 'Bu şarkı eski bir sürümden', text: 'Stem dosyaları için yeniden yap.' },
@@ -391,7 +392,7 @@ export const tr: Texts = {
   failures: {
     INVALID_REQUEST: { title: 'Worker bu şarkıyı kabul etmedi', text: 'Tekrar dene veya güncellemeden sonra tüm servisleri yeniden başlat.' },
     UNKNOWN_USUL: { title: 'Worker bu ritmi tanımadı', text: 'Eski stüdyoya ait.' },
-    GENERATION_FAILED: { title: 'Şarkı yazılamadı', text: 'Başka bir seed dene. Katman kapattıysan birini geri aç: kalanlar bu şarkıda sessiz olabilir.' },
+    GENERATION_FAILED: { title: 'Şarkı yazılamadı', text: 'Başka bir seed dene. Katman kapattıysan otomatiğe al: kalanlar bu şarkıda sessiz olabilir.' },
     RENDERING_FAILED: { title: 'Şarkı seslendirilemedi', text: 'Başka bir seed dene.' },
     STORAGE_FAILED: { title: 'Dosyalar kaydedilemedi', text: 'Birazdan tekrar dene.' },
     INTERNAL_ERROR: { title: 'Bir şeyler ters gitti', text: 'Tekrar dene.' },

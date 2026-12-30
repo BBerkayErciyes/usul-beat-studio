@@ -38,6 +38,7 @@ export const en = {
   layersHint:
     'On auto the seed decides. To change one layer of a finished song, press "Use these settings" there first, so that the seed stays.',
   layersReset: 'All on auto',
+  againOnAuto: 'Try again with all layers on auto',
   off: 'off',
   rhythm: 'Rhythm',
   rhythmHint: 'Changes drums and 808 only. To compare rhythms on one melody, keep the seed.',
@@ -374,7 +375,7 @@ export const en = {
     TEMPO_OUT_OF_RANGE: { title: 'This tempo does not fit the style', text: 'Choose one inside the range.' },
     UNKNOWN_LAYER: { title: 'This style does not have this layer', text: 'Reload the page and choose again.' },
     UNKNOWN_SOUND: { title: 'This style does not have this sound', text: 'Reload the page and choose again.' },
-    NOTHING_TO_PLAY: { title: 'Every layer is off', text: 'Turn at least one on.' },
+    NOTHING_TO_PLAY: { title: 'Every layer was off', text: 'They are back on auto. Turn off only some of them, or make the song as it is.' },
     FILES_DELETED: { title: 'The files of this song were deleted', text: 'Reload the page, then make it again.' },
     JOB_NOT_COMPLETED: { title: 'The song is not finished', text: 'Wait until it is ready.' },
     OTHER_VERSION: { title: 'This song is from an earlier version', text: 'Make it again to get its stems.' },
@@ -390,7 +391,7 @@ export const en = {
   failures: {
     INVALID_REQUEST: { title: 'The worker did not accept this song', text: 'Try again, or restart all services after an update.' },
     UNKNOWN_USUL: { title: 'The worker did not know this rhythm', text: 'It belongs to the earlier studio.' },
-    GENERATION_FAILED: { title: 'The song could not be written', text: 'Try another seed. If you turned layers off, turn one on again: what is left can be silent in this song.' },
+    GENERATION_FAILED: { title: 'The song could not be written', text: 'Try another seed. If you turned layers off, put them back on auto: what is left can be silent in this song.' },
     RENDERING_FAILED: { title: 'The song could not be rendered', text: 'Try another seed.' },
     STORAGE_FAILED: { title: 'The files could not be saved', text: 'Try again in a moment.' },
     INTERNAL_ERROR: { title: 'Something went wrong', text: 'Try again.' },
