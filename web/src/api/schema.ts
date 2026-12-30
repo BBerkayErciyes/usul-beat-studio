@@ -494,7 +494,7 @@ export interface components {
         };
         EditRequest: {
             /** @description The whole song with every note, in the form of beat.render.requested.v4. */
-            song: Record<string, never>;
+            song: unknown;
         };
     };
     responses: never;

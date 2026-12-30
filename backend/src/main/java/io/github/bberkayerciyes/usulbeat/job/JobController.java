@@ -68,7 +68,7 @@ class JobController {
           @Schema(
               description =
                   "The whole song with every note, in the form of beat.render.requested.v4.",
-              type = "object")
+              implementation = Object.class)
           JsonNode song) {}
 
   @PostMapping("/{id}/edits")

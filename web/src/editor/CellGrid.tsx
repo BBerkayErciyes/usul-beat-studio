@@ -128,12 +128,12 @@ export function CellGrid(props: Props) {
                 key={beat}
                 type="button"
                 data-start={beat % 4 === 0}
-                aria-label={props.splitText(beat, splits[beat] ?? 4)}
+                // Begins with what is written on it, for people who say the name of a button.
+                aria-label={`${beatName(beat, splits[beat] ?? 4)}, ${props.splitText(beat, splits[beat] ?? 4)}`}
                 title={props.splitText(beat, splits[beat] ?? 4)}
                 onClick={() => props.onSplit?.(beat)}
               >
-                {Math.floor(beat / 4) + 1}.{(beat % 4) + 1}
-                {(splits[beat] ?? 4) !== 4 && ` ×${splits[beat]}`}
+                {beatName(beat, splits[beat] ?? 4)}
               </button>
             ) : (
               <span key={beat} data-start={beat % 4 === 0}>
@@ -180,4 +180,8 @@ export function CellGrid(props: Props) {
       </div>
     </div>
   )
+}
+
+function beatName(beat: number, split: number): string {
+  return `${Math.floor(beat / 4) + 1}.${(beat % 4) + 1}${split === 4 ? '' : ` ×${split}`}`
 }
