@@ -15,6 +15,7 @@ from usul_worker.beat.style_data import parse_style
 from usul_worker.crew import Crew, Needed, help_with
 from usul_worker.editor import Editor
 from usul_worker.engine import sounds
+from usul_worker.playback import Playback
 from usul_worker.song_job import KEYS, SONG_VERSION, SongFiles, SongMaker, SongRequest, check, edited_from
 from usul_worker.sound_pack import unpacked
 
@@ -63,6 +64,11 @@ class Generator:
         """Opens a finished song. `payload` has its tempo and key, and its notes when it was edited before."""
         values = json.loads(payload)
         return Editor(self._styles[values["styleId"]], values)
+
+    def play(self, payload: str) -> Playback:
+        """Like edit(), for a page that adds the notes up itself."""
+        values = json.loads(payload)
+        return Playback(self._styles[values["styleId"]], values)
 
 
 def unpack_sounds(directory: Path) -> Path:

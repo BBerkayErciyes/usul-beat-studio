@@ -32,6 +32,7 @@ MODULES = [
     "loudness.py",
     "pieces.py",
     "pitch.py",
+    "playback.py",
     "song_job.py",
     "song_midi.py",
     "song_render.py",

@@ -63,25 +63,29 @@ class Preview:
         self._made: OrderedDict[str, tuple[np.ndarray, list[dict[str, float]]]] = OrderedDict()
 
     def load(self, piece: Piece) -> np.ndarray:
-        ducks = DUCKED_BY.get(piece.track) == "kick"
-        plain = replace(piece, ducked_by=()) if ducks else piece
-        if plain.key not in self._made:
+        audio, ducking = self.plain(piece)
+        if ducking and piece.ducked_by:
+            starts = [synth.span(note, piece.per_tick)[0] for note in piece.ducked_by]
+            for shape in ducking:
+                audio = audio * dsp.duck(len(audio), starts, **shape)[:, None]
+        return audio
+
+    def plain(self, piece: Piece) -> tuple[np.ndarray, list[dict[str, float]]]:
+        """Without the ducking under the kick, and what that ducking is."""
+        if DUCKED_BY.get(piece.track) == "kick":
+            piece = replace(piece, ducked_by=())
+        if piece.key not in self._made:
             studio: list[_OpenStudio] = []
 
             def opened(of: layers.Studio) -> layers.Studio:
                 studio.append(_OpenStudio(of))
                 return studio[0]
 
-            self._made[plain.key] = (plain.render(opened), studio[0].ducking)
+            self._made[piece.key] = (piece.render(opened), studio[0].ducking)
             while len(self._made) > 1 and sum(audio.nbytes for audio, _ in self._made.values()) > KEPT:
                 self._made.popitem(last=False)
-        self._made.move_to_end(plain.key)
-        audio, ducking = self._made[plain.key]
-        starts = [synth.span(note, piece.per_tick)[0] for note in piece.ducked_by]
-        if ducks and starts:
-            for shape in ducking:
-                audio = audio * dsp.duck(len(audio), starts, **shape)[:, None]
-        return audio
+        self._made.move_to_end(piece.key)
+        return self._made[piece.key]
 
     def prepare(self, pieces: Iterable[Piece]) -> None:
         for piece in pieces:
