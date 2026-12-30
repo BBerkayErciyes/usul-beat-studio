@@ -184,3 +184,9 @@ def test_page_data_is_what_the_studio_offers(tool):
         choices = {str(layer): sounds for layer, sounds in written["choices"].items()}
         assert [(layer["id"], layer["sounds"]) for layer in style["layers"]] == list(choices.items())
     assert all(style["tempo"]["min"] < style["tempo"]["max"] for style in data["styles"])
+
+
+def test_a_finished_song_is_opened_for_editing(tool):
+    payload = {"styleId": "boom-bap-draft", "bpm": 90, "key": "F", "length": "loop", "seed": 5, "layers": {}}
+    opened = json.loads(Generator(json.dumps(tool.generator_data())).edit(json.dumps(payload)).open())
+    assert opened["song"]["song"]["parts"]

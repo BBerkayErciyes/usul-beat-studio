@@ -59,6 +59,11 @@ class Generator:
         making.step(False)
         return making.made()
 
+    def edit(self, payload: str) -> Editor:
+        """Opens a finished song. `payload` has its tempo and key, and its notes when it was edited before."""
+        values = json.loads(payload)
+        return Editor(self._styles[values["styleId"]], values)
+
 
 def unpack_sounds(directory: Path) -> Path:
     for file in directory.glob("*.packed"):
@@ -118,8 +123,3 @@ class Making:
         files = self._files
         assert files is not None
         return files.midi, files.wav, files.loop, files.metadata.decode(), files.bpm, files.key
-
-    def edit(self, payload: str) -> Editor:
-        """Opens a finished song. `payload` has its tempo and key, and its notes when it was edited before."""
-        values = json.loads(payload)
-        return Editor(self._styles[values["styleId"]], values)
