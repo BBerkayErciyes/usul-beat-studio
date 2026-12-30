@@ -95,60 +95,69 @@ try a line with the voice. A real flow comes from the person, and a wrong pictur
   that sounds familiar before publishing
 - Output of a model is not used to train anything, as everywhere in this project
 
-## 7. Local model or API
+## 7. The model: local and free
 
-This laptop has a graphics card with 4 GB, and 15 GB of memory that the browser and the containers share.
+Decided on 2026-12-30: no paid API. The model runs on the same computer as the studio, costs nothing for each text and sends nothing. An
+earlier version of this section compared an API; it is in the history of this file.
 
-| | Local model | API |
+**What fits.** The laptop has 15.2 GB of memory and a graphics card with 4 GB. The containers of the studio take about 3 GB, and 4 GB
+stay free as a rule. That leaves about 8 GB for Windows, the browser and the model together, so the model may take 2 to 3 GB of memory next
+to what it puts on the card.
+
+| Model, 4 bits | License | Memory, card included | Next to the studio |
+| --- | --- | --- | --- |
+| Qwen3.5 4B | Apache 2.0 [6] | about 3.5 GB, estimated from a file of 2.7 GB [6] | Yes, **first to try** |
+| Gemma 4 E2B | Apache 2.0 [4] | 4 GB [9] | Yes |
+| Gemma 4 E4B | Apache 2.0 [4] | 5.5 to 6 GB [9] | Only with most programs closed |
+| Gemma 4 12B | Apache 2.0 [4] | 7 to 8 GB [9] | No |
+
+Both families name many languages, neither publishes a number for Turkish alone in the pages that were read.
+
+**Speed, measured once** on this laptop with a model that was already installed (TranslateGemma 4B, 4 bits, through Ollama), without the
+studio, while another program used the card:
+
+| | Tokens per second | Memory |
 | --- | --- | --- |
-| Example | Gemma 4 E2B or E4B, Apache 2.0 [4] | Claude Sonnet 5.6 or Opus 5.6 |
-| Fits here | E2B is a download of at least 4.6 GB, E4B 6.6 GB [5]: more than the card holds, so part of it runs on the processor | Yes |
-| Cost | No price per text. Electricity, the download, and memory while it runs | See below |
-| Speed | Not measured. A model that does not fit on the card is slow | Not measured. Seconds to a minute is expected |
-| Turkish | Weaker, see below | Better expected, not proven for rap |
-| Privacy | Nothing leaves the computer | Topic and draft leave it. Not used for training without permission, deleted within 30 days, with exceptions [6] |
-| Works offline, in the demo | Offline yes, demo no | Neither: a key in a public page can be read by everybody |
-| Changes | A file that stays the same | Models are retired, the same request gives another text |
-| For a commercial product | License of the model has to be kept | Needs a key on the server, a limit for each user and a contract about the data |
+| Half on the card | 19 | 3.5 GB, of it 1.7 GB on the card |
+| Processor only | 11 | 2.9 GB |
 
-**Quality: what is known.** No source measures Turkish rap, so this is indirect:
+The first load took a minute, later ones a few seconds. A line is 12 to 15 tokens, so 24 candidate lines take about 20 to 35 seconds.
+Three rounds stay below two minutes. That is usable for four versions of a marked line and slow for a whole song. While a song renders, both
+share the processor, so a suggestion waits until the song is ready.
+
+**Turkish: an honest view.** Expect weak drafts.
 
 - TurkBench tests 27 open models in Turkish. Gemma 3 with 12 and 27 billion parameters reached 71 and 73, models of 7 to 9 billion
-  between 44 and 65, with 2 billion or less between 27 and 39 [7]. It has no creative writing. The size that fits here is at the weak end
-- With 6 GB, models of 7 to 8 billion parameters run on a laptop card in 4 bits. A Turkish version of one was not always better than a
-  general one [8]
-- Anthropic publishes 97 to 99.6% of the English score for its larger models in most of the 14 languages it lists. Turkish is not among
-  them, and the page asks to test other languages [9]
-- Both kinds fail at counting. Because of section 1 this matters less, but a model that misses more often needs more attempts
+  between 44 and 65, with 2 billion or less between 27 and 39 [7]. A model of 4 billion is not in it and probably lies between the
+  last two groups. It has no creative writing, and the newer models of the table above are not in it
+- Models tuned for Turkish are no way out: in Cetvel, with 33 open models, they were generally behind general ones [10]
+- The model of the speed test was asked twice for a hook of four lines on night and loneliness, 8 to 10 syllables, with rhyme. Seven
+  of eight lines had the right length. But three lines had a wrong form (such as *her şeyi dolmuş* instead of *doldurmuş*), and all were worn
+  pictures of fog, stars and night, closer to a school poem than to rap. This is a translation model and only two answers, so it shows
+  what to look for and not how good the models of the table are
+- No source was found that measures rap or rhyme in Turkish
 
-**Cost of the API.** Prices for a million tokens [10], and an estimate for one song: three rounds, together 10,000 tokens in and 18,000
-out, thinking included. The token numbers are an assumption, Turkish has to be counted first.
+What code can repair: length and rhyme, by asking for more lines and throwing away what does not fit. What it cannot repair: wrong
+grammar, clichés, no wordplay, no point of view. So the feature is worth building only as **a help with single lines**, such as other
+endings that rhyme or a shorter version of a line. "Write my song" would disappoint, and is not offered.
 
-| Model | In | Out | One song, estimated | 100 songs |
-| --- | --- | --- | --- | --- |
-| Claude Haiku 5.5 | $0.10 | $0.50 | $0.01 | $1 |
-| Claude Sonnet 5.6 | $2 | $10 | $0.20 | $20 |
-| Claude Opus 5.6 | $4 | $20 | $0.40 | $40 |
+**How it is connected.** The person installs a program that runs models, for example Ollama [8], and picks a model there. The studio does not
+download one and works without it. Requests go from the backend to an address on this computer only, never from the page. The model leaves the
+memory right after the answer, because other work on this laptop needs it. The demo has no suggestions: a download of 3 GB in a page is
+not reasonable.
 
-There is no free tier, the smallest purchase is $5. Other providers were not compared; the interface below does not depend on one.
-
-**Privacy.** A text about one's own life is personal. With an API the page has to say before the first request what is sent, to whom, and
-how long it is kept. Zero retention needs an agreement, and Opus 5.6 is one of the models that keep data for 30 days by rule [6]. Style, tempo
-and bars are harmless, the topic is not. Seed, song and voice are never sent.
-
-**Recommendation.** Neither one first, but the measuring code of sections 3 and 4: it is useful alone, for a text that the person writes,
-costs nothing, runs in the browser and in the demo, and sends nothing. Then one blind comparison (section 8) of a small local model and an
-API. If the local one is good enough, take it. My expectation is that it is not on this computer, and that Sonnet 5.6 is the first to try:
-its price is half of Opus, and it is not on the list of models with a fixed retention.
+**Recommendation.** Do not build it yet. First the test of step 2 below, half an hour of listening and reading. If fewer than a third of the
+lines are usable for Berkay, stop there and keep the counter, which already helps and needs no model.
 
 ## 8. How it would be built
 
 1. **Measure.** A page next to the song: one line for each bar, with syllables, rhyme level and the scheme in the margin. Text stays in the
    browser, like the voice. No model
-2. **Compare.** Ten requests, the same for each model, five beats of different styles. The code removes what does not fit. Berkay ranks the
-   rest without knowing which model wrote it. Also written down: share of lines that fit at the first attempt, time, real cost
+2. **Compare.** Qwen3.5 4B and Gemma 4 E2B, a download of 3 to 5 GB each [5], ten requests, five beats of different styles. The code
+   removes what does not fit. Berkay marks each line as usable or not, without knowing which model wrote it. Also written down: share of
+   lines that fit at the first attempt, time, and free memory with the studio running. Limit, set before the test: a third usable
 3. **Suggest.** Only if step 2 is worth it. The person marks lines, and gets four versions for them. A line that was written by hand is never
-   changed. Behind an interface like the audio model, so that local, API and none are three settings, and none is the default
+   changed. Behind an interface like the audio model, with two settings, local and none, and none is the default
 
 For each suggestion: ask for more lines than needed, measure all, keep those with the right count and rhyme, ask again only for the missing
 ones with the numbers that were wrong, stop after three rounds and show the best with a mark. A text that does not fit is
@@ -175,7 +184,7 @@ The recipe of a song does not change, and a text never changes the beat.
 **Questions for Berkay**
 
 - Is step 1 useful without suggestions? It decides whether step 2 follows
-- May a topic leave the computer at all? If not, only the local way is left
+- Is the download of two models for step 2 all right, and when is the laptop free for it?
 - Swearing is a part of the genre. Allow it, as a choice that is off at first? Proposed: yes, and never hate against groups
 - Who judges the flow? The numbers in section 3 need somebody who raps
 
@@ -185,11 +194,10 @@ The recipe of a song does not change, and a text never changes the beat.
 2. [Turkish phonology](https://en.wikipedia.org/wiki/Turkish_phonology), [syllabification](https://elon.io/grammar/turkish/writing/syllabification)
 3. [Turkish Lyric Intelligence v2](https://huggingface.co/datasets/mustafakemal0146/Turkish-Lyric-Intelligence-v2), CC BY-NC-SA 4.0, read only as a page, not downloaded
 4. [Gemma 4](https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/), sizes and license
-5. [Download sizes](https://ollama.com/library/gemma4)
-6. [API and data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention),
-   [how long data is stored](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data),
-   [training](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training)
+5. [Tags and sizes of Qwen3.5](https://ollama.com/library/qwen3.5/tags)
+6. [Qwen3.5 4B](https://huggingface.co/Qwen/Qwen3.5-4B), license and languages;
+   [file size](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF)
 7. [TurkBench](https://arxiv.org/html/2601.07020v2), 2026
-8. [Open models for Turkish documents on a laptop](https://arxiv.org/pdf/2609.28007), 2026
-9. [Multilingual support](https://platform.claude.com/docs/en/build-with-claude/multilingual-support)
-10. [Pricing](https://platform.claude.com/docs/en/about-claude/pricing)
+8. [Ollama](https://ollama.com), runs models on the own computer
+9. [Memory for Gemma 4](https://unsloth.ai/docs/models/gemma-4), memory and card together
+10. [Cetvel](https://aclanthology.org/2026.eacl-long.46), 2026
