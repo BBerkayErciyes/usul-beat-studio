@@ -75,6 +75,9 @@ sequenceDiagram
 
 After `completed` the browser reads `beat.json` for the sections of the song and plays the WAV files through the backend.
 
+An edited song is a job of its own with a parent: `POST /jobs/{id}/edits` sends `beat.render.requested.v4` with every note
+([ADR 0019](adr/0019-edited-songs-hold-their-notes.md)). The preview of the editor is made in the browser.
+
 Stems are made when somebody asks: `POST /jobs/{id}/stems` sends `beat.stems.requested.v3`, and
 `beat.stems.finished.v1` answers with the file or an error code. The job stays `COMPLETED` meanwhile.
 

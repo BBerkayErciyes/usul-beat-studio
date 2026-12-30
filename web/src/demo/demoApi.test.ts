@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { Job } from '../api/beatApi.ts'
+import type { Song } from '../editor/song.ts'
 import { memoryStore, type BeatStore } from './beatStore.ts'
 import { demoApi } from './demoApi.ts'
 import type { DemoData } from './demoData.ts'
@@ -40,6 +41,28 @@ const finished = async (api: ReturnType<typeof setUp>['api'], job: Job) => {
   await api.loadFile(job, 'midi').catch(() => {})
   return api.getJob(job.id)
 }
+
+describe('an edited song', () => {
+  const NOTES = { formatVersion: 1 } as unknown as Song
+
+  test('is a new one with its notes, also after the page was loaded again', async () => {
+    const { api, make, store } = setUp()
+    const original = await finished(api, await api.createJob({ styleId: 'dark', length: 'loop', seed: 7 }, 'a'))
+    const queued = await api.editor!.makeEdit(original.id, NOTES, 'b')
+    expect((await api.editor!.makeEdit(original.id, NOTES, 'b')).id).toBe(queued.id)
+    const edited = await finished(api, queued)
+    expect(edited).toMatchObject({ state: 'COMPLETED', parentId: original.id, seed: 7, bpm: 144, key: 'F' })
+    expect(JSON.parse(make.mock.calls[1][0]).payload).toMatchObject({ bpm: 144, key: 'F', song: NOTES })
+    expect(JSON.parse(make.mock.calls[0][0]).payload).not.toHaveProperty('song')
+
+    const later = setUp(store)
+    await finished(later.api, edited)
+    expect(JSON.parse(later.make.mock.calls[0][0]).payload.song).toEqual(NOTES)
+    expect((await later.api.listJobs(5)).find(({ id }) => id === edited.id)?.parentId).toBe(original.id)
+    expect(await later.api.editor!.loadNotes(edited.id)).toEqual(NOTES)
+    await expect(later.api.editor!.loadNotes(original.id)).rejects.toMatchObject({ code: 'SONG_NOT_EDITED' })
+  })
+})
 
 describe('the demo', () => {
   test('makes a song with the tempo and key that the seed chose', async () => {

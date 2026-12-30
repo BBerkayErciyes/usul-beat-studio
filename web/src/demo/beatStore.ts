@@ -1,4 +1,5 @@
 import type { SongRequest } from '../api/beatApi.ts'
+import type { Song } from '../editor/song.ts'
 
 /**
  * A finished song. Only what it takes to make it again is kept: the same settings give the same files, and the
@@ -10,6 +11,9 @@ export type StoredBeat = {
   createdAt: string
   /** With the tempo, key and seed that were used. */
   request: Required<Omit<SongRequest, 'layers'>> & Pick<SongRequest, 'layers'>
+  /** The song that was opened, and every note, if this one was edited. */
+  parentId?: string
+  song?: Song
 }
 
 export interface BeatStore {

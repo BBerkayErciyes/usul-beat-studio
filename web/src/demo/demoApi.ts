@@ -1,6 +1,8 @@
 import { isFinal, type BeatApi, type FileType, type Job, type JobListener, type SongRequest } from '../api/beatApi.ts'
 import { ApiError } from '../api/errors.ts'
 import { LIMITS } from '../api/limits.ts'
+import type { Song } from '../editor/song.ts'
+import { engineFiles } from '../python/files.ts'
 import { AUTO } from '../song/form.ts'
 import type { BeatStore, StoredBeat } from './beatStore.ts'
 import type { DemoData } from './demoData.ts'
@@ -48,7 +50,7 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
   }
 
   /** Makes the files of a job. Whatever goes wrong becomes a failed job, like in the full system. */
-  function open(job: Job, request: SongRequest, createdAt: string, isNew: boolean): Entry {
+  function open(job: Job, request: SongRequest, createdAt: string, isNew: boolean, notes?: Song): Entry {
     const entry: Entry = { job, listeners: new Set(), finished: Promise.resolve() }
     entries.set(job.id, entry)
     for (const old of forgetOldest(entries)) lastVersions.set(old.id, old.version)
@@ -66,6 +68,7 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
         seed: job.seed,
         modelVersion: job.modelVersion,
         layers,
+        ...(notes && { song: notes }),
       }
       const song = await generator.make(JSON.stringify({ jobId: job.id, payload }), (loop) => {
         entry.files = { loop: loop.slice().buffer }
@@ -73,8 +76,11 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
       })
       // The loop keeps its address, so that a playing or downloading one is not disturbed.
       entry.files = { ...filesOf(song), ...entry.files }
-      const stored = { ...payload, layers: job.layers, length: request.length!, bpm: song.bpm, key: song.key }
-      if (isNew) await store.put({ id: job.id, createdAt, request: stored })
+      if (isNew) {
+        const { styleId, seed } = payload
+        const used = { styleId, seed, layers: job.layers, length: request.length!, bpm: song.bpm, key: song.key }
+        await store.put({ id: job.id, createdAt, request: used, parentId: job.parentId, song: notes })
+      }
       change(entry, {
         state: 'COMPLETED',
         finishedAt: now(),
@@ -102,7 +108,38 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
     if (meanwhile) return meanwhile
     if (!stored) throw new ApiError(404, { code: 'JOB_NOT_FOUND' })
     const job: Job = { ...jobOf(stored, modelVersion), state: 'RENDERING', version: (lastVersions.get(id) ?? 1) + 1, finishedAt: undefined }
-    return open(job, stored.request, stored.createdAt, false)
+    return open(job, stored.request, stored.createdAt, false, stored.song)
+  }
+
+  /** A new job, or the one that the same key has made before. */
+  async function add(request: SongRequest, key: string, parentId?: string, notes?: Song): Promise<Job> {
+    const { modelVersion, styles } = await data()
+    const known = idsByKey.get(key)
+    if (known && entries.has(known)) return entries.get(known)!.job
+    const style = styles.find((each) => each.id === request.styleId)
+    if (!style) throw new ApiError(400, { code: 'UNKNOWN_STYLE' })
+    const id = crypto.randomUUID()
+    idsByKey.set(key, id)
+    const createdAt = now()
+    const job: Job = {
+      id,
+      parentId,
+      state: 'QUEUED',
+      attempt: 1,
+      version: 0,
+      styleId: style.id,
+      bpm: request.bpm,
+      key: request.key,
+      length: request.length ?? '2min',
+      layers: request.layers ?? {},
+      filesDeleted: false,
+      seed: request.seed ?? newSeed(),
+      modelVersion,
+      createdAt,
+      updatedAt: createdAt,
+      artifacts: [],
+    }
+    return open(job, { ...request, length: request.length ?? '2min' }, createdAt, true, notes).job
   }
 
   return {
@@ -118,34 +155,7 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
         .slice(0, size)
     },
     getJob: async (id) => (await find(id)).job,
-    createJob: async (request, key) => {
-      const { modelVersion, styles } = await data()
-      const known = idsByKey.get(key)
-      if (known && entries.has(known)) return entries.get(known)!.job
-      const style = styles.find((each) => each.id === request.styleId)
-      if (!style) throw new ApiError(400, { code: 'UNKNOWN_STYLE' })
-      const id = crypto.randomUUID()
-      idsByKey.set(key, id)
-      const createdAt = now()
-      const job: Job = {
-        id,
-        state: 'QUEUED',
-        attempt: 1,
-        version: 0,
-        styleId: style.id,
-        bpm: request.bpm,
-        key: request.key,
-        length: request.length ?? '2min',
-        layers: request.layers ?? {},
-        filesDeleted: false,
-        seed: request.seed ?? newSeed(),
-        modelVersion,
-        createdAt,
-        updatedAt: createdAt,
-        artifacts: [],
-      }
-      return open(job, { ...request, length: request.length ?? '2min' }, createdAt, true).job
-    },
+    createJob: (request, key) => add(request, key),
     followJob: (id, listener) => {
       const entry = entries.get(id)
       if (!entry) {
@@ -163,6 +173,19 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
       const file = entry.files?.[type]
       if (!file) throw new ApiError(404, { code: 'ARTIFACT_NOT_FOUND' })
       return file
+    },
+    editor: {
+      engine: async () => engineFiles(await data(), document.baseURI),
+      loadNotes: async (id) => {
+        const song = (await store.get(id))?.song
+        if (!song) throw new ApiError(404, { code: 'SONG_NOT_EDITED' })
+        return song
+      },
+      makeEdit: async (id, song, key) => {
+        const stored = await store.get(id)
+        if (!stored) throw new ApiError(404, { code: 'JOB_NOT_FOUND' })
+        return add(stored.request, key, id, song)
+      },
     },
   }
 }
@@ -204,10 +227,11 @@ function artifactsOf(files: Files, known: Job['artifacts'] = []): Job['artifacts
   )
 }
 
-function jobOf({ id, createdAt, request }: StoredBeat, modelVersion: string): Job {
+function jobOf({ id, createdAt, request, parentId }: StoredBeat, modelVersion: string): Job {
   const { styleId, bpm, key, length, seed, layers } = request
   return {
     id,
+    parentId,
     state: 'COMPLETED',
     attempt: 1,
     version: 3,

@@ -22,9 +22,9 @@ type Props = {
 type Phase = 'loading' | 'ready' | 'starting' | 'recording' | 'working'
 type Problem = { title: string; text: string }
 
-/** A beat with the same notes in time keeps its voice, whatever its sounds are. */
-const placeOf = ({ styleId, seed, bpm, key, length }: Job, loop: boolean) =>
-  [styleId, seed, bpm, key, length, loop ? 'loop' : 'song'].join(':')
+/** A beat with the same notes in time keeps its voice, whatever its sounds are. An edited song has its own. */
+const placeOf = ({ id, parentId, styleId, seed, bpm, key, length }: Job, loop: boolean) =>
+  [...(parentId ? [id] : []), styleId, seed, bpm, key, length, loop ? 'loop' : 'song'].join(':')
 
 /** 44 bytes of header, then two channels of 24 bit. */
 const secondsOfFile = (data: ArrayBuffer) => (data.byteLength - 44) / 6 / SAMPLE_RATE

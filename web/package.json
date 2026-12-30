@@ -11,6 +11,7 @@
     "dev": "vite",
     "api": "node scripts/api.mjs",
     "build": "tsc -b && vite build",
+    "engine": "node scripts/python-assets.mjs",
     "build:demo": "node scripts/demo-assets.mjs && tsc -b && vite build --config vite.demo.config.ts",
     "serve:demo": "node scripts/serve-demo.mjs",
     "lint": "eslint . --max-warnings 0 && node scripts/api.mjs --check",

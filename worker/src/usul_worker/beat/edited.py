@@ -1,9 +1,9 @@
 """A song as data: every part with every note, so that a person can change it. Standard library only.
 
-What compose() and the choices have made is written out whole, see docs/design/editor.md. An edited song
-needs the generator no more: it is read back into a `Song`, and the renderer treats it like any other. Loudness
-follows the notes when a song is generated. For an edited one the gains of the original are kept, so that fewer
-hats do not get louder.
+What compose() and the choices have made is written out whole, see docs/design/editor.md. An edited song needs
+the generator no more: it is read back into a `Song`, and the renderer treats it like any other. Loudness
+follows the notes when a song is generated. For an edited one the gains of the original are kept, so that
+fewer hats do not get louder.
 """
 
 from collections.abc import Mapping

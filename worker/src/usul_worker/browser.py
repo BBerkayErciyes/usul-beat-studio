@@ -1,4 +1,4 @@
-"""The generator of the static demo, which runs this package in the browser with Pyodide.
+"""The generator of the static demo and the engine of the editor: this package in the browser, with Pyodide.
 
 It is the worker's own code, so a seed gives the same song in the browser and in the full system. It needs
 numpy and mido. YAML and the style schema are not needed: the styles are checked when the demo is built.
@@ -10,6 +10,7 @@ from pathlib import Path
 
 from usul_worker.beat.choice import AUTO
 from usul_worker.beat.style_data import parse_style
+from usul_worker.editor import Editor
 from usul_worker.engine import sounds
 from usul_worker.song_job import KEYS, SONG_VERSION, SongRequest, edited_from, make_song
 
@@ -47,3 +48,8 @@ class Generator:
         )
         files = make_song(request, style, on_loop)
         return files.midi, files.wav, files.loop, files.metadata.decode(), files.bpm, files.key
+
+    def edit(self, payload: str) -> Editor:
+        """Opens a finished song. `payload` has its tempo and key, and its notes when it was edited before."""
+        values = json.loads(payload)
+        return Editor(self._styles[values["styleId"]], values)

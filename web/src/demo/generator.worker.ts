@@ -1,56 +1,18 @@
 /// <reference lib="webworker" />
-import type { PyodideAPI } from 'pyodide'
 import type { PyCallable, PyProxy } from 'pyodide/ffi'
+import { HOME, loadPython } from '../python/load.ts'
 import type { FromWorker, ToWorker } from './protocol.ts'
 
-const HOME = '/core'
 let make: PyCallable | undefined
 
 const send = (message: FromWorker, transfer: Transferable[] = []) => self.postMessage(message, { transfer })
 
 const fail = (error: unknown) => send({ type: 'failed', reason: String(error) })
 
-/**
- * Pyodide reports no progress, and it waits forever when one of its files cannot be loaded. So every fetch goes through
- * here: the bytes are counted, and a failure is reported at once.
- */
-function watchFetch(total: number) {
-  const plainFetch = self.fetch
-  let loaded = 0
-  self.fetch = async (...request) => {
-    const response = await plainFetch(...request).catch((error: unknown) => {
-      fail(error)
-      throw error
-    })
-    if (!response.ok || !response.body) {
-      fail(`HTTP ${response.status}`)
-      return response
-    }
-    const counter = new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        loaded += chunk.byteLength
-        send({ type: 'progress', share: Math.min(1, loaded / total) })
-        controller.enqueue(chunk)
-      },
-    })
-    response.body.pipeTo(counter.writable).catch(fail)
-    const { status, statusText, headers } = response
-    return new Response(counter.readable, { status, statusText, headers })
-  }
-}
-
-async function start({ python, core, bytes }: Extract<ToWorker, { type: 'start' }>) {
-  watchFetch(bytes)
-  const archive = fetch(core).then((response) => response.arrayBuffer())
-  // The files of Pyodide stay as they are, so the bundler must not touch this import.
-  const { loadPyodide } = (await import(/* @vite-ignore */ `${python}pyodide.mjs`)) as typeof import('pyodide')
-  const [pyodide, files]: [PyodideAPI, ArrayBuffer] = await Promise.all([loadPyodide({ indexURL: python }), archive])
-  await pyodide.loadPackage('numpy')
-  pyodide.unpackArchive(files, 'zip', { extractDir: HOME })
+async function start(files: Extract<ToWorker, { type: 'start' }>) {
+  const pyodide = await loadPython(files, (share) => send({ type: 'progress', share }), fail)
   make = pyodide.runPython(`
-import sys
 from pathlib import Path
-sys.path.insert(0, "${HOME}")
 from usul_worker.browser import Generator
 Generator(Path("${HOME}/generator.json").read_text(encoding="utf-8"), "${HOME}/sounds").make
 `) as PyCallable
