@@ -35,6 +35,7 @@ failed before.
 | Saved songs | The recipe was deleted first. When another program had the WAV open, the song was gone from the list and its 25 MB stayed | The recipe goes last, the song stays listed and can be deleted later |
 | Saved songs | A song could not be saved a second time on the same day if somebody had put a file into its old folder | It gets a folder of its own |
 | Layers | When only a layer is left that is silent in this song, the page said to restart all services | It says to turn a layer on or to try another seed |
+| Layers | After the warning that every layer is off, they stayed off, and the next try gave the same warning | The warning puts them back on auto. When what was left is silent in this song, the button tries again with all layers on auto |
 
 Checked without a fault: every sound of every layer and every rhythm in all seven styles as notes (6020 songs), and 112 loops in which
 only one layer plays, with and without the finished mix, as audio: none is silent, broken or too loud.
