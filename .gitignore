@@ -27,6 +27,10 @@
 *.aiff
 *.aif
 *.m4a
+*.webm
+*.aac
+*.opus
+/vocals/
 *.sf2
 *.sf3
 *.sfz

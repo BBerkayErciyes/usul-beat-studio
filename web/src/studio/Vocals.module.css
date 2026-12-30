@@ -1,0 +1,71 @@
+.vocals {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.vocals h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.hint {
+  max-width: 62ch;
+  font-size: 14px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 24px;
+}
+
+.field,
+.from {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.field input[type='range'] {
+  width: 220px;
+  height: 44px;
+  accent-color: var(--petrol);
+}
+
+.field input[type='number'],
+.from select {
+  width: 140px;
+  height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--petrol);
+  border-radius: 4px;
+  background: var(--skin);
+  color: var(--petrol);
+  font: inherit;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.from select {
+  width: auto;
+}
+
+.file {
+  cursor: pointer;
+}
+
+.file[data-disabled='true'] {
+  opacity: 0.6;
+}
+
+.file :focus-visible + span {
+  outline: 3px solid var(--petrol);
+  outline-offset: 3px;
+}
+
+.live {
+  align-self: center;
+  font-weight: 700;
+}
