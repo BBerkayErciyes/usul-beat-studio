@@ -32,7 +32,7 @@ export function RateSong({ job, ratings }: { job: Job; ratings: Ratings }) {
       <p className="small-print">
         {t.ratingHint}{' '}
         {count > 0 && (
-          <a className="link" href={ratings.exportUrl} download>
+          <a className="link" href={ratings.exportUrl(stored.data ?? [])} download="ratings.json">
             {t.exportRatings(count)}
           </a>
         )}

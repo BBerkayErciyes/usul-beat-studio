@@ -6,6 +6,7 @@ import { tr } from '../i18n/tr.ts'
 export const STUDIO_TEXTS: Record<Language, Texts> = {
   en: {
     ...en,
+    saveHint: 'Kept with its sound in this browser until you delete it or clear the data of this site. A download is the safer copy.',
     historyHint: 'What you made before. The settings are kept in this browser only. Opening one makes it again.',
     states: { ...en.states, QUEUED: 'Waiting for the generator', GENERATING: 'Writing and rendering the song' },
     making: 'Preparing',
@@ -29,6 +30,7 @@ export const STUDIO_TEXTS: Record<Language, Texts> = {
   },
   tr: {
     ...tr,
+    saveHint: 'Sen silene veya bu sitenin verilerini temizleyene kadar sesiyle birlikte bu tarayıcıda kalır. İndirmek daha güvenli bir kopyadır.',
     historyHint: 'Daha önce yaptıkların. Ayarları yalnızca bu tarayıcıda saklanır. Birini açınca yeniden yapılır.',
     states: { ...tr.states, QUEUED: 'Üreticiyi bekliyor', GENERATING: 'Şarkı yazılıp seslendiriliyor' },
     making: 'Hazırlanıyor',

@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
-import type { SavedSong, SongLibrary, Style } from '../api/beatApi.ts'
+import { fileName, type SavedSong, type SongLibrary, type Style } from '../api/beatApi.ts'
 import { useDeleteSaved, useRetry, useSavedSongs } from '../api/queries.ts'
 import type { Player } from '../audio/player.ts'
 import { useLanguage } from '../i18n/language.ts'
@@ -80,7 +80,7 @@ function Item({ song, library, catalog, player, onReuse }: Props & { song: Saved
             key={file.type}
             className="link"
             href={file.url}
-            download
+            download={fileName(song, file.type)}
             aria-label={`${t.download}: ${t.fileKinds[file.type]}, ${label}`}
           >
             {t.fileKinds[file.type]}

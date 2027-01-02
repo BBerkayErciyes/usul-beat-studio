@@ -94,7 +94,7 @@ export function httpApi(): BeatApi {
             : client.PUT('/api/v1/jobs/{id}/rating', { params, body: { liked } }),
         )
       },
-      exportUrl: '/api/v1/ratings/export',
+      exportUrl: () => '/api/v1/ratings/export',
     },
     library: {
       list: (signal) => read(client.GET('/api/v1/saved-songs', { signal })),

@@ -227,6 +227,38 @@ test('edits the drums and the 808 of a loop, and makes a new song of it', async 
   expect(edited.equals(original)).toBe(false)
 })
 
+test('saves and rates a song in the browser', async ({ page }) => {
+  test.setTimeout(RENDER * 2)
+  await page.goto('./')
+  await length(page, 'Loop').click()
+  await page.getByRole('textbox', { name: 'Seed' }).fill('5')
+  await page.getByRole('button', { name: 'Make song' }).click()
+  await page.getByRole('button', { name: 'Save song' }).click({ timeout: RENDER })
+  const original = await wav(page)
+  await page.getByRole('button', { name: 'Yes', exact: true }).click()
+  const [ratings] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Download all ratings (1)' }).click(),
+  ])
+  expect(ratings.suggestedFilename()).toBe('ratings.json')
+  expect(JSON.parse((await readFile(await ratings.path())).toString())).toMatchObject({
+    formatVersion: 1,
+    ratings: [{ liked: true, seed: 5, length: 'loop' }],
+  })
+
+  // The sound itself is there after a reload, before anything is made again.
+  await page.reload()
+  const saved = page.getByRole('region', { name: 'Saved songs' })
+  const [file] = await Promise.all([page.waitForEvent('download'), saved.getByRole('link', { name: /WAV/ }).first().click()])
+  expect(file.suggestedFilename()).toMatch(/-seed5-loop.*\.wav$/)
+  expect((await readFile(await file.path())).equals(original)).toBe(true)
+  await saved.getByRole('button', { name: /^Play/ }).click()
+  await expect(saved.getByRole('button', { name: /^Stop/ })).toBeVisible()
+  await saved.getByRole('button', { name: /^Delete/ }).click()
+  await saved.getByRole('button', { name: 'Yes, delete' }).click()
+  await expect(saved.getByRole('listitem')).toHaveCount(0)
+})
+
 test('gives the loop of a song long before the song', async ({ page }) => {
   test.setTimeout(RENDER * 2)
   await page.goto('./')

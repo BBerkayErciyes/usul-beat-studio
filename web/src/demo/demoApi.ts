@@ -6,6 +6,7 @@ import { engineFiles } from '../python/files.ts'
 import { AUTO } from '../song/form.ts'
 import type { BeatStore, StoredBeat } from './beatStore.ts'
 import type { DemoData } from './demoData.ts'
+import { demoLibrary, demoRatings, type SavedStore } from './keep.ts'
 import { GeneratorError, type Generator } from './generator.ts'
 import type { MadeSong } from './protocol.ts'
 
@@ -26,6 +27,7 @@ type Options = {
   data: () => Promise<DemoData>
   generator: Pick<Generator, 'load' | 'make'>
   store: BeatStore
+  saved: SavedStore
 }
 
 const TYPES: Record<FileType, string> = {
@@ -37,8 +39,8 @@ const TYPES: Record<FileType, string> = {
 }
 const now = () => new Date().toISOString()
 
-/** The studio without a backend: the Python generator and renderer run in this browser. It makes no stems and saves nothing. */
-export function demoApi({ data, generator, store }: Options): BeatApi {
+/** The studio without a backend: the Python generator and renderer run in this browser. It makes no stems. */
+export function demoApi({ data, generator, store, saved }: Options): BeatApi {
   const entries = new Map<string, Entry>()
   const idsByKey = new Map<string, string>()
   /** Of songs whose files were given up. The page ignores a version that is not newer than the one it knows. */
@@ -142,6 +144,15 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
     return open(job, { ...request, length: request.length ?? '2min' }, createdAt, true, notes).job
   }
 
+  const getJob = async (id: string) => (await find(id)).job
+  const loadFile: BeatApi['loadFile'] = async (job, type) => {
+    const entry = await find(job.id)
+    if (!entry.files?.[type]) await entry.finished
+    const file = entry.files?.[type]
+    if (!file) throw new ApiError(404, { code: 'ARTIFACT_NOT_FOUND' })
+    return file
+  }
+
   return {
     listStyles: async () => (await data()).styles,
     listJobs: async (size) => {
@@ -154,7 +165,7 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .slice(0, size)
     },
-    getJob: async (id) => (await find(id)).job,
+    getJob,
     createJob: (request, key) => add(request, key),
     followJob: (id, listener) => {
       const entry = entries.get(id)
@@ -167,13 +178,9 @@ export function demoApi({ data, generator, store }: Options): BeatApi {
       if (!isFinal(entry.job)) entry.listeners.add(listener)
       return () => void entry.listeners.delete(listener)
     },
-    loadFile: async (job, type) => {
-      const entry = await find(job.id)
-      if (!entry.files?.[type]) await entry.finished
-      const file = entry.files?.[type]
-      if (!file) throw new ApiError(404, { code: 'ARTIFACT_NOT_FOUND' })
-      return file
-    },
+    loadFile,
+    library: demoLibrary(saved, loadFile),
+    ratings: demoRatings(getJob),
     editor: {
       engine: async () => engineFiles(await data(), document.baseURI),
       loadNotes: async (id) => {

@@ -1,8 +1,7 @@
 # usul-beat-studio
 
 A web app that makes rap beats. Pick a style, a tempo, a key, a seed and a length, press one button, and get a full song
-with its 8 bar loop, a MIDI file and, on request, stems. The rhythm can be left to the seed or chosen
-by name, and every layer, from the kick to the transitions, can be left to the seed, turned off or given another sound.
+with its 8 bar loop, a MIDI file and, on request, stems.
 
 ![A song is made, played and jumped through, without sound](docs/screenshots/studio.gif)
 
@@ -22,6 +21,25 @@ by name, and every layer, from the kick to the transitions, can be left to the s
 
 </details>
 
+## What it does
+
+| | Studio | Demo in the browser |
+| --- | --- | --- |
+| Songs in 7 styles, with a rhythm by name or by seed, and every layer on auto, off or with another sound | yes | yes |
+| Finished mix: a wider, more even master. On for new songs, can be turned off | yes | yes |
+| Length | loop, 2, 3 or 4 minutes | loop or 2 minutes |
+| WAV, loop and MIDI | yes | yes |
+| Stems | yes | no |
+| Editor for drums and 808, with preview. An edit makes a new song | yes | yes |
+| Vocals: record or open a voice, set volume and start, download the mix | yes | yes |
+| Lyrics: one line for each bar, with syllables and rhymes counted for Turkish. No text is generated | yes | yes |
+| Saved songs, and a history of settings | in `saved/` | in the browser |
+| Ratings with the recipe of the song, and an export | yes | yes |
+
+Voice and lyrics stay in the browser in both, nothing sends them. The page is in English and Turkish.
+
+## Styles
+
 | Style | Tempo | Character |
 | --- | --- | --- |
 | Atmospheric Dark Trap | 136 to 152 BPM | bell melody in short phrases, harmonic minor |
@@ -38,7 +56,9 @@ A song is about 2, 3 or 4 minutes. Longer ones use the same material with more v
 drum details and transitions between the repeats. Tempo and key can be left to the seed. The same settings and seed give
 the same files.
 
-Run the full system, needs only Docker:
+## Run it
+
+The full system needs only Docker:
 
 ```
 docker compose --profile app up -d --build --wait
@@ -66,6 +86,8 @@ flowchart LR
   worker -->|"MIDI, WAV, loop, stems on request"| s3[(SeaweedFS, S3 API)]
   backend -->|read| s3
   backend -->|save| saved[/"saved/ on this computer"/]
+  web <-->|"voice, lyrics"| own[/"storage of the browser"/]
+  web -->|"edited bars"| preview["preview for the editor<br/>the worker's Python in Pyodide"]
 ```
 
 Details: [architecture](docs/architecture.md), [design](docs/design/rap-beat-maker.md), [decisions](docs/adr).
@@ -85,9 +107,10 @@ flowchart LR
 
 ## The demo in the browser
 
-The same page as static files, without a server: Python and numpy run as WebAssembly. It has all styles, rhythms and layers, and
-makes loops and songs of 2 minutes. The first visit loads 24 MB. On a laptop a loop then takes 5 to 11 seconds and a song
-about a minute, and its loop can be played long before that. Longer songs, stems and saved songs need the full system.
+The same page as static files, without a server: Python and numpy run as WebAssembly. The table above says what it has. The
+first visit loads about 19 MB. On a laptop a loop then takes 5 to 11 seconds and a song of 2 minutes half a minute to a
+minute, and its loop can be played long before that. Longer songs and stems need more memory than a browser tab should
+take. Saved songs and ratings are gone when the data of the site is deleted.
 [What was checked](docs/design/publishing-check.md).
 
 ## Engineering highlights
@@ -110,12 +133,11 @@ CI runs all of the tests.
 
 ## Limits
 
-- **Judged by one listener.** The first songs and loops were approved by ear; the later changes, the longer lengths and
-  the newest rhythms have not been heard yet.
-- **The editor is for drums and 808.** Chords and melodies cannot be edited, their sounds can be changed. It is new and has
-  not been tried by a person yet, see its [design](docs/design/editor.md).
+- **Judged by one listener.** Approved songs and rhythms were approved by the ear of one person, and not every seed was heard.
+- **The editor is for drums and 808.** Chords and melodies cannot be edited, their sounds can be changed. See its
+  [design](docs/design/editor.md). A larger editor was tested and [not built](docs/validation/editor-playback.md).
 - **No authentication.** All ports are published on 127.0.0.1 only. Do not make them reachable from other machines.
-- **The demo makes less:** loops and 2 minute songs, no stems. No test can hear, and Safari is open.
+- **Safari is open.** The demo runs in WebKit on Linux in CI, nobody has tried a real Safari.
 - **Unsaved songs are temporary.** Their files are deleted when the next song is ready, only the settings stay. Saved ones
   are in `saved/`, about 25 MB for 2 minutes.
 

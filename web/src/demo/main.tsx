@@ -9,13 +9,14 @@ import { demoData } from './demoData.ts'
 import { Generator } from './generator.ts'
 import { Introduction } from './Introduction.tsx'
 import { engineFiles } from '../python/files.ts'
+import { savedStore } from './keep.ts'
 import { STUDIO_TEXTS } from './texts.ts'
 
 const data = demoData()
 const generator = new Generator(async () => {
   return engineFiles(await data(), document.baseURI)
 })
-const api = demoApi({ data, generator, store: browserStore() })
+const api = demoApi({ data, generator, store: browserStore(), saved: savedStore() })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

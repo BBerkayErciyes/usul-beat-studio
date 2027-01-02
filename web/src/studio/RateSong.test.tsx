@@ -19,7 +19,7 @@ function setUp(refuse = false) {
       if (liked === null) stored.delete(id)
       else stored.set(id, liked)
     },
-    exportUrl: '/export',
+    exportUrl: () => '/export',
   }
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -53,7 +53,7 @@ test('says at once that the server is away, also when the ratings cannot be aske
   const answer = async () => {
     if (isAway) throw new UnreachableError('away')
   }
-  const ratings: Ratings = { list: () => answer().then(() => []), rate: answer, exportUrl: '/export' }
+  const ratings: Ratings = { list: () => answer().then(() => []), rate: answer, exportUrl: () => '/export' }
   render(
     <QueryClientProvider client={createQueryClient()}>
       <RateSong job={JOB} ratings={ratings} />
