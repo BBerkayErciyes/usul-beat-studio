@@ -14,12 +14,12 @@ import {
   laneNotes,
   lanesOf,
   monophonic,
-  newBass,
   newHit,
+  newNote,
   notesOf,
   restored,
   rolled,
-  sameNotes,
+  sameSong,
   slid,
   STEP,
   withGains,
@@ -121,14 +121,14 @@ describe('an edit', () => {
   test('that changes nothing gives the same song', () => {
     expect(edit(SONG, HOOK, 'kick', [...notesOf(hook, 'kick')], 'every')).toBe(SONG)
     const back = edit(edit(SONG, HOOK, 'kick', without, 'every'), HOOK, 'kick', notesOf(hook, 'kick'), 'every')
-    expect(sameNotes(back, SONG)).toBe(true)
+    expect(sameSong(back, SONG)).toBe(true)
   })
 
   test('can be taken back for one track, or for all parts of the name', () => {
     const next = edit(edit(SONG, HOOK, 'kick', [], 'every'), HOOK, 'snare', [], 'every')
     const kicksBack = restored(next, SONG, HOOK, 'kick', 'every')
-    expect(sameNotes(kicksBack, edit(SONG, HOOK, 'snare', [], 'every'))).toBe(true)
-    expect(sameNotes(restored(kicksBack, SONG, HOOK, 'snare', 'every'), SONG)).toBe(true)
+    expect(sameSong(kicksBack, edit(SONG, HOOK, 'snare', [], 'every'))).toBe(true)
+    expect(sameSong(restored(kicksBack, SONG, HOOK, 'snare', 'every'), SONG)).toBe(true)
     expect(restored(SONG, SONG, HOOK, 'kick', 'every')).toBe(SONG)
   })
 
@@ -151,7 +151,7 @@ describe('an edit', () => {
       const any = notes[random(notes.length || 1)]
       const kind = random(5)
       if (kind === 0) song = edit(song, at, 'kick', added(notesOf(part, 'kick'), newHit(part, KICK, tick)), scope)
-      else if (kind === 1) song = edit(song, at, BASS, added(notes, newBass(part, tick, 28 + random(24))), scope)
+      else if (kind === 1) song = edit(song, at, BASS, added(notes, newNote(part, BASS, tick, 28 + random(24))), scope)
       else if (kind === 2) song = edit(song, at, BASS, (any && slid(notes, any[0])) ?? notes, scope)
       else if (kind === 3) song = edit(song, at, BASS, notes.filter((note) => note !== any), scope)
       else song = edit(song, at, BASS, notes.map((note) => (note === any ? [note[0], 60 + random(3000), ...note.slice(2)] as unknown as Note : note)), scope)

@@ -10,13 +10,25 @@ import { createQueryClient } from '../api/queries.ts'
 import type { Player } from '../audio/player.ts'
 import { job } from '../test/fixtures.ts'
 import { drafts, unsaved } from './draft.ts'
-import { notesOf, type Song } from './song.ts'
+import { notesOf, type Note, type Part, type Song } from './song.ts'
 import { SongEditor } from './SongEditor.tsx'
 
 const { SONG, load } = vi.hoisted(() => ({ SONG: { current: null as unknown }, load: { current: null as unknown } }))
 vi.mock('./useEngine.ts', () => ({ useEngine: () => load.current }))
 
 const song = JSON.parse(readFileSync('src/test/song.json', 'utf8')) as Song
+/** The hook has a melody and a texture, the verse has neither. */
+const MELODY: Note[] = [
+  [0, 480, 66, 100, '', false, 0],
+  [1920, 960, 69, 90, '', false, 0],
+]
+const withMusic = (part: Part): Part => (part.name === 'hook' ? { ...part, tracks: { ...part.tracks, lead: MELODY, haze: [[0, 1920, 66, 100, '', false, 0]] } } : part)
+const SONG_WITH_MUSIC: Song = { ...song, song: { ...song.song, parts: song.song.parts.map(withMusic) }, loop: { ...song.loop!, parts: song.loop!.parts.map(withMusic) } }
+const ROWS = [
+  { track: 'lead', layer: 'melody', sound: 'organ' },
+  { track: 'counter', layer: 'counter', sound: 'glass' },
+  { track: 'haze', layer: 'texture', sound: 'haze' },
+]
 const kicks = (of: Song, name: string) => notesOf(of.song.parts.find((part) => part.name === name)!, 'kick')
 const makeEdit = vi.fn(async (_id: string, made: Song) => {
   SONG.current = made
@@ -31,7 +43,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
   const silence = async () => new Float32Array(4)
   const engine = { part: silence, sound: silence, gains: async () => [song.song.gains, song.loop!.gains] }
-  load.current = { phase: 'open', engine, opened: { song, generated: song, scale: [0], rolls: [] } }
+  load.current = { phase: 'open', engine, opened: { song: SONG_WITH_MUSIC, generated: SONG_WITH_MUSIC, scale: [1, 2, 4, 6, 8, 9, 11], rolls: [], layers: SONG_WITH_MUSIC.song.parts.map(() => ROWS) } }
 })
 
 const PLAYER = {
@@ -126,4 +138,62 @@ test.each([
   // 4.8 of 8 bars.
   show({ song: { isOn: true, shareOf: () => 0.6 }, isFollowing })
   await waitFor(() => expect(shownBars()).toEqual(bars))
+})
+
+const openMelody = async () => userEvent.click(screen.getByRole('button', { name: /^Melody Organ/ }))
+const melody = () => screen.getAllByRole('button', { name: /velocity/ }).map((note) => note.getAttribute('aria-label'))
+const make = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Make a new song' }))
+  await waitFor(() => expect(makeEdit).toHaveBeenCalled())
+  return (SONG.current as Song).song.parts[0]
+}
+
+test('everything that plays in a part is listed, also what is silent there', () => {
+  show()
+  const playing = within(screen.getByRole('group', { name: 'What plays in this part' }))
+  expect(playing.getAllByRole('button').map((each) => each.textContent)).toEqual(['Drums  ', '808 Warm bass guitar ', 'Melody Organ ', 'Counter melody Glass silent here'])
+  expect(screen.getByRole('switch', { name: /Texture/ })).toBeChecked()
+  expect(screen.getByRole('switch', { name: /Cymbal at the start/ })).toBeChecked()
+})
+
+test('the melody is changed with the keys alone', async () => {
+  show()
+  await openMelody()
+  const cursor = within(screen.getByRole('group', { name: 'Notes' })).getAllByRole('button')[0]
+  cursor.focus()
+  // The cursor starts at the height of the second note. Down to the first one, then the note goes up in the key, later, and louder.
+  while (!cursor.getAttribute('aria-label')!.startsWith('F#4')) await userEvent.keyboard('{ArrowDown}')
+  await userEvent.keyboard('{Control>}{ArrowUp}{ArrowRight}{/Control}{Shift>}{ArrowUp}{/Shift}')
+  expect(melody()).toContain('G#4, 1, 1, 2, velocity 105')
+  // A new note with Enter, and it is gone with the same key.
+  await userEvent.keyboard('{ArrowUp}{Enter}')
+  const count = melody().length
+  await userEvent.keyboard('{Enter}')
+  expect(melody().length).toBeLessThan(count)
+  const hook = await make()
+  expect(notesOf(hook, 'lead').map((note) => note[2])).toEqual([68, 69])
+  expect(notesOf(hook, '808')).toEqual(notesOf(song.song.parts[0], '808'))
+})
+
+test('a layer goes back to what was generated', async () => {
+  show()
+  await openMelody()
+  within(screen.getByRole('group', { name: 'Notes' })).getAllByRole('button')[0].focus()
+  await userEvent.keyboard('{Control>}a{/Control}{Delete}')
+  expect(screen.getByRole('button', { name: /^Melody Organ silent here/ })).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'This layer as generated' }))
+  expect([...unsaved]).toEqual([])
+})
+
+test('texture and transitions are switched, and a switch can be undone', async () => {
+  show()
+  await userEvent.click(screen.getByRole('switch', { name: /Texture/ }))
+  await userEvent.click(screen.getByRole('switch', { name: /Cymbal at the start/ }))
+  expect(screen.getByRole('switch', { name: /Texture/ })).not.toBeChecked()
+  const hook = await make()
+  expect(notesOf(hook, 'haze')).toEqual([])
+  expect(hook.start).toEqual([])
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  expect([...unsaved]).toEqual([])
 })

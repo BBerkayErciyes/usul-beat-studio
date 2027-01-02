@@ -124,7 +124,7 @@ test('save and delete', async ({ page }) => {
 test('editor', async ({ page }) => {
   await openLoop(page)
   const original = await download(page, () => page.getByRole('link', { name: 'MIDI' }).click())
-  await page.getByRole('button', { name: 'Edit drums and 808' }).click()
+  await page.getByRole('button', { name: 'Edit notes' }).click()
   const editor = page.getByRole('tabpanel', { name: 'Editor' })
   const drums = editor.getByRole('group', { name: 'Drums', exact: true })
   await drums.getByRole('button', { name: /^Kick, .*velocity/ }).first().click({ timeout: 120_000 })

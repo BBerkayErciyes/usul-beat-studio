@@ -182,7 +182,7 @@ test('counts syllables and rhymes of a text, and keeps it with the song', async 
   expect(sent).toEqual([])
 })
 
-test('edits the drums and the 808 of a loop, and makes a new song of it', async ({ page }) => {
+test('edits every layer of a loop, and makes a new song of it', async ({ page }) => {
   test.setTimeout(RENDER * 4)
   await page.goto('./')
   await makeLoop(page)
@@ -190,7 +190,7 @@ test('edits the drums and the 808 of a loop, and makes a new song of it', async 
   const original = await wav(page)
   const address = page.url()
 
-  await page.getByRole('button', { name: 'Edit drums and 808' }).click()
+  await page.getByRole('button', { name: 'Edit notes' }).click()
   const editor = page.getByRole('tabpanel', { name: 'Editor' })
   const play = page.getByRole('button', { name: 'Play', exact: true })
   await expect(play).toBeEnabled({ timeout: RENDER })
@@ -225,14 +225,55 @@ test('edits the drums and the 808 of a loop, and makes a new song of it', async 
     expect(await claps.count()).toBeGreaterThan(written)
   }).toPass({ intervals: [300], timeout: 20_000 })
 
-  await editor.getByText('808', { exact: true }).click()
-  const notes = editor.getByRole('group', { name: '808', exact: true })
-  const before = await notes.locator('[data-filled=true]').count()
-  await notes.locator('[data-filled=true]').first().click()
-  await expect(notes.locator('[data-filled=true]')).toHaveCount(before - 1)
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
-  await editor.getByRole('button', { name: '808 as generated' }).click()
-  await expect(notes.locator('[data-filled=true]')).toHaveCount(before)
+  // Every pitched layer is in the same roll. Here with the mouse, the keys are in SongEditor.test.tsx.
+  const layers = editor.getByRole('group', { name: 'What plays in this part' })
+  const roll = editor.getByRole('group', { name: 'Notes', exact: true })
+  const notes = roll.locator('[data-note]')
+  const drag = async (from: { x: number; y: number }, by: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + by.x, from.y + by.y, { steps: 4 })
+    await page.mouse.up()
+  }
+  const undo = editor.getByRole('button', { name: 'Undo', exact: true })
+  for (const layer of [/^808/, /^Melody/, /^(Pad|Chords)/]) {
+    await layers.getByRole('button', { name: layer }).first().click()
+    await expect(notes.first()).toBeVisible()
+    const before = await notes.count()
+    const first = notes.first()
+    await first.scrollIntoViewIfNeeded()
+    const box = (await first.boundingBox())!
+    const name = (await first.getAttribute('aria-label'))!
+    // Two rows up is another note of the key. One step of undo takes the whole drag back.
+    await drag({ x: box.x + 3, y: box.y + 8 }, { x: 0, y: -32 })
+    await expect(roll.getByRole('button', { name, pressed: true })).toHaveCount(0)
+    await expect(roll.locator('[data-note][aria-pressed=true]')).toHaveCount(1)
+    await undo.click()
+    await expect(roll.getByRole('button', { name }).last()).toBeVisible()
+    await expect(notes).toHaveCount(before)
+    await first.click({ button: 'right', position: { x: 3, y: 8 } })
+    await expect(notes).toHaveCount(before - 1)
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+    await editor.getByRole('button', { name: 'This layer as generated' }).click()
+    await expect(notes).toHaveCount(before)
+  }
+  // A second melody in a song that has none: a click sets a note, its end is dragged, and it is heard.
+  await layers.getByRole('button', { name: /^Counter melody/ }).click()
+  await expect(notes).toHaveCount(0)
+  // The roll is as high as all its pitches, and the window around it shows a part of them.
+  const view = roll.locator('..')
+  await view.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  const sheet = (await view.boundingBox())!
+  const middle = { x: sheet.x + sheet.width / 2, y: sheet.y + 120 }
+  expect(await view.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), middle)).toBe(true)
+  await page.mouse.click(middle.x, middle.y)
+  await expect(notes).toHaveCount(1)
+  const made = (await notes.first().boundingBox())!
+  await drag({ x: made.x + made.width - 3, y: made.y + 8 }, { x: made.width, y: 0 })
+  expect((await notes.first().boundingBox())!.width).toBeGreaterThan(1.5 * made.width)
+  await expect(page.getByText('Preview of Hook')).toBeVisible({ timeout: RENDER })
+  await editor.getByRole('switch').first().click()
+  await expect(editor.getByRole('switch').first()).not.toBeChecked()
 
   // Another page keeps the change and the engine, and its keys play no drums.
   await openTab(page, 'Generator')

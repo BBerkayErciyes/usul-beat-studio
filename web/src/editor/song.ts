@@ -6,11 +6,18 @@ export type Tracks = Readonly<Record<string, readonly Note[]>>
 export type Part = Readonly<{
   name: string
   bars: number
+  /** Sounds that lead into the part and out of it. Some names at the end stand for drums. */
+  start: readonly string[]
+  end: readonly string[]
+  /** Bars inside the part that open with a cymbal. */
+  crashBars: readonly number[]
   switched: boolean
   /** Which part of a step every second step comes later. */
   swing: number
   /** Ticks behind the beat, by track. */
   late: Readonly<Record<string, number>>
+  /** The sound of each instrument, by its kind. */
+  sounds: Readonly<Record<string, string>>
   tracks: Tracks
   // The rest is given back as it came.
   [field: string]: unknown
@@ -33,6 +40,9 @@ export const MAX_NOTES = 10_000
 const VELOCITY = 100
 const HIT = 60
 const LANE_TRACKS = { kick: 'kick', snare: 'snare', clap: 'snare', closed_hat: 'hats', open_hat: 'hats' } as const
+/** The drum tracks as one instrument of the page. */
+export const DRUMS = 'drums'
+export const DRUM_TRACKS = ['kick', 'snare', 'hats', 'percussion']
 export const LANES = Object.keys(LANE_TRACKS)
 
 export type Lane = { lane: string; track: string }
@@ -150,26 +160,66 @@ export function differing(song: Song, index: number, track: string): number[] {
   })
 }
 
-/** A track as it was generated: here, or in all parts of this name. */
-export function restored(song: Song, generated: Song, index: number, track: string, scope: Scope): Song {
-  const back = (parts: Parts, source: Parts, which: (index: number) => boolean): Parts => ({
-    ...parts,
-    parts: parts.parts.map((part, at) => (which(at) ? withNotes(part, track, notesOf(source.parts[at], track)) : part)),
-  })
+/** Gives a track other notes, here or in all parts of this name, each part its own. */
+function replaced(song: Song, index: number, track: string, scope: Scope, notes: (part: Part, at: number, isLoop: boolean) => readonly Note[]): Song {
   const chosen = scope === 'every' ? family(song, index) : [index]
+  const change = (parts: Parts, isLoop: boolean): Parts => ({
+    ...parts,
+    parts: parts.parts.map((part, at) => (isLoop || chosen.includes(at) ? withNotes(part, track, notes(part, at, isLoop)) : part)),
+  })
   const next: Song = {
     ...song,
-    song: back(song.song, generated.song, (at) => chosen.includes(at)),
-    loop:
-      song.loop && generated.loop && chosen.includes(firstHook(song))
-        ? back(song.loop, generated.loop, () => true)
-        : song.loop,
+    song: change(song.song, false),
+    loop: song.loop && chosen.includes(firstHook(song)) ? change(song.loop, true) : song.loop,
   }
-  return sameNotes(next, song) ? song : next
+  return sameSong(next, song) ? song : next
 }
 
-/** Whether two songs from the same recipe have the same notes. A track without notes is a track that is not there. */
-export function sameNotes(a: Song, b: Song): boolean {
+const partOf = (song: Song, at: number, isLoop: boolean) => (isLoop ? song.loop! : song.song).parts[at]
+
+/** A track as it was generated: here, or in all parts of this name. */
+export function restored(song: Song, generated: Song, index: number, track: string, scope: Scope): Song {
+  return replaced(song, index, track, scope, (_, at, isLoop) => notesOf(partOf(generated, at, isLoop), track))
+}
+
+/** Switches a track off, or on again with the notes that it had when the song was opened, or was generated with. */
+export function switched(song: Song, opened: Song, generated: Song, index: number, track: string, isOn: boolean, scope: Scope): Song {
+  return replaced(song, index, track, scope, (_, at, isLoop) => {
+    if (!isOn) return []
+    const had = notesOf(partOf(opened, at, isLoop), track)
+    return had.length > 0 ? had : notesOf(partOf(generated, at, isLoop), track)
+  })
+}
+
+/** The sounds between the parts. They are laid over the finished song and have no notes. */
+const LEADING = ['riser', 'reverse', 'swell', 'sweep', 'stop']
+const LANDING = ['impact', 'boom', 'crash']
+const INNER = 'crashes'
+
+/** The ones of a part, as they follow each other. */
+export function effectsOf(part: Part): string[] {
+  return [
+    ...part.start.filter((name) => LANDING.includes(name)),
+    ...(part.crashBars.length > 0 ? [INNER] : []),
+    ...part.end.filter((name) => LEADING.includes(name)),
+  ]
+}
+
+/** Switches one of them, where the generated song has it. */
+export function withEffect(song: Song, generated: Song, index: number, effect: string, isOn: boolean, scope: Scope): Song {
+  const chosen = scope === 'every' ? family(song, index) : [index]
+  const parts = song.song.parts.map((part, at) => {
+    const source = generated.song.parts[at]
+    if (!chosen.includes(at) || !effectsOf(source).includes(effect) || effectsOf(part).includes(effect) === isOn) return part
+    const keeps = (name: string) => (name === effect ? isOn : part.start.includes(name) || part.end.includes(name))
+    if (effect === INNER) return { ...part, crashBars: isOn ? source.crashBars : [] }
+    return { ...part, start: source.start.filter(keeps), end: source.end.filter(keeps) }
+  })
+  return parts.every((part, at) => part === song.song.parts[at]) ? song : { ...song, song: { ...song.song, parts } }
+}
+
+/** Whether two songs from the same recipe are the same. A track without notes is a track that is not there. */
+export function sameSong(a: Song, b: Song): boolean {
   const match = (one: Parts | null, other: Parts | null) =>
     one === other ||
     (one !== null &&
@@ -177,7 +227,11 @@ export function sameNotes(a: Song, b: Song): boolean {
       one.parts.every((part, index) => {
         const against = other.parts[index]
         const tracks = new Set([...Object.keys(part.tracks), ...Object.keys(against.tracks)])
-        return part === against || [...tracks].every((track) => same(notesOf(part, track), notesOf(against, track)))
+        return (
+          part === against ||
+          (effectsOf(part).join() === effectsOf(against).join() &&
+            [...tracks].every((track) => same(notesOf(part, track), notesOf(against, track))))
+        )
       }))
   return match(a.song, b.song) && match(a.loop, b.loop)
 }
@@ -216,6 +270,15 @@ export function felt(part: Part, track: string, tick: number): number {
   return Math.min(ticksOf(part) - 1, tick - at + Math.round(moved) + (part.late[track] ?? 0))
 }
 
+/** The opposite: the place of the grid that a played tick stands for. */
+export function unfelt(part: Part, track: string, tick: number): number {
+  const played = Math.max(0, tick - (part.late[track] ?? 0))
+  const at = played % (2 * STEP)
+  const swing = part.swing * STEP
+  const even = at <= STEP + swing ? (at * STEP) / (STEP + swing) : STEP + ((at - STEP - swing) * STEP) / (STEP - swing)
+  return played - at + Math.round(even)
+}
+
 /** The notes that belong to a cell of the grid. */
 export function inCell(part: Part, track: string, notes: readonly Note[], start: number, width: number): Note[] {
   // The generator rounds halves another way, so a hit can be one tick early.
@@ -233,13 +296,12 @@ export function newHit(part: Part, lane: Lane, tick: number): Note {
   return [felt(part, lane.track, tick), HIT, 0, velocity, lane.lane, false, 0]
 }
 
-/** Until the next note, but a quarter note at most. */
-export function newBass(part: Part, tick: number, pitch: number): Note {
-  const at = felt(part, BASS, tick)
-  const notes = notesOf(part, BASS)
-  const next = Math.min(...notes.map((note) => note[0]).filter((start) => start > at), ticksOf(part))
-  const velocity = median(notes.map((note) => note[3])) ?? VELOCITY
-  return [at, Math.max(1, Math.min(BEAT, next - at)), pitch, velocity, '', false, 0]
+/** A note as loud as the others of its track. On the 808 it ends where the next one starts. */
+export function newNote(part: Part, track: string, tick: number, pitch: number, length = BEAT): Note {
+  const at = felt(part, track, tick)
+  const notes = notesOf(part, track)
+  const end = track === BASS ? Math.min(...notes.map((note) => note[0]).filter((start) => start > at), ticksOf(part)) : ticksOf(part)
+  return [at, Math.max(1, Math.min(length, end - at)), pitch, median(notes.map((note) => note[3])) ?? VELOCITY, '', false, 0]
 }
 
 /** Adds a note. An 808 that sounds there ends, and one that starts there goes. */
@@ -272,3 +334,9 @@ export function rolled(part: Part, tick: number, roll: Roll): Note[] {
     .map(([at, length, velocity, tune]): Note => [felt(part, 'hats', start + at), length, 0, velocity, lane.lane, false, tune])
   return [...notesOf(part, 'hats').filter((note) => !gone.has(note)), ...hits]
 }
+
+/** Bar, beat and 16th, all from 1 on. */
+export const placeText = (tick: number) =>
+  [Math.floor(tick / BAR), Math.floor((tick % BAR) / BEAT), Math.round(((tick % BEAT) / STEP) * 100) / 100]
+    .map((number) => number + 1)
+    .join(', ')
