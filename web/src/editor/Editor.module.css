@@ -184,43 +184,6 @@
   pointer-events: none;
 }
 
-.bass .beat button {
-  height: 20px;
-  border-bottom: 1px solid var(--rule);
-}
-
-.bass .grid {
-  --label: 52px;
-  row-gap: 0;
-}
-
-.note {
-  position: absolute;
-  top: 1px;
-  bottom: 2px;
-  min-width: 6px;
-  border-left: 3px solid var(--petrol);
-  border-radius: 2px;
-  background: var(--petrol-light);
-  pointer-events: none;
-}
-
-.note[data-slide='true'] {
-  border-left-color: var(--oxblood);
-  background: var(--oxblood);
-}
-
-.handle {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(12px, 50%);
-  cursor: ew-resize;
-  pointer-events: auto;
-  touch-action: none;
-}
-
 .playhead {
   position: absolute;
   top: 0;
@@ -235,6 +198,309 @@
 .playhead[hidden],
 .position[hidden] {
   display: none;
+}
+
+/* The layers beside the notes, on a narrow page above them. */
+.work,
+.sheets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+}
+
+@media (min-width: 1100px) {
+  .work {
+    grid-template-columns: 268px minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+.layers,
+.layers > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.layers {
+  gap: 10px;
+}
+
+.layer {
+  display: grid;
+  gap: 2px;
+  min-height: 24px;
+  padding: 3px 8px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--tool);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.layer span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.layer input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+.layer svg {
+  width: 100%;
+  height: 12px;
+  fill: currentColor;
+}
+
+.layer[aria-pressed='true'] {
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.layer em {
+  margin-left: auto;
+  font-style: normal;
+}
+
+button.layer:hover:not([aria-pressed='true']) {
+  background: var(--rule);
+}
+
+.rollTools {
+  gap: 4px 16px;
+}
+
+.rollTools :global(.button) {
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
+.rollTools .field {
+  min-height: 36px;
+}
+
+.rollTools input[type='range'] {
+  width: 96px;
+}
+
+.rollTools select {
+  height: 36px;
+}
+
+.roll {
+  height: clamp(260px, calc(100dvh - 430px), 560px);
+  overflow: auto;
+  border: 1px solid var(--petrol);
+  scroll-padding: 28px 4px 60px 60px;
+}
+
+.rollGrid {
+  --label: 52px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--label) 1fr;
+  min-width: 460px;
+}
+
+.corner,
+.rollBeats {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  height: 24px;
+  background: var(--paper);
+}
+
+.corner,
+.pitches,
+.laneLabel {
+  left: 0;
+}
+
+.corner,
+.laneLabel {
+  z-index: 4;
+}
+
+.rollBeats {
+  display: flex;
+}
+
+.rollBeats span {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 4px;
+  border-left: 1px solid var(--petrol);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.rollBeats [data-start='true'] {
+  border-left-width: 3px;
+}
+
+.pitches {
+  position: sticky;
+  z-index: 2;
+  background: var(--skin);
+}
+
+.pitches span {
+  display: block;
+  height: 16px;
+  padding-left: 6px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+.pitches [data-marked='true'] {
+  background: var(--tool);
+  font-weight: 400;
+}
+
+.pitches [data-octave='true'] {
+  border-bottom-color: var(--petrol);
+}
+
+/* An empty place can be dragged over with a mouse, and a finger there moves the page. */
+.sheet {
+  position: relative;
+  overflow: hidden;
+  background: repeating-linear-gradient(var(--skin) 0 15px, var(--rule) 15px 16px);
+  cursor: crosshair;
+  touch-action: pan-x pan-y;
+}
+
+.dark,
+.line,
+.frame {
+  position: absolute;
+  pointer-events: none;
+}
+
+.dark {
+  right: 0;
+  left: 0;
+  height: 15px;
+  background: var(--tool);
+}
+
+.line {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--rule);
+}
+
+.line[data-kind='beat'] {
+  background: var(--muted);
+}
+
+.line[data-kind='bar'] {
+  width: 3px;
+  background: var(--petrol);
+}
+
+.frame {
+  border: 2px solid var(--oxblood);
+  background: rgb(150 24 43 / 12%);
+}
+
+.cursor,
+.pitched {
+  position: absolute;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.cursor {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.cursor:focus {
+  outline: 2px solid var(--oxblood);
+  outline-offset: -1px;
+}
+
+.pitched {
+  min-width: 5px;
+  cursor: grab;
+  touch-action: none;
+}
+
+/* The end, where the length is changed. */
+.pitched::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(9px, 33%);
+  content: '';
+  cursor: ew-resize;
+}
+
+.pitched b {
+  display: block;
+  height: 15px;
+  border-radius: 2px;
+  background: var(--petrol);
+}
+
+.pitched[data-slide='true'] b {
+  border-left: 3px solid var(--oxblood);
+}
+
+.pitched[aria-pressed='true'] b {
+  background: var(--oxblood);
+}
+
+.laneLabel,
+.velocities {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
+  height: 48px;
+  border-top: 1px solid var(--petrol);
+  background: var(--paper);
+}
+
+.laneLabel {
+  overflow: hidden;
+  padding: 2px 4px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.velocities {
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.velocities i {
+  position: absolute;
+  bottom: 0;
+  width: 5px;
+  background: var(--petrol);
+}
+
+.velocities [data-chosen='true'] {
+  background: var(--oxblood);
 }
 
 .rolls {

@@ -47,6 +47,7 @@ _TRACKS = {
     "texture": ("groan", "haze", "vinyl"),
     "transitions": (),
 }
+_LAYER_OF = {track: layer for layer, tracks in _TRACKS.items() for track in tracks}
 _KINDS = {"kick": "kick", "snare": "snare", "hats": "hat", "808": "808"}
 # The track that plays a melody sound, and the middle of the range in which it sounds as intended.
 _MELODIES = {
@@ -166,6 +167,11 @@ def with_choices(song: Song, style: Style, chosen: Mapping[str, str]) -> Song:
     if not next(part for part in result.parts if part.name == "hook").tracks:
         raise NothingToPlay("nothing is left to play")
     return result
+
+
+def layer_of(track: str, motif: str) -> str:
+    """The layer that a track belongs to, where the motif plays on the track `motif`."""
+    return "melody" if track == motif else _LAYER_OF[track]
 
 
 def _motif_track(style: Style, part: Part) -> str:

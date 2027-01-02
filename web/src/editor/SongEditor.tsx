@@ -17,6 +17,9 @@ import { CellGrid, type Cell, type Content, type Row } from './CellGrid.tsx'
 import { changed, draftOf, drafts, forget, redone, undone, unsaved, type Draft } from './draft.ts'
 import styles from './Editor.module.css'
 import { Outdated, type EditorEngine, type Opened } from './engine.ts'
+import { Layers } from './Layers.tsx'
+import { PianoRoll } from './PianoRoll.tsx'
+import { canEdit, inScale, louder, middleOf, nameOf, put as placed, resized, without, type Chosen } from './roll.ts'
 import { useInstrument, type Played } from './useInstrument.tsx'
 import { useEngine } from './useEngine.ts'
 import { Loops } from './loops.ts'
@@ -29,23 +32,26 @@ import {
   canPlay,
   countNotes,
   differing,
+  DRUMS,
   edit,
   family,
   inCell,
   laneNotes,
   lanesOf,
   MAX_NOTES,
-  newBass,
   newHit,
   notesOf,
+  placeText,
   restored,
   rolled,
-  sameNotes,
+  sameSong,
   slid,
   STEP,
   stepsOf,
+  switched,
   ticksOf,
   with_,
+  withEffect,
   withGains,
   type Lane,
   type Note,
@@ -82,7 +88,7 @@ type Props = {
 }
 
 /**
- * Changes the drums and the 808 of a finished song. The song itself stays, a changed one is a new song. Out of sight it
+ * Changes the notes of a finished song. The song itself stays, a changed one is a new song. Out of sight it
  * is not drawn again: its grid has hundreds of buttons, and the other pages would wait for them.
  */
 export const SongEditor = memo(Editor, (before, now) => !before.isSeen && !now.isSeen)
@@ -115,17 +121,18 @@ function Editor(props: Props) {
   )
 }
 
-const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-const pitchName = (pitch: number) => `${NOTES[pitch % 12]}${Math.floor(pitch / 12) - 1}`
-const LOWEST = 24
-const HIGHEST = 60
-const RANGE = 24
-/** Two octaves from a C on, with as many of the notes as possible. */
-function lowestOf(part: Part): number {
-  const pitches = notesOf(part, BASS).map((note) => note[2])
-  const inside = (low: number) => pitches.filter((pitch) => pitch >= low && pitch <= low + RANGE).length
-  return [24, 36].reduce((best, low) => (inside(low) > inside(best) ? low : best), LOWEST)
+/** The pitches of the keys on the computer keyboard, from a C on. */
+const LOWEST_KEYS = 24
+const HIGHEST_KEYS = 84
+/** The C below the middle of what a track plays. */
+function lowestOf(part: Part, instrument: string): number {
+  const middle = middleOf(part, instrument) ?? (instrument === BASS ? 36 : 66)
+  return Math.min(HIGHEST_KEYS, Math.max(LOWEST_KEYS, Math.floor((middle - 5) / 12) * 12))
 }
+/** Bars of a roll, as far as the part has them. */
+const ZOOMS = [1, 2, 4, 8]
+/** By the ticks of a step. */
+const GRIDS = [BEAT, BEAT / 2, STEP, STEP / 2, BEAT / 3, BEAT / 6, 0]
 
 const isWide = '(min-width: 960px)'
 const subscribeWidth = (listener: () => void) => {
@@ -146,11 +153,19 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
   const index = chosen !== null && chosen < song.song.parts.length ? chosen : firstHook(song.song.parts)
   const [shownIndex, setShownIndex] = useState(index)
   const [scope, setScope] = useState<Scope>('one')
-  const [instrument, setInstrument] = useState<'drums' | typeof BASS>('drums')
+  const [wanted, setWanted] = useState(DRUMS)
+  const rows = opened.layers[index] ?? []
+  // A part can lack the layer that was open before.
+  const instrument = wanted === BASS || rows.some((row) => canEdit(row) && row.track === wanted) ? wanted : DRUMS
+  const isPitched = instrument !== DRUMS
+  const [chosenNotes, setChosenNotes] = useState<Chosen>(new Set())
+  const [keepsKey, setKeepsKey] = useState(true)
+  const [grid, setGrid] = useState(STEP)
+  const [zoom, setZoom] = useState<number | null>(null)
   const [bar, setBar] = useState(0)
   const [splits, setSplits] = useState<Readonly<Record<number, number>>>({})
   const [cursor, setCursor] = useState<Cell | null>(null)
-  const [low, setLow] = useState(() => lowestOf(song.song.parts[index]))
+  const [low, setLow] = useState(() => lowestOf(song.song.parts[index], instrument))
   /** What is heard: the preview, or until it is made the part as it is in the song. */
   const [heard, setHeard] = useState<{ song: Song; index: number; channels: Channels; isClip: boolean } | null>(null)
   const [loops] = useState(() => new Loops(opened.song))
@@ -172,15 +187,17 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
   const isSounding = useSyncExternalStore(player.subscribe, () => player.key !== null)
   const ready = heard?.index === index
   const isCurrent = ready && heard.song === song && !heard.isClip
-  const hasChanges = !sameNotes(song, opened.song)
-  const bars = Math.min(wide ? 2 : 1, part.bars)
+  const hasChanges = !sameSong(song, opened.song)
+  const isBed = rows.some(({ track, layer }) => track === instrument && layer === 'pad')
+  const bars = Math.min((isPitched && zoom) || (isBed ? 2 : 1) * (wide ? 2 : 1), part.bars)
 
   if (shownIndex !== index) {
     setShownIndex(index)
     setBar(0)
     setSplits({})
     setCursor(null)
-    setLow(lowestOf(part))
+    setChosenNotes(new Set())
+    setLow(lowestOf(part, instrument))
   }
 
   const hear = useEffectEvent((channels: Channels, isClip: boolean) => {
@@ -238,8 +255,8 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
   }, [player, isSeen])
 
   const singles: Single[] =
-    instrument === BASS
-      ? [...new Set(notesOf(part, BASS).map((note) => note[2]))].map((pitch) => ({ track: BASS, lane: '', pitch }))
+    isPitched
+      ? [...new Set(notesOf(part, instrument).map((note) => note[2]))].map((pitch) => ({ track: instrument, lane: '', pitch }))
       : lanes.map(({ track, lane }) => ({ track, lane, pitch: 0 }))
   const sound = useSounds(engine, player, index, singles, isCurrent)
 
@@ -258,7 +275,7 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
   }
 
   function put(track: string, note: Note, gesture: string | null = null) {
-    change(track, (notes) => added(notes, note), gesture)
+    change(track, (notes) => (note[4] === '' ? placed(track, notes, note) : added(notes, note)), gesture)
   }
 
   const instrumentKeys = useInstrument({
@@ -269,8 +286,9 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
     lanes,
     instrument,
     low,
+    toKey: (pitch) => (keepsKey ? inScale(opened.scale, pitch) : pitch),
     msPerTick: 60_000 / song.beat.bpm / BEAT,
-    onOctave: (by) => setLow((now) => Math.min(HIGHEST - RANGE, Math.max(LOWEST, now + by))),
+    onOctave: (by) => setLow((now) => Math.min(HIGHEST_KEYS, Math.max(LOWEST_KEYS, now + by))),
     onSound: (played: Played) => sound(played),
     onNote: put,
     onUndo: () => setDraft(undone),
@@ -296,8 +314,16 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
     return (before + inPart * part.bars) / song.song.parts.reduce((sum, each) => sum + each.bars, 0)
   }
 
+  function open(next: string) {
+    setWanted(next)
+    setCursor(null)
+    setChosenNotes(new Set())
+    setLow(lowestOf(part, next))
+    setBar(0)
+  }
+
   async function finished(): Promise<Song> {
-    if (sameNotes(song, opened.generated)) return opened.generated
+    if (sameSong(song, opened.generated)) return opened.generated
     return withGains(song, ...(await engine.gains()))
   }
   function saveSong() {
@@ -309,7 +335,7 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
     }, true)
   }
 
-  const tracks = instrument === BASS ? [BASS] : [...new Set(lanes.map(({ track }) => track))]
+  const tracks = isPitched ? [instrument] : [...new Set(lanes.map(({ track }) => track))]
   const others = scope === 'every' ? [...new Set(tracks.flatMap((track) => differing(song, index, track)))] : []
   const back = tracks.reduce((now, track) => restored(now, opened.generated, index, track, scope), song)
   const problem = failure ?? save.error
@@ -331,18 +357,6 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
         </header>
 
         <div className={styles.tools}>
-          <Choice<'drums' | typeof BASS>
-            label={e.instrument}
-            value={instrument}
-            options={[
-              ['drums', e.drums],
-              [BASS, '808'],
-            ]}
-            onChange={(next) => {
-              setInstrument(next)
-              setCursor(null)
-            }}
-          />
           {family(song, index).length > 1 && (
             <Choice<Scope>
               label={e.scope}
@@ -376,14 +390,54 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
         {playsSong && hasChanges && <p>{e.songIsOld}</p>}
         {others.length > 0 && <p>{e.different(others.map((at) => names[at]).join(', '))}</p>}
 
+        <div className={styles.work}>
+        <Layers
+          part={part}
+          generated={opened.generated.song.parts[index]}
+          rows={rows}
+          current={instrument}
+          onOpen={open}
+          onSwitch={(track, isOn) => setDraft((now) => changed(now, switched(now.song, opened.song, opened.generated, index, track, isOn, scope)))}
+          onEffect={(effect, isOn) => setDraft((now) => changed(now, withEffect(now.song, opened.generated, index, effect, isOn, scope)))}
+        />
+        <div className={styles.sheets}>
         <Bars part={part} from={bar} shown={bars} place={place} onChange={view.onMove} tracks={tracks} />
 
-        {instrument === BASS ? (
-          <div className={styles.bass}>
-            <BassGrid part={part} low={low} scale={opened.scale} view={view} sound={isSounding ? null : sound} change={change}>
+        {isPitched ? (
+          <>
+            <RollTools
+              part={part}
+              track={instrument}
+              chosen={chosenNotes}
+              onChosen={setChosenNotes}
+              change={change}
+              grid={grid}
+              onGrid={setGrid}
+              bars={bars}
+              onBars={(next) => {
+                setZoom(next)
+                setBar(Math.floor(bar / next) * next)
+              }}
+              keepsKey={keepsKey}
+              onKeepsKey={setKeepsKey}
+            />
+            <PianoRoll
+              key={`${index}:${instrument}`}
+              part={part}
+              track={instrument}
+              label={e.notesOf}
+              scale={opened.scale}
+              keepsKey={keepsKey}
+              grid={grid}
+              {...view}
+              chosen={chosenNotes}
+              onChosen={setChosenNotes}
+              sound={isSounding ? null : (pitch) => sound({ track: instrument, lane: '', pitch })}
+              change={(next, gesture) => change(instrument, next, gesture)}
+            >
               <Playhead place={place} part={part} from={bar} bars={bars} />
-            </BassGrid>
-          </div>
+            </PianoRoll>
+          </>
         ) : (
           <DrumGrid
             part={part}
@@ -400,9 +454,7 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
           </DrumGrid>
         )}
 
-        {instrument === BASS ? (
-          <BassTools part={part} cursor={cursor} low={low} onLow={setLow} change={change} />
-        ) : (
+        {!isPitched &&
           cursor?.row === 'closed_hat' && (
             <div className={styles.rolls} role="group" aria-label={e.rolls}>
               <span>{e.rolls}</span>
@@ -422,23 +474,24 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
                 </button>
               ))}
             </div>
-          )
-        )}
+          )}
 
+        </div>
+        </div>
         <div className={styles.tools}>
           <button type="button" className="button" disabled={back === song} onClick={() => setDraft((now) => changed(now, back))}>
-            {instrument === BASS ? e.backBass : e.backDrums}
+            {isPitched ? e.backLayer : e.backDrums}
           </button>
           <button
             type="button"
             className="button"
-            disabled={sameNotes(song, opened.generated)}
+            disabled={sameSong(song, opened.generated)}
             onClick={() => setDraft((now) => changed(now, opened.generated))}
           >
             {e.backAll}
           </button>
         </div>
-        <p className="small-print">{e.hint}</p>
+        <p className="small-print">{isPitched && `${e.rollHint} `}{e.hint}</p>
         {instrumentKeys}
       </Page>
 
@@ -491,6 +544,9 @@ type BarsProps = { part: Part; from: number; shown: number; place: Place; onChan
 function Bars({ part, from, shown, place, onChange, tracks }: BarsProps) {
   const e = useTexts().editor
   const line = useRef<HTMLDivElement>(null)
+  const pitches = tracks.flatMap((track) => notesOf(part, track).map((note) => note[2]))
+  const [lowest, highest] = [Math.min(...pitches), Math.max(...pitches)]
+  const yOf = (pitch: number) => (highest === lowest ? 44 : 88 - ((pitch - lowest) / (highest - lowest)) * 88)
   useFrame(() => {
     const position = place()
     if (!line.current) return
@@ -512,9 +568,13 @@ function Bars({ part, from, shown, place, onChange, tracks }: BarsProps) {
             {tracks.flatMap((track) =>
               notesOf(part, track)
                 .filter(([tick]) => Math.floor(tick / BAR) === bar)
-                .map(([tick, , , velocity, lane]) => (
-                  <rect key={`${lane}${tick}`} x={tick % BAR} y={100 - velocity * 0.7} width={16} height={velocity * 0.7} />
-                )),
+                .map(([tick, length, pitch, velocity, lane], index) =>
+                  lane === '' ? (
+                    <rect key={index} x={tick % BAR} y={yOf(pitch)} width={Math.max(40, length)} height={12} />
+                  ) : (
+                    <rect key={index} x={tick % BAR} y={100 - velocity * 0.7} width={16} height={velocity * 0.7} />
+                  ),
+                ),
             )}
           </svg>
         </button>
@@ -528,11 +588,6 @@ type Change = (track: string, next: (notes: readonly Note[], part: Part) => read
 type View = { from: number; bars: number; total: number; onMove: (bar: number) => void; onCursor: (cell: Cell) => void }
 type GridProps = { part: Part; view: View; sound: ((single: Single) => void) | null; change: Change; children: ReactNode }
 
-/** Bar, beat and 16th, all from 1 on. */
-const placeText = (tick: number) =>
-  [Math.floor(tick / BAR), Math.floor((tick % BAR) / BEAT), Math.round(((tick % BEAT) / STEP) * 100) / 100]
-    .map((number) => number + 1)
-    .join(', ')
 const loudest = (notes: readonly Note[]) => Math.max(...notes.map((note) => note[3]))
 
 function DrumGrid({ part, lanes, splits, onSplit, view, sound, change, children }: GridProps & { lanes: Lane[]; splits: Readonly<Record<number, number>>; onSplit: (beat: number) => void }) {
@@ -598,171 +653,91 @@ function DrumGrid({ part, lanes, splits, onSplit, view, sound, change, children 
   )
 }
 
-function BassGrid({ part, low, scale, view, sound, change, children }: GridProps & { low: number; scale: readonly number[] }) {
-  const t = useTexts()
-  const e = t.editor
-  const notes = notesOf(part, BASS)
-  const rows = Array.from({ length: RANGE + 1 }, (_, index): Row => {
-    const pitch = low + RANGE - index
-    return { id: String(pitch), label: pitchName(pitch), isMarked: !scale.includes(pitch % 12) }
-  })
-  const noteIn = (now: Part, cell: Cell) =>
-    inCell(now, BASS, notesOf(now, BASS), cell.tick, cell.width).find((note) => String(note[2]) === cell.row)
-  const contentOf = (cell: Cell): Content => {
-    const note = noteIn(part, cell)
-    return note ? { velocity: note[3], text: '' } : null
-  }
-  const remove = (cell: Cell) =>
-    change(BASS, (all, now) => {
-      const gone = noteIn(now, cell)
-      return gone ? all.filter((note) => note !== gone) : null
-    })
-  const lengthen = (cell: Cell, steps: number) =>
-    change(BASS, (all, now) => {
-      const chosen = noteIn(now, cell)
-      return chosen ? withLength(all, chosen, chosen[1] + steps * STEP) : null
-    })
-  return (
-    <CellGrid
-      {...view}
-      label="808"
-      rows={rows}
-      splits={{}}
-      splitText={() => ''}
-      cellText={(row, tick, content) =>
-        e.cell(row.isMarked ? `${row.label}, ${e.outside}` : row.label, placeText(tick), content && content.velocity)
-      }
-      contentOf={contentOf}
-      onToggle={(cell) => {
-        if (contentOf(cell)) return remove(cell)
-        const pitch = Number(cell.row)
-        sound?.({ track: BASS, lane: '', pitch })
-        change(BASS, (all, now) => {
-          // One note at a time: another pitch in the same step gives way.
-          const gone = new Set(inCell(now, BASS, all, cell.tick, cell.width))
-          return added(all.filter((note) => !gone.has(note)), newBass(now, cell.tick, pitch))
-        })
-      }}
-      onRemove={remove}
-      onLength={lengthen}
-      onVelocity={(cell, velocity, gesture) =>
-        change(
-          BASS,
-          (all, now) => {
-            const chosen = noteIn(now, cell)
-            const next = Math.round(Math.min(127, Math.max(1, velocity)))
-            return chosen ? all.map((note) => (note === chosen ? with_(note, { velocity: next }) : note)) : null
-          },
-          gesture,
-        )
-      }
-      marks={(row, start, ticks) =>
-        notes
-          .filter((note) => String(note[2]) === row.id && note[0] < start + ticks && note[0] + note[1] > start)
-          .map((note) => {
-            const from = Math.max(note[0], start)
-            const to = Math.min(note[0] + note[1], start + ticks)
-            return (
-              <i
-                key={note[0]}
-                className={styles.note}
-                data-slide={note[5]}
-                style={{
-                  left: `${((from - start) / ticks) * 100}%`,
-                  width: `${((to - from) / ticks) * 100}%`,
-                  opacity: 0.45 + (note[3] / 127) * 0.55,
-                }}
-              >
-                {to === note[0] + note[1] && (
-                  <LengthHandle
-                    ticks={ticks}
-                    onDrag={(by, gesture) =>
-                      change(
-                        BASS,
-                        (all) => {
-                          const chosen = all.find((each) => each[0] === note[0])
-                          return chosen ? withLength(all, chosen, Math.round((note[1] + by) / 60) * 60) : null
-                        },
-                        gesture,
-                      )
-                    }
-                  />
-                )}
-              </i>
-            )
-          })
-      }
-    >
-      {children}
-    </CellGrid>
-  )
+type RollToolsProps = {
+  part: Part
+  track: string
+  chosen: Chosen
+  onChosen: (chosen: Chosen) => void
+  change: Change
+  grid: number
+  onGrid: (grid: number) => void
+  bars: number
+  onBars: (bars: number) => void
+  keepsKey: boolean
+  onKeepsKey: (keepsKey: boolean) => void
 }
 
-/** A longer note stops at the next one, and a shorter one lets go of the slide that starts at its end. */
-function withLength(notes: readonly Note[], chosen: Note, length: number): Note[] {
-  const next = Math.min(...notes.map((note) => note[0]).filter((tick) => tick > chosen[0]))
-  const longest = Math.max(chosen[1], Math.min(next - chosen[0], 4 * BAR))
-  return notes.map((note) => (note === chosen ? with_(note, { length: Math.min(longest, Math.max(60, length)) }) : note))
-}
-
-function LengthHandle({ ticks, onDrag }: { ticks: number; onDrag: (by: number, gesture: string) => void }) {
-  const held = useRef<{ x: number; perPixel: number; name: string; drag: typeof onDrag } | null>(null)
-  return (
-    <b
-      className={styles.handle}
-      onPointerDown={(event) => {
-        const row = event.currentTarget.parentElement?.parentElement
-        if (!row) return
-        event.currentTarget.setPointerCapture(event.pointerId)
-        // The length at the start of the drag is the one that counts.
-        held.current = { x: event.clientX, perPixel: ticks / row.clientWidth, name: crypto.randomUUID(), drag: onDrag }
-      }}
-      onPointerMove={(event) => {
-        const { current } = held
-        if (current) current.drag((event.clientX - current.x) * current.perPixel, current.name)
-      }}
-      onPointerUp={() => (held.current = null)}
-      onPointerCancel={() => (held.current = null)}
-    />
-  )
-}
-
-/** What can be done with the 808 note under the cursor. */
-function BassTools({ part, cursor, low, onLow, change }: { part: Part; cursor: Cell | null; low: number; onLow: (low: number) => void; change: Change }) {
+/** The settings of the roll, and what can be done with the chosen notes. */
+function RollTools({ part, track, chosen, onChosen, change, grid, onGrid, bars, onBars, keepsKey, onKeepsKey }: RollToolsProps) {
   const e = useTexts().editor
-  const notes = notesOf(part, BASS)
-  const chosen = cursor && inCell(part, BASS, notes, cursor.tick, cursor.width).find((note) => String(note[2]) === cursor.row)
-  const isHidden = notes.some((note) => note[2] < low || note[2] > low + RANGE)
-  const length = (steps: number) => () => change(BASS, (all) => chosen ? withLength(all, chosen, chosen[1] + steps * STEP) : null)
+  const notes = notesOf(part, track)
+  const group = notes.filter((note) => chosen.has(nameOf(note)))
+  const [first] = group
+  const isOne = group.length === 1
+  const length = (by: number) => () => {
+    const result = resized(part, track, notes, chosen, first, by * (grid || STEP), grid)
+    onChosen(result.chosen)
+    change(track, () => result.notes)
+  }
   return (
-    <div className={styles.tools}>
+    <div className={`${styles.tools} ${styles.rollTools}`}>
+      <label className={styles.field}>
+        <input type="checkbox" checked={keepsKey} onChange={(event) => onKeepsKey(event.target.checked)} />
+        {e.keepsKey}
+      </label>
+      <label className={styles.field}>
+        {e.grid}
+        <select value={grid} onChange={(event) => onGrid(Number(event.target.value))}>
+          {GRIDS.map((each) => (
+            <option key={each} value={each}>
+              {e.grids[each]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={styles.field}>
+        {e.zoom}
+        <select value={bars} onChange={(event) => onBars(Number(event.target.value))}>
+          {[...new Set([...ZOOMS.filter((each) => each < part.bars), Math.min(part.bars, 8)])].map((each) => (
+            <option key={each} value={each}>
+              {each}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className={styles.group}>
-        <button type="button" className="button" disabled={low <= LOWEST} onClick={() => onLow(low - 12)}>
-          {e.lower}
-        </button>
-        <button type="button" className="button" disabled={low >= HIGHEST - RANGE} onClick={() => onLow(low + 12)}>
-          {e.higher}
-        </button>
-      </div>
-      <div className={styles.group}>
-        <button type="button" className="button" disabled={!chosen} onClick={length(-1)}>
+        <label className={styles.field}>
+          {e.velocity}
+          <input
+            type="range"
+            min={1}
+            max={127}
+            disabled={!first}
+            value={first ? loudest(group) : 100}
+            onChange={(event) => change(track, (all) => louder(all, chosen, event.target.valueAsNumber), `velocity ${[...chosen].join()}`)}
+          />
+        </label>
+        <button type="button" className="button" disabled={!first} onClick={length(-1)}>
           {e.shorter}
         </button>
-        <button type="button" className="button" disabled={!chosen} onClick={length(1)}>
+        <button type="button" className="button" disabled={!first} onClick={length(1)}>
           {e.longer}
         </button>
-        <button
-          type="button"
-          className={chosen?.[5] ? 'button button-strong' : 'button'}
-          aria-pressed={chosen?.[5] ?? false}
-          disabled={!chosen || slid(notes, chosen[0]) === null}
-          onClick={() => change(BASS, (all) => (chosen ? slid(all, chosen[0]) : null))}
-        >
-          {e.slide}
+        {track === BASS && (
+          <button
+            type="button"
+            className={isOne && first[5] ? 'button button-strong' : 'button'}
+            aria-pressed={isOne && first[5]}
+            disabled={!isOne || slid(notes, first[0]) === null}
+            onClick={() => change(BASS, (all) => slid(all, first[0]))}
+          >
+            {e.slide}
+          </button>
+        )}
+        <button type="button" className="button" disabled={!first} onClick={() => change(track, (all) => without(all, chosen))}>
+          {e.remove}
         </button>
       </div>
-      {isHidden && <p>{e.hidden}</p>}
     </div>
   )
 }
-

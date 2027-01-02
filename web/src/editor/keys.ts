@@ -9,7 +9,7 @@ export const DRUM_KEYS: Readonly<Record<string, string>> = {
   KeyH: 'percussion',
 }
 /** Half tones above the lowest C. */
-export const BASS_KEYS: Readonly<Record<string, number>> = {
+export const PITCH_KEYS: Readonly<Record<string, number>> = {
   KeyZ: 0,
   KeyS: 1,
   KeyX: 2,

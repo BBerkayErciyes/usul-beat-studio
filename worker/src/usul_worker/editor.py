@@ -16,13 +16,13 @@ import numpy as np
 
 from usul_worker.beat import edited
 from usul_worker.beat.arrange import Part, Song
-from usul_worker.beat.choice import AUTO, FINISH, POLISHED, song_with
+from usul_worker.beat.choice import AUTO, FINISH, POLISHED, layer_of, song_with
 from usul_worker.beat.rap import roll_notes
 from usul_worker.beat.song import BAR, Note
 from usul_worker.beat.style import Style
 from usul_worker.beat.writing import SCALES, written_for
 from usul_worker.engine import dsp, layers, mix, synth
-from usul_worker.pieces import DUCKED_BY, Load, Piece, frames
+from usul_worker.pieces import DUCKED_BY, PLAYED, Load, Piece, frames
 from usul_worker.song_job import KEYS
 from usul_worker.song_render import (
     HEADROOM_DB,
@@ -36,6 +36,10 @@ from usul_worker.song_render import (
     gains_of,
 )
 
+# What a track is called among the sounds, where its name is not that of its sound.
+SOUND_NAMES = {"atmosphere": "drone", "melody": "bell", "counter": "glass"}
+# As a person thinks of a beat: what it is remembered by comes first.
+LAYER_ORDER = ("melody", "counter", "pad", "atmosphere", "texture")
 KEPT = 200_000_000  # Bytes of pieces. An edit replaces one or two, and an undo wants the old ones back.
 SILENT = 1e-3  # Of a single sound, where it is cut off.
 
@@ -132,8 +136,41 @@ class Editor:
                 "generated": self.generated,
                 "scale": sorted((beat.tonic + step) % 12 for step in SCALES[beat.mode]),
                 "rolls": self._rolls(),
+                "layers": [self._layers(index) for index in range(len(self._opened.song.parts))],
             }
         )
+
+    def _layers(self, index: int) -> list[dict[str, str]]:
+        """What can play in a part beside drums and 808: every track that the song has somewhere, as it is or
+        as it was generated. A second melody can be written into any song.
+        """
+        parts = self._opened.song.parts
+        part = parts[index]
+        played = [each.tracks for each in parts if each.section.other_groove == part.section.other_groove]
+        played += [
+            {name: notes for name, notes in each["tracks"].items() if notes}
+            for each in self.generated["song"]["parts"]
+            if each["switched"] == part.section.other_groove
+        ]
+        motif = ""
+        if self._payload["layers"].get("melody", AUTO) == AUTO:
+            motif = written_for(self._style, self._payload["seed"]).music[part.beat.colour].motif_track
+        found = [
+            (track, layer_of(track, motif), self._sound_name(track, part))
+            for track in dict.fromkeys(name for tracks in played for name in tracks)
+            if track not in edited.DRUM_TRACKS and track != "808"
+            # An instrument that this part has no sound for cannot play in it.
+            if track not in PLAYED or track in part.beat.sounds
+        ]
+        if not any(layer == "counter" for _, layer, _ in found):
+            found.append(("counter", "counter", SOUND_NAMES["counter"]))
+        found.sort(key=lambda each: LAYER_ORDER.index(each[1]))
+        return [dict(zip(("track", "layer", "sound"), each, strict=True)) for each in found]
+
+    def _sound_name(self, track: str, part: Part) -> str:
+        if track == "pad":
+            return self._opened.song.pad or "pad-warm"
+        return part.beat.sounds[track] if track in PLAYED else SOUND_NAMES.get(track, track)
 
     def _rolls(self) -> list[list[list[float]]]:
         """Each as (tick, length, velocity, tune) from its first step. Those of all grooves of the style."""
@@ -210,18 +247,23 @@ class Editor:
             return None
         part = min(having, key=lambda each: each.name not in ("hook", "switch"))
         style = written_for(self._style, song.beat.seed)
-        level = _loudness(self._preview.load, _pieces_of(style, song, part)[track])
-        return dsp.db(style.level_of(part.beat.groove, part.beat.colour, track) - level)
+        return self._level(style, part, _pieces_of(style, song, part)[track])
+
+    def _level(self, style: Style, part: Part, piece: Piece) -> float:
+        wanted = style.level_of(part.beat.groove, part.beat.colour, piece.track)
+        return dsp.db(wanted - _loudness(self._preview.load, piece))
 
     def sound(self, index: int, track: str, lane: str, pitch: int) -> bytes:
-        """One hit or one note of the 808, for a key that is pressed. The form is that of part()."""
+        """One hit or one note, for a key that is pressed. The form is that of part()."""
         song = self._opened.song
         part: Part = song.parts[index]
         style = written_for(self._style, song.beat.seed)
         note = Note(0, BAR if pitch else 1, pitch, 110, lane)
         hall = style.hall_of(part.beat.colour)
         piece = _piece(track, style, part.beat, song.pad, {track: (note,)}, 1, hall, tail=1)
-        audio = piece.render() * self._gain(part.section.other_groove, track, song) * self._drive
+        # A track that the song does not have yet has no level. Then it is as loud as its notes will make it.
+        gain = self._gain(part.section.other_groove, track, song) or self._level(style, part, piece)
+        audio = piece.render() * gain * self._drive
         loud = np.flatnonzero(np.abs(audio).max(axis=1) > SILENT)
         audio = audio[: loud[-1] + 1] if len(loud) else audio[:1]
         audio = audio * dsp.ramps(len(audio), 0, 0.01)[:, None]

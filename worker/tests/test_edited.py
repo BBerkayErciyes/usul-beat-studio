@@ -246,6 +246,53 @@ def test_single_sounds_for_the_keys():
     assert not np.array_equal(low[:1000], high[:1000])
 
 
+@pytest.mark.parametrize("style_id", OFFERED)
+def test_every_track_that_plays_has_a_layer(style_id):
+    for seed in range(6):
+        song = song_with(load_style(style_id), seed, "2min", {})
+        key = song_job.KEYS[song.beat.tonic]
+        opened = editor(styleId=style_id, seed=seed, length="2min", bpm=song.beat.bpm, key=key)
+        answer = json.loads(opened.open())
+        for part, layers in zip(answer["song"]["song"]["parts"], answer["layers"], strict=True):
+            known = {row["track"]: row["layer"] for row in layers}
+            assert len(known) == len(layers)
+            assert set(part["tracks"]) - {*edited.DRUM_TRACKS, "808"} <= set(known)
+            assert set(known.values()) <= {"pad", "atmosphere", "melody", "counter", "texture"}
+            assert "counter" in known.values()
+            if any(row["track"] in part["tracks"] for row in layers if row["layer"] == "melody"):
+                assert "melody" in known.values()
+
+
+@pytest.mark.parametrize(("style_id", "seed"), [("drill-draft", 3), ("dark-atmos-rich-draft", 3)])
+def test_changed_notes_of_every_layer_are_rendered_alone(style_id, seed, monkeypatch):
+    """Each pitched track of a hook gets a note more. Only its own piece is made again."""
+    song = song_with(load_style(style_id), seed, "loop", {})
+    opened = editor(styleId=style_id, seed=seed, bpm=song.beat.bpm, key=song_job.KEYS[song.beat.tonic])
+    answer = json.loads(opened.open())
+    notes = answer["song"]
+    first = opened.part(json.dumps(notes), 0)
+    rendered = []
+    render = editor_module.Piece.render
+    monkeypatch.setattr(
+        editor_module.Piece,
+        "render",
+        lambda piece, *opened: rendered.append(piece.track) or render(piece, *opened),
+    )
+    for row in answer["layers"][0]:
+        track = row["track"]
+        if row["layer"] not in ("melody", "counter", "pad"):
+            continue
+        changed = json.loads(json.dumps(notes))
+        changed["song"]["parts"][0]["tracks"].setdefault(track, []).append(
+            [480, 240, 64, 100, "", False, 0.0]
+        )
+        rendered.clear()
+        assert opened.part(json.dumps(changed), 0) != first
+        assert set(rendered) == {track}
+        sound = np.frombuffer(opened.sound(0, track, "", 64), "<f4")
+        assert 0.01 < np.abs(sound).max() <= 1
+
+
 def test_what_can_be_added_comes_from_the_style():
     answer = json.loads(editor().open())
     assert answer["song"] == answer["generated"]

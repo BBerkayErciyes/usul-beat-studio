@@ -234,7 +234,7 @@ test('edits a loop, and the new song keeps its notes when it is saved', async ({
   await make(page, 'Loop', '5')
   await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible({ timeout: 120_000 })
   const original = await download(page, 'MIDI')
-  await page.getByRole('button', { name: 'Edit drums and 808' }).click()
+  await page.getByRole('button', { name: 'Edit notes' }).click()
   const editor = page.getByRole('tabpanel', { name: 'Editor' })
   const drums = editor.getByRole('group', { name: 'Drums', exact: true })
   // The browser of this test has the security policy of the studio, so Python has to be allowed by it.

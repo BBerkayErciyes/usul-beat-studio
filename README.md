@@ -34,7 +34,7 @@ with its 8 bar loop, a MIDI file and, on request, stems.
 | Length | loop, 2, 3 or 4 minutes | loop or 2 minutes |
 | WAV, loop and MIDI | yes | yes |
 | Stems | yes | no |
-| Editor for drums and 808, with preview. An edit makes a new song | yes | yes |
+| Editor for drums, 808, melodies, chords and pads, with preview. An edit makes a new song | yes | yes |
 | Vocals: record or open a voice, set volume and start, download the mix | yes | yes |
 | Lyrics: one line for each bar, with syllables and rhymes counted for Turkish. No text is generated | yes | yes |
 | Saved songs with their lyrics, and a history of settings | in `saved/` | in the browser |
@@ -138,8 +138,8 @@ CI runs all of the tests.
 ## Limits
 
 - **Judged by one listener.** Approved songs and rhythms were approved by the ear of one person, and not every seed was heard.
-- **The editor is for drums and 808.** Chords and melodies cannot be edited, their sounds can be changed. See its
-  [design](docs/design/editor.md). A larger editor was tested and [not built](docs/validation/editor-playback.md).
+- **The editor changes notes, not the order of the parts or the levels.** Atmosphere, texture and transitions can only be switched on
+  and off. See its [design](docs/design/editor.md). A larger editor was tested and [not built](docs/validation/editor-playback.md).
 - **No authentication.** All ports are published on 127.0.0.1 only. Do not make them reachable from other machines.
 - **Safari is open.** The demo runs in WebKit on Linux in CI, nobody has tried a real Safari.
 - **Unsaved songs are temporary.** Their files are deleted when the next song is ready, only the settings stay. Saved ones

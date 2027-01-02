@@ -2,8 +2,9 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'rea
 import type { Player } from '../audio/player.ts'
 import { useTexts } from '../i18n/language.ts'
 import styles from './Editor.module.css'
-import { BASS_KEYS, DRUM_KEYS, english, keyNames, OCTAVE_KEYS, quantized, type KeyNames, type Quantize } from './keys.ts'
-import { BASS, newBass, newHit, ticksOf, with_, type Lane, type Note, type Part } from './song.ts'
+import { DRUM_KEYS, english, keyNames, OCTAVE_KEYS, PITCH_KEYS, quantized, type KeyNames, type Quantize } from './keys.ts'
+import { NOTES, pitchName } from './roll.ts'
+import { newHit, newNote, ticksOf, with_, type Lane, type Note, type Part } from './song.ts'
 import type { Single } from './useSounds.ts'
 
 export type Played = Single
@@ -14,9 +15,12 @@ type Options = {
   playing: boolean
   part: Part
   lanes: readonly Lane[]
-  instrument: 'drums' | typeof BASS
-  /** The lowest pitch of the grid, a C. */
+  /** The drums, or a track with pitches. */
+  instrument: string
+  /** The pitch of the first key, a C. */
   low: number
+  /** The note of the scale that a key plays. */
+  toKey: (pitch: number) => number
   msPerTick: number
   onOctave: (by: number) => void
   onSound: (sound: Played) => void
@@ -30,15 +34,16 @@ const storedDelay = () => Number(localStorage.getItem(DELAY) ?? 0) || 0
 const writesText = (target: EventTarget | null) =>
   target instanceof HTMLElement && target.matches('input:not([type=radio], [type=checkbox], [type=range]), textarea, select')
 
-/** The computer keyboard as drums or as an 808. Returns its settings and the map of its keys. */
+/** The computer keyboard as drums or as a piano. Returns its settings and the map of its keys. */
 export function useInstrument(options: Options): ReactNode {
   const { instrument } = options
+  const isPitched = instrument !== 'drums'
   const e = useTexts().editor
   const [isRecording, setRecording] = useState(false)
   const [grid, setGrid] = useState<Quantize>('16')
   const [delay, setDelay] = useState(storedDelay)
   const [nameOf, setNames] = useState<KeyNames>(() => english)
-  const held = useRef(new Map<string, { note: Note; at: number; gesture: string }>())
+  const held = useRef(new Map<string, { track: string; note: Note; at: number; gesture: string }>())
 
   useEffect(() => {
     let isWanted = true
@@ -67,15 +72,16 @@ export function useInstrument(options: Options): ReactNode {
     if (event.repeat || event.shiftKey) return
     const tick = place()
     const gesture = `played ${event.code} ${event.timeStamp}`
-    if (instrument === BASS) {
+    if (isPitched) {
       if (event.code in OCTAVE_KEYS) options.onOctave(OCTAVE_KEYS[event.code])
-      if (!(event.code in BASS_KEYS)) return
-      const pitch = options.low + BASS_KEYS[event.code]
-      options.onSound({ track: BASS, lane: '', pitch })
+      if (!(event.code in PITCH_KEYS)) return
+      const pitch = options.toKey(options.low + PITCH_KEYS[event.code])
+      options.onSound({ track: instrument, lane: '', pitch })
       if (tick === null) return
-      const note = newBass(options.part, tick, pitch)
-      held.current.set(event.code, { note, at: event.timeStamp, gesture })
-      return options.onNote(BASS, note, gesture)
+      const made = newNote(options.part, instrument, tick, pitch)
+      const note = grid === 'off' ? with_(made, { tick }) : made
+      held.current.set(event.code, { track: instrument, note, at: event.timeStamp, gesture })
+      return options.onNote(instrument, note, gesture)
     }
     const name = DRUM_KEYS[event.code]
     const lane = options.lanes.find((each) => each.lane === name || (name === 'percussion' && each.track === name))
@@ -86,14 +92,14 @@ export function useInstrument(options: Options): ReactNode {
     options.onNote(lane.track, grid === 'off' ? with_(hit, { tick }) : hit, gesture)
   })
 
-  /** An 808 is as long as its key was held. */
+  /** A note is as long as its key was held. */
   const up = useEffectEvent((event: KeyboardEvent) => {
     const played = held.current.get(event.code)
     if (!played) return
     held.current.delete(event.code)
     const ticks = Math.max(60, Math.round((event.timeStamp - played.at) / options.msPerTick / 60) * 60)
     const length = Math.min(ticks, ticksOf(options.part) - played.note[0])
-    options.onNote(BASS, with_(played.note, { length: Math.max(1, length) }), played.gesture)
+    options.onNote(played.track, with_(played.note, { length: Math.max(1, length) }), played.gesture)
   })
 
   useEffect(() => {
@@ -105,8 +111,8 @@ export function useInstrument(options: Options): ReactNode {
   }, [])
 
   const keys: [string, string][] =
-    instrument === BASS
-      ? Object.entries(BASS_KEYS).map(([code, half]) => [code, NOTES[half]])
+    isPitched
+      ? Object.entries(PITCH_KEYS).map(([code, half]) => [code, NOTES[half]])
       : Object.entries(DRUM_KEYS)
           .filter(([, lane]) => lane !== 'percussion' || options.lanes.some(({ track }) => track === lane))
           .map(([code, lane]) => [code, e.lanes[lane]])
@@ -119,13 +125,24 @@ export function useInstrument(options: Options): ReactNode {
             <kbd>{nameOf(code)}</kbd> {what}
           </li>
         ))}
-        {instrument === BASS && (
+        {isPitched && (
           <li>
             <kbd>{nameOf('Comma')}</kbd> <kbd>{nameOf('Period')}</kbd> {e.octave}
           </li>
         )}
       </ul>
-      <p>{e.keysHint}</p>
+      {isPitched && (
+        <div className={styles.group}>
+          <button type="button" className="button" aria-label={e.lower} title={e.lower} onClick={() => options.onOctave(-12)}>
+            −
+          </button>
+          <span>{e.keysFrom(pitchName(options.low))}</span>
+          <button type="button" className="button" aria-label={e.higher} title={e.higher} onClick={() => options.onOctave(12)}>
+            +
+          </button>
+        </div>
+      )}
+      <p>{isPitched ? e.rollKeysHint : e.keysHint}</p>
       <div className={styles.tools}>
         <label className={styles.field}>
           <input type="checkbox" checked={isRecording} onChange={(event) => setRecording(event.target.checked)} />
@@ -159,5 +176,3 @@ export function useInstrument(options: Options): ReactNode {
     </details>
   )
 }
-
-const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']

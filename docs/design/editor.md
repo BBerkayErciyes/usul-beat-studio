@@ -1,7 +1,7 @@
-# Editor for drums and 808
+# Editor
 
 Built on 2026-12-30, not heard yet. What was decided and what differs from this design is in section 8. It replaces the part "Editor" of [rap-beat-maker.md](rap-beat-maker.md) for drums and 808, written after the
-song model, the rhythms and the studio exist. Chords and melodies come later. The editor of the usul studio (tag `usul-studio-v1`,
+song model, the rhythms and the studio exist. Chords and melodies came on 2027-01-02, see section 9. The editor of the usul studio (tag `usul-studio-v1`,
 [design](phase-4b-editing.md)) is the source for undo, leaving with changes, and keyboard handling.
 
 How it could become an editor for all layers, with a timeline and a mixer: [pro-editor.md](pro-editor.md), a design.
@@ -182,7 +182,30 @@ Three reasons, three changes: the page waited for the preview (now the song is h
 (now up to 300 MB are kept), and a part that nobody wanted any more was still rendered to its end (now it ends after the instrument
 that is being rendered). The clip has the master of the song, the preview has not, so the level can change a little when it arrives.
 
-## 9. Still open
+## 9. Every layer
+
+Built on 2027-01-02. Before, a part without drums and 808 looked empty although it was heard. The page now lists everything that
+plays in a part, and the notes of all pitched layers are edited in one piano roll. [pro-editor.md](pro-editor.md) was checked
+against the code first:
+
+| Design of the full editor | Now |
+| --- | --- |
+| A new song format with patterns and a timeline | Not needed. Format 1 already holds every note of every track and the transitions. No contract, no backend rule and no line of the renderer changed |
+| Piano roll with scale, frame, velocity lane, for the 808 too | Taken. The own grid of the 808 is gone, so gestures are equal everywhere |
+| Single notes, added up in the browser | Not taken, it missed its limits. A change renders its track again, as for drums |
+| Timeline, mixer, quantize, copy and paste, ghost notes | Not built |
+
+- **Layers.** Drums, 808, melody, counter melody, pad and chords can be opened. What is silent in this part says so, and notes can be
+  written into it. A counter melody is offered in every song, also where the generator wrote none.
+- **Only on or off:** texture, atmosphere (its sound does not follow the places of its notes) and the transitions of the part. Only
+  what was generated can be switched on again. Transitions are not in the preview, they are heard in the new song.
+- **Key.** New and moved notes go to the closest note of the key. A switch turns that off. Notes that are there are never changed by it.
+- **Overlaps.** Two notes of one pitch do not sound at once in a track: the earlier one ends. Chords stay possible. The 808 has one note.
+- **Swing.** A moved note lands where the groove plays that step, as new drum hits do.
+
+## 10. Still open
+
+- Pads and choirs are heard seconds after a change, because their whole track is rendered again.
 
 - Nobody but a script has used it. Does it feel right, and is 20 s until the first sound acceptable?
 - Phones: the layout fits, but the memory of a real phone was not tested.

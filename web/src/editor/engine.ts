@@ -3,7 +3,15 @@ import type { PythonFiles } from '../python/load.ts'
 import type { Ask, FromEditor, ToEditor } from './protocol.ts'
 import type { Gains, Roll, Song } from './song.ts'
 
-export type Opened = { song: Song; generated: Song; scale: readonly number[]; rolls: readonly Roll[] }
+export type LayerRow = Readonly<{ track: string; layer: string; sound: string }>
+export type Opened = {
+  song: Song
+  generated: Song
+  scale: readonly number[]
+  rolls: readonly Roll[]
+  /** For each part, what can play in it beside drums and 808. */
+  layers: readonly (readonly LayerRow[])[]
+}
 export type EngineState = { phase: 'loading'; share: number } | { phase: 'ready' } | { phase: 'failed' }
 
 type Waiting = { ask: Ask; isUrgent: boolean; resolve: (answer: never) => void; reject: (error: Error) => void }

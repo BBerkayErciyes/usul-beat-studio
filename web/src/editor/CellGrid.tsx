@@ -23,7 +23,6 @@ type Props = {
   onToggle: (cell: Cell) => void
   onRemove: (cell: Cell) => void
   onVelocity: (cell: Cell, velocity: number, gesture: string) => void
-  onLength?: (cell: Cell, steps: number) => void
   onCursor: (cell: Cell) => void
   onMove: (bar: number) => void
   /** Drawn over the cells of a row. */
@@ -80,8 +79,7 @@ export function CellGrid(props: Props) {
     const horizontal = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
     if (event.shiftKey && vertical) {
       if (content) onVelocity(cell, content.velocity - vertical * VELOCITY_STEP, `key ${row} ${cell.tick}`)
-    } else if (event.shiftKey && horizontal) props.onLength?.(cell, horizontal)
-    else if (vertical) go(rows[at + vertical]?.id ?? row, cell.tick)
+    } else if (vertical) go(rows[at + vertical]?.id ?? row, cell.tick)
     else if (horizontal) go(row, horizontal > 0 ? cell.tick + cell.width : cell.tick - 1)
     else if (event.key === 'Enter') props.onToggle(cell)
     else if (event.key === 'Delete' || event.key === 'Backspace') props.onRemove(cell)
