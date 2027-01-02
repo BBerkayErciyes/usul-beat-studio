@@ -5,11 +5,12 @@ import { ApiError } from '../api/errors.ts'
 import { LENGTHS } from '../api/limits.ts'
 import { useCreateSong, useJob, useRetry, useStyles } from '../api/queries.ts'
 import { Player } from '../audio/player.ts'
+import { forget, unsaved } from '../editor/draft.ts'
 import { LANGUAGES, useLanguage, type Language } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
 import { formOf, initialForm, toRequest, wasSilenced, withoutLayers, type Form, type InvalidField } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
-import { openBeat, openTab, usePlace } from './place.ts'
+import { guardSong, leaveSong, openBeat, openTab, usePlace } from './place.ts'
 import { SavedSongs } from './SavedSongs.tsx'
 import { SongForm } from './SongForm.tsx'
 import { CurrentSong, History } from './SongList.tsx'
@@ -18,6 +19,7 @@ import { SongStatus } from './SongStatus.tsx'
 import { SongSummary } from './SongSummary.tsx'
 import styles from './Studio.module.css'
 import { Page, Tabs } from './Tabs.tsx'
+import { UnsavedNotes } from './UnsavedNotes.tsx'
 
 const VOLUME = 0.8
 
@@ -54,6 +56,17 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
     return created
   })
   useEffect(() => () => player.dispose(), [player])
+  /** What was wanted when the open song had unsaved notes. */
+  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null)
+  useEffect(
+    () =>
+      guardSong((go) => {
+        if (beatId === null || !unsaved.has(beatId)) return false
+        setLeaving({ go })
+        return true
+      }),
+    [beatId],
+  )
 
   const styleList = catalog.data
   const form = edited ?? (styleList ? initialForm(styleList) : null)
@@ -75,7 +88,10 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
     })
   }
 
-  function make(request: SongRequest) {
+  /** The new song takes the place of the open one. */
+  const make = (request: SongRequest) => leaveSong(() => send(request))
+
+  function send(request: SongRequest) {
     create.mutate(
       { request, key: crypto.randomUUID() },
       {
@@ -148,6 +164,20 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
         </div>
       </header>
 
+      {leaving && beatId && (
+        <UnsavedNotes
+          onKeep={() => {
+            setLeaving(null)
+            openTab('edit')
+          }}
+          onDiscard={() => {
+            setLeaving(null)
+            forget(beatId)
+            leaving.go()
+          }}
+          onClose={() => setLeaving(null)}
+        />
+      )}
       <main className={styles.main}>
         <Page tab="make" current={tab} className={styles.make}>
           <section className={styles.settings} aria-label={t.settings} ref={settings}>

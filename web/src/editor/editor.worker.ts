@@ -7,6 +7,7 @@ import type { Ask, FromEditor, ToEditor } from './protocol.ts'
 type Editor = PyProxy & {
   open: () => string
   gains: () => string
+  prepare: (song: string, index: number, number: number) => boolean
   part: (song: string, index: number) => PyProxy
   sound: (index: number, track: string, lane: string, pitch: number) => PyProxy
 }
@@ -35,13 +36,14 @@ function samples(proxy: PyProxy): Float32Array<ArrayBuffer> {
   }
 }
 
-function answer(ask: Ask): string | Float32Array<ArrayBuffer> {
+function answer(ask: Ask): string | boolean | Float32Array<ArrayBuffer> {
   if (ask.method === 'open') {
     editor?.destroy()
     editor = create!(ask.payload) as Editor
     return editor.open()
   }
   if (ask.method === 'gains') return editor!.gains()
+  if (ask.method === 'prepare') return editor!.prepare(ask.song, ask.index, ask.number)
   if (ask.method === 'part') return samples(editor!.part(ask.song, ask.index))
   return samples(editor!.sound(ask.index, ask.track, ask.lane, ask.pitch))
 }
@@ -50,7 +52,7 @@ self.onmessage = ({ data }: MessageEvent<ToEditor>) => {
   if (data.type === 'start') return void start(data.files).catch(fail)
   try {
     const result = answer(data.ask)
-    send({ type: 'answer', id: data.id, answer: result }, typeof result === 'string' ? [] : [result.buffer])
+    send({ type: 'answer', id: data.id, answer: result }, typeof result === 'object' ? [result.buffer] : [])
   } catch (error) {
     send({ type: 'refused', id: data.id, reason: String(error) })
   }

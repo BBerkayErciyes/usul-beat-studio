@@ -293,6 +293,7 @@ export const en = {
   version: 'What to play',
   song: 'Full song',
   loopOnly: 'Loop',
+  follow: 'Follow playback',
   sections: 'Parts of the song',
   sectionNames: {
     intro: 'Intro',
@@ -366,6 +367,13 @@ export const en = {
     notKept: { title: 'The text could not be stored', text: 'It works until you leave the page. Download it to keep it.' },
   },
 
+  unsavedNotes: {
+    title: 'Your changes are not a song yet',
+    text: 'You changed notes in the editor. When another song takes the place of this one, they are lost. To keep them, press "Make a new song" in the editor.',
+    keep: 'Back to the editor',
+    discard: 'Go on without them',
+  },
+
   edit: 'Edit drums and 808',
   edited: 'edited',
   editor: {
@@ -374,6 +382,8 @@ export const en = {
     starting: 'The song is being opened',
     preparing: 'Preparing the sound',
     rendering: 'The change comes in a moment',
+    fromSong: 'Cut from the song, the preview is being made',
+    songIsOld: 'You hear the song as it was made, without your changes. Choose Loop below to hear them.',
     undo: 'Undo',
     redo: 'Redo',
     instrument: 'What to edit',
@@ -427,7 +437,7 @@ export const en = {
     backDrums: 'Drums as generated',
     backBass: '808 as generated',
     backAll: 'Everything as generated',
-    hint: 'Your changes become a new song, this one stays as it is. The preview is not mastered, so the finished song can be a little louder or quieter. Unsaved changes stay while this page is open.',
+    hint: 'Your changes become a new song, this one stays as it is. The preview is not mastered, so the finished song can be a little louder or quieter. Unsaved changes stay while this song is open. Before they are lost, you are asked.',
     silent: 'The first hook needs at least one note.',
     tooMany: 'There are too many notes for one song.',
   },

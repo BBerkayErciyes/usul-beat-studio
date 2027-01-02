@@ -63,8 +63,16 @@ class Preview:
         self._made: OrderedDict[str, tuple[np.ndarray, list[dict[str, float]]]] = OrderedDict()
 
     def load(self, piece: Piece) -> np.ndarray:
-        ducks = DUCKED_BY.get(piece.track) == "kick"
-        plain = replace(piece, ducked_by=()) if ducks else piece
+        audio, ducking = self.made(piece)
+        starts = [synth.span(note, piece.per_tick)[0] for note in piece.ducked_by]
+        if DUCKED_BY.get(piece.track) == "kick" and starts:
+            for shape in ducking:
+                audio = audio * dsp.duck(len(audio), starts, **shape)[:, None]
+        return audio
+
+    def made(self, piece: Piece) -> tuple[np.ndarray, list[dict[str, float]]]:
+        """Without the ducking under the kick, and what that would be."""
+        plain = replace(piece, ducked_by=()) if DUCKED_BY.get(piece.track) == "kick" else piece
         if plain.key not in self._made:
             studio: list[_OpenStudio] = []
 
@@ -76,12 +84,7 @@ class Preview:
             while len(self._made) > 1 and sum(audio.nbytes for audio, _ in self._made.values()) > KEPT:
                 self._made.popitem(last=False)
         self._made.move_to_end(plain.key)
-        audio, ducking = self._made[plain.key]
-        starts = [synth.span(note, piece.per_tick)[0] for note in piece.ducked_by]
-        if ducks and starts:
-            for shape in ducking:
-                audio = audio * dsp.duck(len(audio), starts, **shape)[:, None]
-        return audio
+        return self._made[plain.key]
 
     def prepare(self, pieces: Iterable[Piece]) -> None:
         for piece in pieces:
@@ -100,6 +103,7 @@ class Editor:
         self._polished = payload["layers"].get(FINISH) == POLISHED
         self._preview = Preview()
         self._gains: dict[tuple[bool, str], float] = {}
+        self._last: tuple[str, Song] | None = None
 
     @cached_property
     def generated(self) -> dict:
@@ -149,9 +153,24 @@ class Editor:
             [None if of is None else {"main": of[False], "switch": of[True]} for of in measured]
         )
 
+    def _song(self, data: str) -> Song:
+        """The same one is asked for once for each piece."""
+        if self._last is None or self._last[0] != data:
+            self._last = (data, edited.read(json.loads(data), self._style.id, self._payload["seed"]).song)
+        return self._last[1]
+
+    def prepare(self, data: str, index: int, number: int) -> bool:
+        """Renders one piece of a part. Between two the page can change its mind. False at the end."""
+        song = self._song(data)
+        style = written_for(self._style, song.beat.seed)
+        pieces = list(_pieces_of(style, song, song.parts[index]).values())
+        if number < len(pieces):
+            self._preview.made(pieces[number])
+        return number + 1 < len(pieces)
+
     def part(self, data: str, index: int) -> bytes:
         """A part of the song `data` as a loop: interleaved stereo, 32 bit floats, not mastered."""
-        song = edited.read(json.loads(data), self._style.id, self._payload["seed"]).song
+        song = self._song(data)
         audio = self._mixed(song, index) * self._drive
         return mix._soft_clip(audio).astype("<f4").tobytes()
 

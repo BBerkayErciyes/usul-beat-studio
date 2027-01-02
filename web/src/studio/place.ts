@@ -10,20 +10,58 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const listeners = new Set<() => void>()
 
 const here = () => window.location.pathname + window.location.search
+const beatOf = (search: string) => new URLSearchParams(search).get(BEAT)
+
+/** Answers whether the open song has to be kept for now. Then it calls `go` later, if it is left all the same. */
+type Guard = (go: () => void) => boolean
+let guard: Guard = () => false
+/** What the page shows. The browser changes the address before it tells. */
+let shown = here()
+
+/** Calls `go` at once, or after somebody has agreed to lose what the open song has unsaved. */
+export function leaveSong(go: () => void): void {
+  if (!guard(go)) go()
+}
+
+export function guardSong(next: Guard): () => void {
+  guard = next
+  return () => {
+    guard = () => false
+  }
+}
 
 function goTo(change: (query: URLSearchParams) => void) {
   const query = new URLSearchParams(window.location.search)
   change(query)
   const address = [window.location.pathname, query.toString()].filter(Boolean).join('?')
   if (address !== here()) window.history.pushState(null, '', address)
-  listeners.forEach((listener) => listener())
+  show()
   window.scrollTo({ top: 0, behavior: 'instant' })
 }
 
-const onPopState = () => listeners.forEach((listener) => listener())
+function show() {
+  shown = here()
+  listeners.forEach((listener) => listener())
+}
+
+/** Back and forward. They cannot be stopped, so the address is put back while somebody is asked. */
+function onPopState() {
+  const wanted = window.location.search
+  const before = shown
+  if (beatOf(wanted) === beatOf(new URL(before, window.location.origin).search)) return show()
+  const isHeld = guard(() => {
+    window.history.pushState(null, '', window.location.pathname + wanted)
+    show()
+  })
+  if (isHeld) window.history.pushState(null, '', before)
+  else show()
+}
 
 function subscribe(listener: () => void) {
-  if (listeners.size === 0) window.addEventListener('popstate', onPopState)
+  if (listeners.size === 0) {
+    shown = here()
+    window.addEventListener('popstate', onPopState)
+  }
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
@@ -39,10 +77,13 @@ function setTab(query: URLSearchParams, tab: Tab) {
 
 /** Opens a song, where it is shown with its files. */
 export function openBeat(beat: string): void {
-  goTo((query) => {
-    query.set(BEAT, beat)
-    setTab(query, TABS[0])
-  })
+  const go = () =>
+    goTo((query) => {
+      query.set(BEAT, beat)
+      setTab(query, TABS[0])
+    })
+  if (beat === beatOf(window.location.search)) go()
+  else leaveSong(go)
 }
 
 /** The open song stays. */

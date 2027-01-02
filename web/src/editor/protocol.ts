@@ -4,6 +4,7 @@ import type { PythonFiles } from '../python/load.ts'
 export type Ask =
   | { method: 'open'; payload: string }
   | { method: 'gains' }
+  | { method: 'prepare'; song: string; index: number; number: number }
   | { method: 'part'; song: string; index: number }
   | { method: 'sound'; index: number; track: string; lane: string; pitch: number }
 
@@ -12,6 +13,6 @@ export type FromEditor =
   | { type: 'progress'; share: number }
   | { type: 'ready' }
   | { type: 'failed'; reason: string }
-  /** JSON, or interleaved stereo. */
-  | { type: 'answer'; id: number; answer: string | Float32Array<ArrayBuffer> }
+  /** JSON, whether there is more to prepare, or interleaved stereo. */
+  | { type: 'answer'; id: number; answer: string | boolean | Float32Array<ArrayBuffer> }
   | { type: 'refused'; id: number; reason: string }

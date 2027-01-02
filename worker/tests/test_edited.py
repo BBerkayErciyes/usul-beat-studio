@@ -220,6 +220,22 @@ def test_a_new_kick_renders_one_piece_and_an_undo_none(monkeypatch):
     assert rendered == ["kick"]
 
 
+def test_a_part_is_prepared_piece_by_piece_and_sounds_the_same(monkeypatch):
+    opened = editor()
+    notes = json.dumps(json.loads(opened.open())["song"])
+    at_once = editor().part(notes, 0)
+    number = 0
+    while opened.prepare(notes, 0, number):
+        number += 1
+    assert number + 1 == len(json.loads(notes)["song"]["parts"][0]["tracks"])
+
+    def refuse(piece, opened):
+        raise AssertionError(f"{piece.track} was not prepared")
+
+    monkeypatch.setattr(editor_module.Piece, "render", refuse)
+    assert opened.part(notes, 0) == at_once
+
+
 def test_single_sounds_for_the_keys():
     opened = editor()
     kick = np.frombuffer(opened.sound(0, "kick", "kick", 0), "<f4").reshape(-1, 2)

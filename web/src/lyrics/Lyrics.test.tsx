@@ -78,7 +78,7 @@ test('a later hook can take the text of the first one', async () => {
   await userEvent.type(area('Hook at 0:07'), 'bu gece')
   choose(LAST_HOOK)
   await userEvent.click(screen.getByRole('button', { name: 'Take the text of the first hook' }))
-  expect(area('Hook at 0:28')).toHaveValue('bu gece')
+  expect(area('Hook 2 at 0:28')).toHaveValue('bu gece')
   expect(screen.queryByRole('button', { name: 'Take the text of the first hook' })).toBeNull()
 })
 

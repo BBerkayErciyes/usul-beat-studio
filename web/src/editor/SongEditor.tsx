@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { memo, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Job, SongEditing } from '../api/beatApi.ts'
 import { useMakeEdit } from '../api/queries.ts'
 import type { Player } from '../audio/player.ts'
@@ -8,14 +8,17 @@ import { firstHook, partNames } from '../song/parts.ts'
 import { sectionKind } from '../song/songFile.ts'
 import { Choice } from '../studio/Choice.tsx'
 import { Notice } from '../studio/Notice.tsx'
-import { PlayerBar } from '../studio/PlayerBar.tsx'
+import { PlayerBar, type Follow } from '../studio/PlayerBar.tsx'
 import { Page } from '../studio/Tabs.tsx'
+import { useFollow } from '../studio/useFollow.ts'
+import { useFrame } from '../studio/useFrame.ts'
 import { CellGrid, type Cell, type Content, type Row } from './CellGrid.tsx'
-import { changed, draftOf, drafts, redone, undone, type Draft } from './draft.ts'
+import { changed, draftOf, drafts, forget, redone, undone, unsaved, type Draft } from './draft.ts'
 import styles from './Editor.module.css'
 import { Outdated, type EditorEngine, type Opened } from './engine.ts'
 import { useInstrument, type Played } from './useInstrument.tsx'
 import { useEngine } from './useEngine.ts'
+import { Loops } from './loops.ts'
 import { sides, useSounds, type Single } from './useSounds.ts'
 import {
   added,
@@ -62,13 +65,28 @@ type Props = {
   /** The part that is chosen on any page. Null before somebody has. */
   chosen: number | null
   onPart: (index: number) => void
-  /** The bar of the song, as long as there is no other sound. */
-  songBar: ReactNode
+  song: {
+    /** The bar of the song, as long as there is no other sound, or when the song is what is played. */
+    bar: ReactNode
+    isOn: boolean
+    /** How far into a part the song is. Null while it is somewhere else. */
+    shareOf: (part: number) => number | null
+    /** A part as it is in the finished song. Null where that is not known. */
+    clipOf: (part: number) => Promise<Channels | null>
+  }
+  /** Goes back from the preview to the song. */
+  versions: ReactNode
+  follow: Follow
   onSaved: (id: string) => void
 }
 
-/** Changes the drums and the 808 of a finished song. The song itself stays, a changed one is a new song. */
-export function SongEditor(props: Props) {
+/**
+ * Changes the drums and the 808 of a finished song. The song itself stays, a changed one is a new song. Out of sight it
+ * is not drawn again: its grid has hundreds of buttons, and the other pages would wait for them.
+ */
+export const SongEditor = memo(Editor, (before, now) => !before.isSeen && !now.isSeen)
+
+function Editor(props: Props) {
   const t = useTexts()
   const [attempt, setAttempt] = useState(0)
   const load = useEngine(props.job, props.editing, attempt)
@@ -91,7 +109,7 @@ export function SongEditor(props: Props) {
           </Notice>
         )}
       </Page>
-      {props.isSeen && props.songBar}
+      {props.isSeen && props.song.bar}
     </>
   )
 }
@@ -115,9 +133,11 @@ const subscribeWidth = (listener: () => void) => {
   return () => query.removeEventListener('change', listener)
 }
 const SPLITS = [4, 6, 8]
+type Channels = Float32Array<ArrayBuffer>[]
 
 function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
-  const { job, editing, player, isSeen, chosen, onSaved, engine, opened } = props
+  const { job, editing, player, isSeen, chosen, onSaved, engine, opened, follow } = props
+  const { isOn: playsSong, clipOf, shareOf } = props.song
   const t = useTexts()
   const e = t.editor
   const [draft, setDraft] = useState<Draft>(() => drafts.get(job.id) ?? draftOf(opened.song))
@@ -130,11 +150,15 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
   const [splits, setSplits] = useState<Readonly<Record<number, number>>>({})
   const [cursor, setCursor] = useState<Cell | null>(null)
   const [low, setLow] = useState(() => lowestOf(song.song.parts[index]))
-  const [rendered, setRendered] = useState<{ song: Song; index: number; channels: Float32Array<ArrayBuffer>[] } | null>(null)
+  /** What is heard: the preview, or until it is made the part as it is in the song. */
+  const [heard, setHeard] = useState<{ song: Song; index: number; channels: Channels; isClip: boolean } | null>(null)
+  const [loops] = useState(() => new Loops(opened.song))
   const [failure, setFailure] = useState<unknown>(null)
   const wide = useSyncExternalStore(subscribeWidth, () => window.matchMedia(isWide).matches)
+  const sent = useRef<Song | null>(null)
   const save = useMakeEdit(editing, (id) => {
-    drafts.delete(job.id)
+    // What was changed while the song was sent is not in it, so it is asked about.
+    if (song === sent.current) forget(job.id)
     onSaved(id)
   })
 
@@ -145,8 +169,8 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
   const isPlaying = useSyncExternalStore(player.subscribe, () => player.key?.startsWith(`edit:${job.id}:`) ?? false)
   /** The song can still play from the page before. */
   const isSounding = useSyncExternalStore(player.subscribe, () => player.key !== null)
-  const ready = rendered?.index === index
-  const isCurrent = ready && rendered.song === song
+  const ready = heard?.index === index
+  const isCurrent = ready && heard.song === song && !heard.isClip
   const hasChanges = !sameNotes(song, opened.song)
   const bars = Math.min(wide ? 2 : 1, part.bars)
 
@@ -158,29 +182,47 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
     setLow(lowestOf(part))
   }
 
+  const hear = useEffectEvent((channels: Channels, isClip: boolean) => {
+    // The clip is for a part that has nothing yet. An edit goes on with what was heard before it.
+    if (isClip && (heard?.index === index || part !== opened.song.song.parts[index])) return
+    setHeard({ song, index, channels, isClip })
+    if (player.key?.startsWith(`edit:${job.id}:`)) void player.playLoop(key, channels)
+  })
+  const takeClip = useEffectEvent(() => clipOf(index))
+  // While the song plays, nobody hears the preview, and it would be made again for every part that the song comes to.
   useEffect(() => {
+    if (playsSong) return
     let isWanted = true
-    engine
-      .part(song, index)
-      .then((samples) => {
-        if (!isWanted) return
-        const channels = sides(samples)
-        setRendered({ song, index, channels })
-        setFailure(null)
-        if (player.key?.startsWith(`edit:${job.id}:`)) void player.playLoop(key, channels)
-      })
-      .catch((error: unknown) => {
-        if (isWanted && !(error instanceof Outdated)) setFailure(error)
-      })
+    async function make() {
+      const known = loops.get(song, index)
+      const made = known ?? sides(await engine.part(song, index))
+      loops.set(song, index, made)
+      if (!isWanted) return
+      isWanted = false
+      hear(made, false)
+      setFailure(null)
+    }
+    make().catch((error: unknown) => {
+      if (isWanted && !(error instanceof Outdated)) setFailure(error)
+    })
+    takeClip().then(
+      (clip) => {
+        if (isWanted && clip) hear(clip, true)
+      },
+      // The preview comes all the same.
+      () => {},
+    )
     return () => {
       isWanted = false
     }
-  }, [engine, song, index, key, job.id, player])
+  }, [engine, loops, song, index, playsSong])
 
-  // What is not saved waits in this page, also when another song is opened meanwhile.
+  // The engine can start again without a loss, and whoever opens another song is asked.
   useEffect(() => {
     if (draft.past.length > 0 || draft.future.length > 0) drafts.set(job.id, draft)
-  }, [draft, job.id])
+    if (hasChanges) unsaved.add(job.id)
+    else unsaved.delete(job.id)
+  }, [draft, hasChanges, job.id])
   useEffect(() => {
     if (!hasChanges) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -198,11 +240,11 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
     instrument === BASS
       ? [...new Set(notesOf(part, BASS).map((note) => note[2]))].map((pitch) => ({ track: BASS, lane: '', pitch }))
       : lanes.map(({ track, lane }) => ({ track, lane, pitch: 0 }))
-  const sound = useSounds(engine, player, index, singles, ready)
+  const sound = useSounds(engine, player, index, singles, isCurrent)
 
   function toggle() {
     if (isSounding) player.stop()
-    else if (ready) player.playLoop(key, rendered.channels).catch(setFailure)
+    else if (ready) player.playLoop(key, heard.channels).catch(setFailure)
   }
 
   /** `next` gets the notes as they are at that moment, because keys can be faster than the page. */
@@ -234,6 +276,17 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
     onRedo: () => setDraft(redone),
   })
 
+  /** How far into this part the music is, the preview or the song. */
+  const place = () => (player.key === key ? player.position() : shareOf(index))
+  useFollow(
+    follow.isOn && isSeen && part.bars > bars,
+    () => {
+      const at = place()
+      return at === null || at >= 1 ? null : Math.floor((at * part.bars) / bars) * bars
+    },
+    setBar,
+  )
+
   /** In all parts, where the loop of this one is. */
   function position(): number | null {
     const inPart = player.key === key ? player.position() : null
@@ -248,6 +301,7 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
   }
   function saveSong() {
     player.stop()
+    sent.current = song
     save.mutate({ id: job.id, song: finished, key: crypto.randomUUID() })
   }
 
@@ -315,14 +369,15 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
         </div>
         {hint && <p>{hint}</p>}
         {problem ? <Notice message={messageOf(problem, t)} /> : null}
+        {playsSong && hasChanges && <p>{e.songIsOld}</p>}
         {others.length > 0 && <p>{e.different(others.map((at) => names[at]).join(', '))}</p>}
 
-        <Bars part={part} from={bar} shown={bars} player={player} playing={key} onChange={view.onMove} tracks={tracks} />
+        <Bars part={part} from={bar} shown={bars} place={place} onChange={view.onMove} tracks={tracks} />
 
         {instrument === BASS ? (
           <div className={styles.bass}>
             <BassGrid part={part} low={low} scale={opened.scale} view={view} sound={isSounding ? null : sound} change={change}>
-              <Playhead player={player} playing={key} part={part} from={bar} bars={bars} />
+              <Playhead place={place} part={part} from={bar} bars={bars} />
             </BassGrid>
           </div>
         ) : (
@@ -337,7 +392,7 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
             sound={isSounding ? null : sound}
             change={change}
           >
-            <Playhead player={player} playing={key} part={part} from={bar} bars={bars} />
+            <Playhead place={place} part={part} from={bar} bars={bars} />
           </DrumGrid>
         )}
 
@@ -383,7 +438,8 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
         {instrumentKeys}
       </Page>
 
-      {isSeen && (
+      {isSeen && playsSong && props.song.bar}
+      {isSeen && !playsSong && (
         <PlayerBar
           title={props.title}
           volume={props.volume}
@@ -400,30 +456,23 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
           chosen={index}
           onPart={props.onPart}
           position={position}
+          follow={follow}
         >
-          <span role="status">{!ready ? e.preparing : isCurrent ? e.preview(names[index]) : e.rendering}</span>
+          {props.versions}
+          <span role="status">{!ready ? e.preparing : heard.isClip && heard.song === song ? e.fromSong : isCurrent ? e.preview(names[index]) : e.rendering}</span>
         </PlayerBar>
       )}
     </>
   )
 }
 
-/** Where the loop of this part is, asked again for every frame. */
-function usePosition(player: Player, playing: string, show: (position: number | null) => void) {
-  useEffect(() => {
-    let frame = 0
-    const draw = () => {
-      show(player.key === playing ? player.position() : null)
-      frame = requestAnimationFrame(draw)
-    }
-    draw()
-    return () => cancelAnimationFrame(frame)
-  })
-}
+/** How far into the part the music is, asked again for every frame. */
+type Place = () => number | null
 
-function Playhead({ player, playing, part, from, bars }: { player: Player; playing: string; part: Part; from: number; bars: number }) {
+function Playhead({ place, part, from, bars }: { place: Place; part: Part; from: number; bars: number }) {
   const line = useRef<HTMLDivElement>(null)
-  usePosition(player, playing, (position) => {
+  useFrame(() => {
+    const position = place()
     const at = position === null ? -1 : (position * part.bars - from) / bars
     if (!line.current) return
     line.current.hidden = at < 0 || at >= 1
@@ -432,15 +481,16 @@ function Playhead({ player, playing, part, from, bars }: { player: Player; playi
   return <div ref={line} className={styles.playhead} aria-hidden="true" hidden />
 }
 
-type BarsProps = { part: Part; from: number; shown: number; player: Player; playing: string; onChange: (bar: number) => void; tracks: readonly string[] }
+type BarsProps = { part: Part; from: number; shown: number; place: Place; onChange: (bar: number) => void; tracks: readonly string[] }
 
 /** All bars of the part, small. A click shows them in the grid. */
-function Bars({ part, from, shown, player, playing, onChange, tracks }: BarsProps) {
+function Bars({ part, from, shown, place, onChange, tracks }: BarsProps) {
   const e = useTexts().editor
   const line = useRef<HTMLDivElement>(null)
-  usePosition(player, playing, (position) => {
+  useFrame(() => {
+    const position = place()
     if (!line.current) return
-    line.current.hidden = position === null
+    line.current.hidden = position === null || position >= 1
     line.current.style.left = `${(position ?? 0) * 100}%`
   })
   return (

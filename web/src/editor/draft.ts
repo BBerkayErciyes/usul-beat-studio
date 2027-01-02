@@ -32,5 +32,12 @@ export function redone(draft: Draft): Draft {
   return { past: [...draft.past, draft.song], song, future, gesture: null }
 }
 
-/** Changes that are not saved stay here while the page is open, so that looking at another song loses nothing. */
+/** Changes that are not saved stay here while their song is open, also when the editor starts again. */
 export const drafts = new Map<string, Draft>()
+/** The songs whose notes differ from what is saved. An undone change is none. */
+export const unsaved = new Set<string>()
+
+export function forget(id: string): void {
+  drafts.delete(id)
+  unsaved.delete(id)
+}

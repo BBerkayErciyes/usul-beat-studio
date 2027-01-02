@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { job } from '../test/fixtures.ts'
 import { EditorEngine, Outdated } from './engine.ts'
 import type { FromEditor, ToEditor } from './protocol.ts'
@@ -38,10 +38,26 @@ test('waits for Python, then does one thing at a time, and what is heard first',
   expect(asked()).toEqual(['open'])
   worker.say({ type: 'answer', id: 1, answer: '{"rolls": []}' })
   expect(await opened).toEqual({ rolls: [] })
-  expect(asked()).toEqual(['open', 'part'])
-  worker.say({ type: 'answer', id: 2, answer: new Float32Array(2) })
+  expect(asked()).toEqual(['open', 'prepare'])
+  worker.say({ type: 'answer', id: 2, answer: true })
+  // What can wait does not slip in between two instruments.
+  await vi.waitFor(() => expect(asked()).toEqual(['open', 'prepare', 'prepare']))
+  worker.say({ type: 'answer', id: 3, answer: false })
+  await vi.waitFor(() => expect(asked()).toEqual(['open', 'prepare', 'prepare', 'part']))
+  worker.say({ type: 'answer', id: 4, answer: new Float32Array(2) })
   expect(await second).toHaveLength(2)
-  expect(asked()).toEqual(['open', 'part', 'sound'])
+  expect(asked().slice(4)).toEqual(['sound'])
+})
+
+test('another part waits for one instrument and not for the whole part', async () => {
+  const { worker, engine } = setUp()
+  worker.say({ type: 'ready' })
+  const first = engine.part(SONG, 0)
+  const second = engine.part(SONG, 1)
+  second.catch(() => {})
+  worker.say({ type: 'answer', id: 1, answer: true })
+  await expect(first).rejects.toBeInstanceOf(Outdated)
+  expect(worker.sent.at(-1)).toMatchObject({ id: 2, ask: { method: 'prepare', index: 1, number: 0 } })
 })
 
 test('a refusal is for one question, the end of the worker for all', async () => {

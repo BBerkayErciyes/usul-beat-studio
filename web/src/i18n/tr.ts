@@ -294,6 +294,7 @@ export const tr: Texts = {
   version: 'Ne çalınsın',
   song: 'Tam şarkı',
   loopOnly: 'Loop',
+  follow: 'Çalanı takip et',
   sections: 'Şarkının bölümleri',
   sectionNames: {
     intro: 'Giriş',
@@ -366,6 +367,13 @@ export const tr: Texts = {
     notKept: { title: 'Metin saklanamadı', text: 'Sayfadan çıkana kadar çalışır. Kalıcı olması için indir.' },
   },
 
+  unsavedNotes: {
+    title: 'Değişikliklerin henüz şarkı olmadı',
+    text: 'Editörde notaları değiştirdin. Bu şarkının yerine başka bir şarkı gelirse değişiklikler kaybolur. Saklamak için editörde “Yeni şarkı yap” düğmesine bas.',
+    keep: 'Editöre dön',
+    discard: 'Değişiklikleri bırak, devam et',
+  },
+
   edit: 'Davulu ve 808’i düzenle',
   edited: 'düzenlendi',
   editor: {
@@ -374,6 +382,8 @@ export const tr: Texts = {
     starting: 'Şarkı açılıyor',
     preparing: 'Ses hazırlanıyor',
     rendering: 'Değişiklik birazdan duyulacak',
+    fromSong: 'Şarkıdan kesit, önizleme hazırlanıyor',
+    songIsOld: 'Şarkının ilk hâlini duyuyorsun, değişikliklerin içinde yok. Duymak için aşağıdan Loop’u seç.',
     undo: 'Geri al',
     redo: 'Yinele',
     instrument: 'Ne düzenlenecek',
@@ -425,7 +435,7 @@ export const tr: Texts = {
     backDrums: 'Davulun ilk hâli',
     backBass: '808’in ilk hâli',
     backAll: 'Her şeyin ilk hâli',
-    hint: 'Değişikliklerin yeni bir şarkı olur, bu şarkı olduğu gibi kalır. Önizleme master edilmemiştir, bitmiş şarkı biraz daha yüksek veya alçak olabilir. Kaydedilmeyen değişiklikler bu sayfa açık kaldıkça durur.',
+    hint: 'Değişikliklerin yeni bir şarkı olur, bu şarkı olduğu gibi kalır. Önizleme master edilmemiştir, bitmiş şarkı biraz daha yüksek veya alçak olabilir. Kaydedilmeyen değişiklikler bu şarkı açık kaldıkça durur. Kaybolacakları zaman önce sorulur.',
     silent: 'İlk hook’ta en az bir nota olmalı.',
     tooMany: 'Bir şarkı için çok fazla nota var.',
   },

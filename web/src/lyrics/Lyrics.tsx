@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { fileName, type Job } from '../api/beatApi.ts'
 import { useLanguage, useTexts } from '../i18n/language.ts'
+import { partNames } from '../song/parts.ts'
 import { clockTime, sectionKind, type Section, type SongInfo } from '../song/songFile.ts'
 import { Notice } from '../studio/Notice.tsx'
 import { FLOWS, measure, rangeOf, SCHEMES, type Bar, type Flow, type Range, type Scheme } from './bars.ts'
@@ -25,14 +26,16 @@ export function Lyrics({ job, info, chosen }: Props) {
   const [isKept, setKept] = useState(true)
   const [asking, setAsking] = useState(false)
 
+  // As in the bar, or all hooks look the same.
+  const names = partNames(info.sections, t)
   const parts = info.sections
-    .map((section, index) => ({ section, id: String(index), kind: sectionKind(section.name) }))
+    .map((section, index) => ({ section, id: String(index), kind: sectionKind(section.name), name: names[index] }))
     .filter(({ kind }) => !WITHOUT_WORDS.includes(kind))
   const part = parts.find(({ id }) => id === String(chosen))
   const firstHook = parts.find(({ kind }) => kind === 'hook')
   const hookText = firstHook && song.parts[firstHook.id]?.text
   const isEmpty = !Object.values(song.parts).some((part) => part.text.trim())
-  const nameOf = (section: Section, kind: string) => t.lyrics.part(t.sectionNames[kind] ?? kind, clockTime(section.start))
+  const nameOf = ({ section, name }: { section: Section; name: string }) => t.lyrics.part(name, clockTime(section.start))
 
   function keep(next: SongText) {
     setSong(next)
@@ -51,7 +54,7 @@ export function Lyrics({ job, info, chosen }: Props) {
   function download() {
     const text = parts
       .filter(({ id }) => song.parts[id]?.text.trim())
-      .map(({ section, kind, id }) => `[${nameOf(section, kind)}]\n${song.parts[id].text.trimEnd()}\n`)
+      .map((each) => `[${nameOf(each)}]\n${song.parts[each.id].text.trimEnd()}\n`)
       .join('\n')
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
@@ -68,7 +71,7 @@ export function Lyrics({ job, info, chosen }: Props) {
       {part ? (
         <Part
           key={part.id}
-          name={nameOf(part.section, part.kind)}
+          name={nameOf(part)}
           section={part.section}
           bpm={info.bpm}
           range={rangeOf(song.flow, info.bpm, part.kind === 'hook')}

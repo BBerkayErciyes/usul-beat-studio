@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useTexts } from '../i18n/language.ts'
 import { clockTime, sectionKind } from '../song/songFile.ts'
 import { Choice } from './Choice.tsx'
-import { PlayerBar } from './PlayerBar.tsx'
+import { PlayerBar, type Follow } from './PlayerBar.tsx'
 import { useFrame } from './useFrame.ts'
 import type { SongSound, Version } from './useSongSound.ts'
 
@@ -15,12 +15,14 @@ type Props = {
   locked: boolean
   /** Shows the parts also with the loop, because something else is done with them. */
   needsParts: boolean
+  onVersion: (version: Version) => void
+  follow: Follow | undefined
   volume: number
   onVolume: (volume: number) => void
 }
 
 /** Plays the open song. */
-export function SongBar({ title, sound, names, chosen, onPart, locked, needsParts, ...volume }: Props) {
+export function SongBar({ title, sound, names, chosen, onPart, locked, needsParts, onVersion, ...shared }: Props) {
   const t = useTexts()
   const { info, hasParts } = sound
   const sections = info?.sections ?? []
@@ -31,7 +33,7 @@ export function SongBar({ title, sound, names, chosen, onPart, locked, needsPart
 
   return (
     <PlayerBar
-      {...volume}
+      {...shared}
       title={title}
       state={sound.state}
       ready={sound.data !== undefined}
@@ -54,20 +56,26 @@ export function SongBar({ title, sound, names, chosen, onPart, locked, needsPart
       }}
       position={() => (hasParts ? position() : null)}
     >
-      {sound.hasBoth && (
-        <Choice<Version>
-          size="small"
-          label={t.version}
-          value={sound.version}
-          options={[
-            ['song', t.song],
-            ['loop', t.loopOnly],
-          ]}
-          onChange={sound.choose}
-        />
-      )}
+      {sound.hasBoth && <VersionChoice value={sound.version} onChange={onVersion} />}
       {sound.data ? info && hasParts && <Time seconds={info.seconds} position={position} /> : <span>{t.loadingSound}</span>}
     </PlayerBar>
+  )
+}
+
+/** On every page at the same place. In the editor the loop is the part that is edited. */
+export function VersionChoice({ value, onChange }: { value: Version; onChange: (version: Version) => void }) {
+  const t = useTexts()
+  return (
+    <Choice<Version>
+      size="small"
+      label={t.version}
+      value={value}
+      options={[
+        ['song', t.song],
+        ['loop', t.loopOnly],
+      ]}
+      onChange={onChange}
+    />
   )
 }
 

@@ -212,11 +212,11 @@ export function useSongInfo(job: Job) {
 }
 
 /** The files of a job never change. Nothing is asked before the file is there. */
-export function useSound(job: Job, type: 'wav' | 'loop') {
+export function useSound(job: Job, type: 'wav' | 'loop', isNeeded = true) {
   const api = useApi()
   return useQuery({
     queryKey: ['sound', job.id, type],
-    queryFn: fileUrl(job, type) === undefined ? skipToken : ({ signal }) => api.loadFile(job, type, signal),
+    queryFn: !isNeeded || fileUrl(job, type) === undefined ? skipToken : ({ signal }) => api.loadFile(job, type, signal),
     staleTime: Infinity,
     // A song has some tens of megabytes.
     gcTime: 60_000,
