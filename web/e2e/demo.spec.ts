@@ -270,7 +270,7 @@ test('edits every layer of a loop, and makes a new song of it', async ({ page })
   await expect(notes).toHaveCount(1)
   const made = (await notes.first().boundingBox())!
   await drag({ x: made.x + made.width - 3, y: made.y + 8 }, { x: made.width, y: 0 })
-  expect((await notes.first().boundingBox())!.width).toBeGreaterThan(1.5 * made.width)
+  await expect.poll(async () => (await notes.first().boundingBox())!.width).toBeGreaterThan(1.5 * made.width)
   await expect(page.getByText('Preview of Hook')).toBeVisible({ timeout: RENDER })
   await editor.getByRole('switch').first().click()
   await expect(editor.getByRole('switch').first()).not.toBeChecked()
