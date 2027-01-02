@@ -23,11 +23,15 @@ of the Editor tab without moving anything else.
 ## As built
 
 - **Address.** `?beat=<id>&tab=edit|words|saved`. The generator has no `tab`. Reload and the back button work.
-- **Player.** One bar at the bottom of every page. On the page Editor it plays the preview of the chosen part, elsewhere the song.
-  Changing the page does not stop the song. A saved song that plays on the page Saved does stop.
+- **Player.** One bar at the bottom of every page, with the choice between the full song and the loop. On the page Editor the loop is the
+  preview of the chosen part with its changes, and it is what the page starts with. The full song never has unsaved changes, and the page
+  says so. Changing the page does not stop the song. A saved song that plays on the page Saved does stop.
+- **Follow playback.** A choice in the bar of Editor and Lyrics, off at first and kept by the browser. On: when the music comes to another part,
+  that part is shown, and the editor also turns to the next bars. Nothing moves while somebody writes a line or holds the mouse down.
+  A part or a bar that is chosen by hand stays until the music comes to the next one.
 - **Parts.** A click chooses the part on every page. While the song plays it also jumps there, otherwise the next Play starts there.
-- **Unsaved notes, text and voice** stay when the page changes. Notes that were not made into a
-  new song are lost when another song is opened. Before a reload the browser asks.
+- **Unsaved notes, text and voice** stay when the page changes. Notes that were not made into a new song are lost when another song takes
+  the place of this one: a new one, one from the list, or with the back button. The page asks before. Before a reload the browser asks.
 - **Recording.** Leaving the page Lyrics and vocals ends it. The take is kept.
 - **Space** plays what the bar shows, except in a text field or on a button.
 - **The engine of the editor** starts with the first visit of its page, because it needs much memory, and ends with the song.

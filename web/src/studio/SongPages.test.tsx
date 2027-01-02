@@ -43,7 +43,7 @@ function fakePlayer() {
       Object.assign(player, { key, state: key ? 'playing' : 'stopped' })
       listeners.forEach((listener) => listener())
     },
-    position: () => null,
+    position: vi.fn((): number | null => null),
     stop: vi.fn(() => player.set(null)),
     play: vi.fn(async (key: string) => player.set(key)),
     seek: vi.fn(),
@@ -145,4 +145,33 @@ test('the lyrics begin with the hook, and can be written over the loop', async (
   expect(screen.getByRole('textbox', { name: 'Verse at 0:30' })).toBeVisible()
   expect(player.seek).not.toHaveBeenCalled()
   expect(player.state).toBe('playing')
+})
+
+test('the lyrics go along with the music when that is wanted, but not away from somebody who writes', async () => {
+  const { player } = setUp(DONE, 'words')
+  const follow = await screen.findByRole('checkbox', { name: 'Follow playback' })
+  await press('Play')
+  player.position.mockReturnValue(0.35)
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  expect(screen.getByRole('textbox', { name: 'Hook at 0:10' })).toBeVisible()
+
+  await userEvent.click(follow)
+  const verse = await screen.findByRole('textbox', { name: 'Verse at 0:30' })
+  await userEvent.type(verse, 'gece')
+  player.position.mockReturnValue(0.8)
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  expect(verse).toHaveFocus()
+  act(() => verse.blur())
+  expect(await screen.findByRole('textbox', { name: 'Hook 2 at 1:10' })).toBeVisible()
+  expect(player.seek).not.toHaveBeenCalled()
+  // The next song, and the next visit, do the same.
+  expect(localStorage.getItem('usul-beat-follow')).toBe('on')
+})
+
+test('the loop has only one part, so there is nothing to follow', async () => {
+  setUp(DONE, 'words')
+  const follow = await screen.findByRole('checkbox', { name: 'Follow playback' })
+  expect(follow).toBeEnabled()
+  await userEvent.click(screen.getByRole('radio', { name: 'Loop' }))
+  expect(follow).toBeDisabled()
 })

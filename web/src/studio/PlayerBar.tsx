@@ -22,12 +22,16 @@ type Props = {
   onPart: (index: number) => void
   /** Where the sound is, as a fraction of all parts. */
   position: () => number | null
+  /** On the pages that show one part: whether they go along with the music. */
+  follow?: Follow
   volume: number
   onVolume: (volume: number) => void
 }
+/** `canMove` is false where the sound has only one part. */
+export type Follow = { isOn: boolean; canMove: boolean; onChange: (isOn: boolean) => void }
 
 /** Stays at the bottom of every page. What is chosen here is what the other pages work on. */
-export function PlayerBar({ title, children, state, ready, onToggle, parts, chosen, locked, onPart, position, ...sound }: Props) {
+export function PlayerBar({ title, children, state, ready, onToggle, parts, chosen, locked, onPart, position, follow, ...sound }: Props) {
   const t = useTexts()
   const isPlaying = state !== 'stopped'
   const name = isPlaying ? t.stop : ready ? t.play : t.loadingSound
@@ -51,6 +55,17 @@ export function PlayerBar({ title, children, state, ready, onToggle, parts, chos
       <div className={styles.head}>
         <strong>{title}</strong>
         {children}
+        {follow && (
+          <label className={styles.follow}>
+            <input
+              type="checkbox"
+              checked={follow.isOn}
+              disabled={!follow.canMove}
+              onChange={(event) => follow.onChange(event.target.checked)}
+            />
+            {t.follow}
+          </label>
+        )}
       </div>
       {parts && parts.length > 1 && (
         <div className={styles.parts} role="group" aria-label={t.sections}>

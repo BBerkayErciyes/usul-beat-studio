@@ -6,8 +6,8 @@ import type { Gains, Roll, Song } from './song.ts'
 export type Opened = { song: Song; generated: Song; scale: readonly number[]; rolls: readonly Roll[] }
 export type EngineState = { phase: 'loading'; share: number } | { phase: 'ready' } | { phase: 'failed' }
 
-type Waiting = { ask: Ask; resolve: (answer: never) => void; reject: (error: Error) => void }
-type Answer = string | Float32Array<ArrayBuffer>
+type Waiting = { ask: Ask; isUrgent: boolean; resolve: (answer: never) => void; reject: (error: Error) => void }
+type Answer = string | boolean | Float32Array<ArrayBuffer>
 
 /** Another question of the same kind has made this one useless. */
 export class Outdated extends Error {
@@ -22,6 +22,9 @@ export class EditorEngine {
   #queue: Waiting[] = []
   #running: Waiting | undefined
   #lastId = 0
+  #wish = 0
+  /** Between two instruments of a part nothing that can wait slips in. */
+  #isPreparing = false
 
   constructor(
     files: PythonFiles,
@@ -54,12 +57,29 @@ export class EditorEngine {
     return JSON.parse(await this.#ask<string>({ method: 'gains' })) as [Gains, Gains | null]
   }
 
-  /** A part as a loop. Only the last wish counts: the ones that still wait end with `Outdated`. */
-  part(song: Song, index: number): Promise<Float32Array<ArrayBuffer>> {
-    const isOld = ({ ask }: Waiting) => ask.method === 'part'
+  /**
+   * A part as a loop. Only the last wish counts, the ones before end with `Outdated`. A long part takes many seconds,
+   * so its instruments are asked for one by one: a new wish waits for one of them at most, and for the mix.
+   */
+  async part(song: Song, index: number): Promise<Float32Array<ArrayBuffer>> {
+    const wish = ++this.#wish
+    const isOld = ({ ask }: Waiting) => ask.method === 'part' || ask.method === 'prepare'
     for (const old of this.#queue.filter(isOld)) old.reject(new Outdated())
     this.#queue = this.#queue.filter((each) => !isOld(each))
-    return this.#ask({ method: 'part', song: JSON.stringify(song), index }, true)
+    const notes = JSON.stringify(song)
+    this.#isPreparing = true
+    try {
+      for (let number = 0, hasMore = true; hasMore; number++) {
+        hasMore = await this.#ask<boolean>({ method: 'prepare', song: notes, index, number }, true)
+        if (wish !== this.#wish) throw new Outdated()
+      }
+      return await this.#ask({ method: 'part', song: notes, index }, true)
+    } finally {
+      if (wish === this.#wish) {
+        this.#isPreparing = false
+        this.#next()
+      }
+    }
   }
 
   /** One hit, or one note of the 808. */
@@ -75,7 +95,7 @@ export class EditorEngine {
   #ask<T extends Answer>(ask: Ask, isUrgent = false): Promise<T> {
     if (this.#state.phase === 'failed') return Promise.reject(new Error('The engine has stopped'))
     return new Promise<T>((resolve, reject) => {
-      const waiting: Waiting = { ask, resolve, reject }
+      const waiting: Waiting = { ask, isUrgent, resolve, reject }
       if (isUrgent) this.#queue.unshift(waiting)
       else this.#queue.push(waiting)
       this.#next()
@@ -84,6 +104,7 @@ export class EditorEngine {
 
   #next() {
     if (this.#running || this.#state.phase !== 'ready') return
+    if (this.#isPreparing && !this.#queue[0]?.isUrgent) return
     this.#running = this.#queue.shift()
     if (this.#running) this.#send({ type: 'ask', id: ++this.#lastId, ask: this.#running.ask })
   }

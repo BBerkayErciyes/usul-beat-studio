@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import type { BeatApi, Job, SongRequest } from '../api/beatApi.ts'
 import { ApiContext } from '../api/context.ts'
 import { ApiError } from '../api/errors.ts'
+import { unsaved } from '../editor/draft.ts'
 import { createQueryClient } from '../api/queries.ts'
 import { job } from '../test/fixtures.ts'
 import { Studio } from './Studio.tsx'
@@ -38,6 +39,10 @@ const STYLE = {
 beforeEach(() => {
   history.replaceState(null, '', '/')
   vi.stubGlobal('scrollTo', () => {})
+  // jsdom has no dialogs.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
 })
 
 /** `answer` is what the server says to a request. */
@@ -123,4 +128,39 @@ test('the other pages say what to do while no song is open', async () => {
   )
   await userEvent.click(await screen.findByRole('button', { name: 'Go to the generator' }))
   expect(screen.getByRole('button', { name: 'Make song' })).toBeVisible()
+})
+
+test('asks before a new song takes the place of one with unsaved notes', async () => {
+  const createJob = vi.fn(async () => job({ id: '4f2b8c1a-9d4e-4f6a-8b2c-1e5d7a9c0b3f', seed: 8 }))
+  const api = {
+    listStyles: async () => [STYLE],
+    listJobs: async () => [],
+    getJob: async () => job(),
+    followJob: () => () => {},
+    createJob,
+  }
+  history.replaceState(null, '', `/?beat=${job().id}`)
+  render(
+    <ApiContext value={api as unknown as BeatApi}>
+      <QueryClientProvider client={createQueryClient()}>
+        <Studio />
+      </QueryClientProvider>
+    </ApiContext>,
+  )
+  await screen.findByRole('heading', { name: 'Dark' })
+  unsaved.add(job().id)
+  const make = screen.getByRole('button', { name: 'Make song' })
+  await userEvent.click(make)
+  expect(screen.getByRole('dialog', { name: 'Your changes are not a song yet' })).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Back to the editor' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(location.search).toContain('tab=edit')
+  expect(createJob).not.toHaveBeenCalled()
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Generator' }))
+  await userEvent.click(make)
+  await userEvent.click(screen.getByRole('button', { name: 'Go on without them' }))
+  expect(createJob).toHaveBeenCalledOnce()
+  expect(await screen.findByText(/seed 8/)).toBeVisible()
+  expect(unsaved.size).toBe(0)
 })

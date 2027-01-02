@@ -230,6 +230,17 @@ test('edits the drums and the 808 of a loop, and makes a new song of it', async 
     await expect(play).toBeInViewport({ ratio: 1 })
   }
   await page.setViewportSize({ width: 1280, height: 720 })
+
+  // Another song would take the place of this one, with its changes.
+  await openTab(page, 'Generator')
+  await page.getByRole('button', { name: 'Make song' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Your changes are not a song yet')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Make song' }).click()
+  await page.getByRole('button', { name: 'Back to the editor' }).click()
+  expect(page.url()).toContain(new URL(address).search)
   await make.click()
   await expect(page.getByText('seed 5 · Loop · edited')).toBeVisible({ timeout: RENDER })
   await expect(loopLink(page)).toBeVisible({ timeout: RENDER })

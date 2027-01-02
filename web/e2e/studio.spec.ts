@@ -154,9 +154,31 @@ test('makes a full song, and switches between it and its loop', async ({ page })
   await expect(page.getByRole('textbox', { name: /^Verse at/ })).toBeVisible()
   await expect(stop(page)).toBeVisible()
   expect(await accessibility(page)).toEqual([])
+
+  // The lyrics go along with the music, from the end of a part to the next one.
+  const version = page.getByRole('group', { name: 'What to play' })
+  await stop(page).click()
+  await parts.getByRole('button', { name: /^Intro at/ }).click()
+  await page.getByRole('checkbox', { name: 'Follow playback' }).check()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: /^Hook at/ })).toBeVisible({ timeout: 30_000 })
+
+  // The editor plays the part that is edited, or the song.
+  await openTab(page, 'Editor')
+  const editor = page.getByRole('tabpanel', { name: 'Editor' })
+  await expect(editor.getByRole('group', { name: 'Drums', exact: true })).toBeVisible({ timeout: 120_000 })
+  await version.getByText('Loop').click()
+  await parts.getByRole('button', { name: 'Verse', exact: true }).click()
+  await expect(editor.getByRole('heading', { name: 'Verse' })).toBeVisible()
+  // Long before the preview is made.
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 5_000 })
+  await version.getByText('Full song').click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.getByText(/^0:\d\d \/ [12]:\d\d$/)).toBeVisible()
+  expect(await accessibility(page)).toEqual([])
   await openTab(page, 'Generator')
 
-  await page.getByRole('group', { name: 'What to play' }).getByText('Loop').click()
+  await version.getByText('Loop').click()
   await expect(parts).toBeHidden()
   await page.getByRole('button', { name: 'Play' }).click()
   await expect(stop(page)).toBeVisible()

@@ -159,8 +159,7 @@ Built differently from the design:
 - **`edited` is not stored.** The page compares with the generated song, so the list can never be wrong.
 - **Gains only when something changed.** A song without a change is saved without them and measured as always, so the promise
   "same bytes" does not depend on two computers that round alike.
-- **Leaving.** The usul studio asked before it closed with changes. Here they stay in the page until it is closed, also while
-  another song is open, and only closing the page asks.
+- **Leaving.** Changes stay until another song takes the place of this one or the page is closed, and both ask before.
 - **Percussion** has a row for each instrument that the song uses, not one row for all.
 - **The loop next to a song** follows its first hook.
 - **After an edit the rhythm field** makes a song from settings as before. The edited song is another one and stays, so nothing is
@@ -169,6 +168,19 @@ Built differently from the design:
 
 Measured with a boom bap loop in Chromium on a laptop: the song is open after 6 s and heard after 20 s. A change of the kick is
 heard after 0.9 s, a hat after 0.9 s, a velocity after 0.4 s. "Make a new song" takes 3 s until it is sent.
+
+**Choosing a part** (measured on 2027-01-02, a dark song of 2 minutes, demo in Chromium on the same laptop). The part was drawn after 20 to 30
+ms, in the editor and in the lyrics, and after about 0.1 s with a processor four times slower. What took long was its sound:
+
+| | Before | Now |
+| --- | --- | --- |
+| Until the chosen part can be heard | 1.7 to 17.8 s, and the old part went on until then | about 0.02 s, cut out of the finished song |
+| Until it is the real preview, first time | the same 1.7 to 17.8 s | 1.9 to 18.4 s, in the background |
+| The same, second time | 0.9 to 9.8 s, nothing was kept | about 0.02 s |
+
+Three reasons, three changes: the page waited for the preview (now the song is heard until it is there), a finished preview was thrown away
+(now up to 300 MB are kept), and a part that nobody wanted any more was still rendered to its end (now it ends after the instrument
+that is being rendered). The clip has the master of the song, the preview has not, so the level can change a little when it arrives.
 
 ## 9. Still open
 
