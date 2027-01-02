@@ -26,6 +26,17 @@
   cursor: pointer;
 }
 
+/* Over the whole row, so that the row is what is clicked. */
+.style input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .style:hover {
   border-color: var(--rule);
 }

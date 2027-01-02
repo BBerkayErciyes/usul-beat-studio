@@ -55,7 +55,6 @@ export function SongForm({ catalog, lengths, form, refused, busy, isOpen, onOpen
             <input
               type="radio"
               name="style"
-              className="visually-hidden"
               checked={each.id === style.id}
               onChange={() => onChange({ ...form, styleId: each.id, layers: offered(form.layers, each) })}
             />

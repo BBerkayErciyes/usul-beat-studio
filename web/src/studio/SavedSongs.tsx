@@ -6,7 +6,6 @@ import { useLanguage } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
 import { formOf, type Form } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
-import { openBeat } from './place.ts'
 import styles from './SavedSongs.module.css'
 
 type Props = { library: SongLibrary; catalog: readonly Style[]; player: Player; onReuse: (form: Form) => void }
@@ -80,9 +79,6 @@ function Item({ song, library, catalog, player, onReuse }: Props & { song: Saved
         {new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(song.savedAt))}
       </span>
       <div className={styles.actions}>
-        <button type="button" className="button" aria-label={`${t.open}: ${label}`} onClick={() => openBeat(song.jobId)}>
-          {t.open}
-        </button>
         <button type="button" className="link" aria-label={`${isPlaying ? t.stop : t.play}: ${label}`} onClick={toggle}>
           {isPlaying ? t.stop : t.play}
         </button>

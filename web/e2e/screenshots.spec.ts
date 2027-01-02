@@ -73,6 +73,11 @@ test('a song is made, played and jumped through', async ({ page, browser }) => {
   await finished(page)
   await page.screenshot({ path: join(TARGET, 'studio.png') })
 
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  await finished(phone)
+  await phone.screenshot({ path: join(TARGET, 'phone.png') })
+  await phone.close()
+
   await page.getByRole('tab', { name: 'Lyrics and vocals' }).click()
   await page.getByRole('textbox', { name: /^Hook at/ }).fill('Gece uzun sokak dar\nCebimde eski bir yol var')
   await page.screenshot({ path: join(TARGET, 'lyrics.png') })
@@ -80,11 +85,6 @@ test('a song is made, played and jumped through', async ({ page, browser }) => {
   await expect(page.getByText(/^Preview of Hook/)).toBeVisible({ timeout: 120_000 })
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 120_000 })
   await page.screenshot({ path: join(TARGET, 'editor.png') })
-
-  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
-  await finished(phone)
-  await phone.screenshot({ path: join(TARGET, 'phone.png') })
-  await phone.close()
 })
 
 test('the list of rhythms', async ({ baseURL }) => {

@@ -198,11 +198,7 @@ test('keeps a saved song until it is deleted, and an unsaved one until the next'
   await expect(page.getByText('The files of this song were deleted')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Make it again' })).toBeVisible()
 
-  // The saved one still has its files, also on its own page.
-  await openTab(page, 'Saved')
-  await saved.getByRole('button', { name: /^Open/ }).click()
-  await expect(page.getByText(/seed 11 · Loop/)).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible()
+  // The saved one still has its files.
   await openTab(page, 'Saved')
   await saved.getByRole('button', { name: /^Play/ }).click()
   await expect(saved.getByRole('button', { name: /^Stop/ })).toBeVisible()

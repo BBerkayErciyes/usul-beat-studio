@@ -303,4 +303,5 @@ test('@phone fits the screen', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Make song' })).toBeVisible()
   const width = page.viewportSize()!.width
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  expect(await page.getByRole('tablist').evaluate((tabs) => tabs.scrollWidth - tabs.clientWidth)).toBe(0)
 })
