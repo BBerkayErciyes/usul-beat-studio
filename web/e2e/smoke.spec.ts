@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { existsSync, readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { choose, type } from './form.ts'
 
 /** One pass over everything a person tries first, on the stack as it is started for use: .github/workflows/first-start.yml. */
 
@@ -15,9 +16,8 @@ let address: string | undefined
 async function openLoop(page: Page) {
   await page.goto(address ?? '/')
   if (!address) {
-    await page.getByRole('group', { name: 'Length' }).getByText('Loop').click()
-    await page.getByText('Tempo, key, seed and layers').click()
-    await page.getByRole('textbox', { name: 'Seed' }).fill('5')
+    await choose(page, 'Length', 'Loop')
+    await type(page, 'Seed', '5')
     await page.getByRole('button', { name: 'Make song' }).click()
   }
   await expect(loopLink(page)).toBeVisible({ timeout: 180_000 })
@@ -99,8 +99,13 @@ test('lyrics', async ({ page }) => {
   const bars = page.getByRole('list', { name: 'Bars of Hook at 0:00' }).getByRole('listitem')
   await expect(bars.nth(0)).toContainText('6 syllables')
   await expect(bars.nth(1)).toContainText('strong rhyme of 3 syllables with bar 1')
+  // They belong to a saved song, so it is saved with them.
+  await page.getByRole('button', { name: 'Save song and lyrics' }).click()
+  await expect(page.getByText('Saved with the song')).toBeVisible()
   await page.reload()
   await expect(text).toHaveValue(/yarattık/)
+  await openTab(page, 'Saved')
+  await deleteSaved(page)
 })
 
 test('save and delete', async ({ page }) => {

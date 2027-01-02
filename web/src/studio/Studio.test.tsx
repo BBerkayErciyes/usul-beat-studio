@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { BeatApi, Job, SongRequest } from '../api/beatApi.ts'
@@ -7,6 +7,7 @@ import { ApiContext } from '../api/context.ts'
 import { ApiError } from '../api/errors.ts'
 import { unsaved } from '../editor/draft.ts'
 import { createQueryClient } from '../api/queries.ts'
+import { NO_WORDS, typedWords } from '../lyrics/words.ts'
 import { job } from '../test/fixtures.ts'
 import { Studio } from './Studio.tsx'
 
@@ -67,19 +68,23 @@ async function turnEverythingOff(answer: (request: SongRequest) => Promise<Job>)
       </QueryClientProvider>
     </ApiContext>,
   )
-  await userEvent.click(await screen.findByText(/^Tempo, key, seed and layers/))
-  for (const name of ['Kick', 'Pad']) await userEvent.selectOptions(layer(name), 'off')
+  for (const name of ['Kick', 'Pad']) await choose(name, 'off')
   await userEvent.click(screen.getByRole('button', { name: 'Make song' }))
   return createJob
 }
-const layer = (name: string) => screen.getByRole('combobox', { name })
+/** The row of a setting, with what it is set to. */
+const row = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}: (?!back to auto)`) })
+async function choose(name: string, option: string) {
+  await userEvent.click(await row(name))
+  await userEvent.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: new RegExp(`^${option}`) }))
+}
 
 test('after the warning that every layer was off, all are back on auto and the mix stays', async () => {
   const createJob = await turnEverythingOff(async () => {
     throw new ApiError(400, { code: 'NOTHING_TO_PLAY' })
   })
   expect(await screen.findByRole('alert')).toHaveTextContent('They are back on auto')
-  for (const name of ['Kick', 'Pad']) expect(layer(name)).toHaveValue('auto')
+  for (const name of ['Kick', 'Pad']) expect(await row(name)).toHaveAccessibleName(`${name}: auto`)
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
 
   await userEvent.click(screen.getByRole('button', { name: 'Make song' }))
@@ -91,7 +96,7 @@ test('a song that failed because what was left is silent is tried again on auto,
     job({ layers: request.layers, state: 'FAILED', error: { code: 'GENERATION_FAILED', message: '' } }),
   )
   await userEvent.click(await screen.findByRole('button', { name: 'Try again with all layers on auto' }))
-  for (const name of ['Kick', 'Pad']) expect(layer(name)).toHaveValue('auto')
+  for (const name of ['Kick', 'Pad']) expect(await row(name)).toHaveAccessibleName(`${name}: auto`)
   expect(createJob).toHaveBeenLastCalledWith(expect.objectContaining({ seed: 7, layers: { finish: 'polished' } }))
 })
 
@@ -163,4 +168,42 @@ test('asks before a new song takes the place of one with unsaved notes', async (
   expect(createJob).toHaveBeenCalledOnce()
   expect(await screen.findByText(/seed 8/)).toBeVisible()
   expect(unsaved.size).toBe(0)
+})
+
+test('asks before lyrics are lost, and deletes them only when the next song is there', async () => {
+  const answers = [Promise.reject(new ApiError(503, {})), Promise.resolve(job({ id: '4f2b8c1a-9d4e-4f6a-8b2c-1e5d7a9c0b3f', seed: 8 }))]
+  answers[0].catch(() => {})
+  const api = {
+    listStyles: async () => [STYLE],
+    listJobs: async () => [],
+    getJob: async () => job(),
+    followJob: () => () => {},
+    createJob: vi.fn(() => answers.shift()!),
+  }
+  history.replaceState(null, '', `/?beat=${job().id}`)
+  render(
+    <ApiContext value={api as unknown as BeatApi}>
+      <QueryClientProvider client={createQueryClient()}>
+        <Studio />
+      </QueryClientProvider>
+    </ApiContext>,
+  )
+  await screen.findByRole('heading', { name: 'Dark' })
+  typedWords.set(job().id, { ...NO_WORDS, parts: { 1: { title: 'Hook', text: 'bu gece', scheme: 'AABB' } } }, undefined)
+  const make = screen.getByRole('button', { name: 'Make song' })
+  await userEvent.click(make)
+  expect(screen.getByRole('dialog', { name: 'Your lyrics are not saved' })).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Back to the lyrics' }))
+  expect(location.search).toContain('tab=words')
+  expect(api.createJob).not.toHaveBeenCalled()
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Generator' }))
+  await userEvent.click(make)
+  await userEvent.click(screen.getByRole('button', { name: 'Go on without them' }))
+  // No song was made, so nothing was replaced.
+  const again = await screen.findByRole('button', { name: 'Try again' })
+  expect(typedWords.unsaved(job().id)).toBeDefined()
+  await userEvent.click(again)
+  expect(await screen.findByText(/seed 8/)).toBeVisible()
+  expect(typedWords.get(job().id)).toBeUndefined()
 })

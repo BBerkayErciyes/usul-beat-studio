@@ -1,15 +1,16 @@
-import { useId, useState } from 'react'
-import { fileName, type Job } from '../api/beatApi.ts'
+import { useEffect, useId, useState, useSyncExternalStore } from 'react'
+import { fileName, type Job, type Lyrics as Words } from '../api/beatApi.ts'
+import { useApi } from '../api/context.ts'
+import { useRetry, useSavedSongs, useSaveSong } from '../api/queries.ts'
 import { useLanguage, useTexts } from '../i18n/language.ts'
-import { partNames } from '../song/parts.ts'
+import { messageOf } from '../i18n/messages.ts'
+import { partNames, WITHOUT_WORDS } from '../song/parts.ts'
 import { clockTime, sectionKind, type Section, type SongInfo } from '../song/songFile.ts'
 import { Notice } from '../studio/Notice.tsx'
 import { FLOWS, measure, rangeOf, SCHEMES, type Bar, type Flow, type Range, type Scheme } from './bars.ts'
 import styles from './Lyrics.module.css'
-import { lyricsStore, NO_TEXT, type SongText } from './lyricsStore.ts'
+import { earlierWords, hasWords, NO_WORDS, textOf, typedWords } from './words.ts'
 
-/** Nobody raps there. */
-const WITHOUT_WORDS = ['intro', 'outro']
 const EMPTY = { text: '', scheme: 'AABB' } as const
 
 type Props = {
@@ -17,14 +18,45 @@ type Props = {
   info: SongInfo
   /** The part that is written, by its number in the song. */
   chosen: number
+  /** The part that is chosen or heard instead, when nobody raps there. */
+  silent: string | null
 }
 
-/** Words for the beat, one line for each bar, with their syllables and rhymes. They stay in this browser. */
-export function Lyrics({ job, info, chosen }: Props) {
+/** Words for the beat, one line for each bar, with their syllables and rhymes. They are kept with the saved song. */
+export function Lyrics({ job, info, chosen, silent }: Props) {
   const t = useTexts()
-  const [song, setSong] = useState(() => lyricsStore.load(job))
-  const [isKept, setKept] = useState(true)
+  const retry = useRetry()
+  const { library } = useApi()
+  const songs = useSavedSongs(library)
+  const save = useSaveSong(library)
+  const typed = useSyncExternalStore(typedWords.subscribe, () => typedWords.get(job.id))
   const [asking, setAsking] = useState(false)
+  const isUnsaved = typed?.isUnsaved ?? false
+  useEffect(() => {
+    if (!isUnsaved) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [isUnsaved])
+
+  // Somebody who types before it is known would write over what is saved.
+  if (library && !songs.data) {
+    return songs.failureReason === null ? (
+      <p role="status">{t.loading}</p>
+    ) : (
+      <Notice message={messageOf(songs.failureReason, t)}>
+        <button type="button" className="button" onClick={() => retry(['saved'])}>
+          {t.tryAgain}
+        </button>
+      </Notice>
+    )
+  }
+
+  const saved = songs.data?.find(({ jobId }) => jobId === job.id)
+  const words = typed?.words ?? saved?.lyrics ?? NO_WORDS
+  const isEmpty = !hasWords(words)
+  const earlier = isEmpty ? earlierWords(job, songs.data ?? []) : null
+  const canSave = saved !== undefined || job.state === 'COMPLETED'
 
   // As in the bar, or all hooks look the same.
   const names = partNames(info.sections, t)
@@ -33,31 +65,31 @@ export function Lyrics({ job, info, chosen }: Props) {
     .filter(({ kind }) => !WITHOUT_WORDS.includes(kind))
   const part = parts.find(({ id }) => id === String(chosen))
   const firstHook = parts.find(({ kind }) => kind === 'hook')
-  const hookText = firstHook && song.parts[firstHook.id]?.text
-  const isEmpty = !Object.values(song.parts).some((part) => part.text.trim())
+  const hookText = firstHook && words.parts[firstHook.id]?.text
   const nameOf = ({ section, name }: { section: Section; name: string }) => t.lyrics.part(name, clockTime(section.start))
 
-  function keep(next: SongText) {
-    setSong(next)
-    try {
-      lyricsStore.save(job, next)
-      setKept(true)
-    } catch {
-      setKept(false)
-    }
+  const type = (next: Words) => typedWords.set(job.id, next, saved?.lyrics)
+
+  function change(each: (typeof parts)[number], changes: Partial<{ text: string; scheme: Scheme }>) {
+    const part = { ...EMPTY, ...words.parts[each.id], ...changes, title: nameOf(each) }
+    type({ ...words, parts: { ...words.parts, [each.id]: part } })
   }
 
-  function change(id: string, part: Partial<{ text: string; scheme: Scheme }>) {
-    keep({ ...song, parts: { ...song.parts, [id]: { ...EMPTY, ...song.parts[id], ...part } } })
+  /** The words of a song with the same parts, under the names that the parts have here. */
+  function take({ flow, parts: old }: Words) {
+    const fitting = parts.filter(({ id }) => id in old).map((each) => [each.id, { ...old[each.id], title: nameOf(each) }])
+    type({ flow, parts: Object.fromEntries(fitting) })
+  }
+
+  function remove() {
+    setAsking(false)
+    type({ ...NO_WORDS, flow: words.flow })
+    if (saved?.lyrics) save.mutate(job)
   }
 
   function download() {
-    const text = parts
-      .filter(({ id }) => song.parts[id]?.text.trim())
-      .map((each) => `[${nameOf(each)}]\n${song.parts[each.id].text.trimEnd()}\n`)
-      .join('\n')
     const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+    link.href = URL.createObjectURL(new Blob([textOf(words)], { type: 'text/plain;charset=utf-8' }))
     link.download = fileName(job, 'metadata').replace(/\.json$/, '-lyrics.txt')
     link.click()
     // The browser has to have read it before.
@@ -66,26 +98,51 @@ export function Lyrics({ job, info, chosen }: Props) {
 
   return (
     <section className={styles.lyrics} aria-labelledby="lyrics">
-      <h1 id="lyrics">{t.lyrics.title}</h1>
-      {!isKept && <Notice message={t.lyrics.notKept} />}
+      <div className={styles.head}>
+        <h1 id="lyrics">{t.lyrics.title}</h1>
+        {/* Beside the title, so that the lines stay where they are when it comes and goes. */}
+        <p aria-live="polite">{silent !== null && part && t.lyrics.held(silent, part.name)}</p>
+      </div>
       {part ? (
         <Part
           key={part.id}
           name={nameOf(part)}
           section={part.section}
           bpm={info.bpm}
-          range={rangeOf(song.flow, info.bpm, part.kind === 'hook')}
-          {...(song.parts[part.id] ?? EMPTY)}
-          onChange={(changes) => change(part.id, changes)}
+          range={rangeOf(words.flow, info.bpm, part.kind === 'hook')}
+          {...(words.parts[part.id] ?? EMPTY)}
+          onChange={(changes) => change(part, changes)}
           hook={part.kind === 'hook' && part.id !== firstHook?.id ? hookText : undefined}
         />
       ) : (
         <p>{t.lyrics.noWords}</p>
       )}
+      {earlier && (
+        <p>
+          <button type="button" className="link" onClick={() => take(earlier)}>
+            {t.lyrics.earlier}
+          </button>
+        </p>
+      )}
       <div className={styles.row}>
+        {library && (
+          <>
+            <button
+              type="button"
+              className="button button-strong"
+              disabled={!isUnsaved || !canSave || save.isPending}
+              onClick={() => save.mutate(job)}
+            >
+              {save.isPending ? t.saving : saved ? t.lyrics.save : t.lyrics.saveBoth}
+            </button>
+            <span role="status" className={styles.state} data-unsaved={isUnsaved}>
+              {isUnsaved ? t.lyrics.unsaved : saved?.lyrics && t.lyrics.isSaved}
+            </span>
+          </>
+        )}
         <label className={styles.choice}>
           {t.lyrics.flow}
-          <select value={song.flow} onChange={(event) => keep({ ...song, flow: event.target.value as Flow })}>
+          <select value={words.flow} onChange={(event) => type({ ...words, flow: event.target.value as Flow })}>
             {FLOWS.map((flow) => (
               <option key={flow} value={flow}>
                 {t.lyrics.flows[flow]}
@@ -96,20 +153,13 @@ export function Lyrics({ job, info, chosen }: Props) {
 
         {!isEmpty && (
           <>
-            <button type="button" className="button" onClick={download}>
+            <button type="button" className="link" onClick={download}>
               {t.lyrics.download}
             </button>
             {asking ? (
               <div className={styles.row} role="group" aria-label={t.lyrics.removeQuestion}>
                 <span>{t.lyrics.removeQuestion}</span>
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => {
-                    setAsking(false)
-                    keep({ ...NO_TEXT, flow: song.flow })
-                  }}
-                >
+                <button type="button" className="link" onClick={remove}>
                   {t.removeYes}
                 </button>
                 <button type="button" className="link" onClick={() => setAsking(false)}>
@@ -124,6 +174,8 @@ export function Lyrics({ job, info, chosen }: Props) {
           </>
         )}
       </div>
+      {isUnsaved && !canSave && <p className={styles.hint}>{t.lyrics.saveLater}</p>}
+      {save.error && <Notice message={messageOf(save.error, t)} />}
       <p className={styles.hint}>{t.lyrics.hint}</p>
       <p className={styles.hint}>{t.lyrics.legend}</p>
     </section>

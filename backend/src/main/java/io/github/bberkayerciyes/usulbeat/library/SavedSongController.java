@@ -5,11 +5,13 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -22,6 +24,8 @@ import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -52,6 +56,7 @@ class SavedSongController {
       @Schema(description = "Only the layers that are not on auto.") Map<String, String> layers,
       @Schema(description = "Its notes were edited, so the settings alone do not make it again.")
           boolean edited,
+      @Schema(description = "Missing when the song has no words.") @Nullable Lyrics lyrics,
       List<SavedFileView> files) {}
 
   record SavedFileView(
@@ -91,9 +96,20 @@ class SavedSongController {
         .body(new FileSystemResource(path));
   }
 
+  @PutMapping("/{id}/lyrics")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(
+      summary = "Save the words of a saved song",
+      description = "They replace the earlier ones. Without any part they are deleted.")
+  void saveLyrics(@PathVariable String id, @Valid @RequestBody Lyrics lyrics) {
+    if (!library.saveLyrics(id, lyrics)) {
+      throw notFound();
+    }
+  }
+
   @DeleteMapping("/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  @Operation(summary = "Delete a saved song and its files for good")
+  @Operation(summary = "Delete a saved song with its files and words for good")
   void delete(@PathVariable String id) {
     if (!library.delete(id)) {
       throw notFound();
@@ -114,6 +130,7 @@ class SavedSongController {
         recipe.modelVersion(),
         SongLibrary.layers(entry.song()),
         recipe.song() != null && !recipe.song().isNull(),
+        library.lyrics(entry).orElse(null),
         entry.song().files().stream()
             .filter(file -> library.file(entry, file).isPresent())
             .map(file ->

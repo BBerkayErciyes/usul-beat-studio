@@ -36,6 +36,13 @@ test('a saved song keeps its sound until it is deleted', async () => {
   expect(saved.files.map(({ type }) => type)).toEqual(['wav', 'loop', 'midi'])
   expect((await library.list())[0].files).toBe(saved.files)
 
+  const lyrics = { flow: 'calm' as const, parts: { 1: { title: 'Hook', text: 'bu gece', scheme: 'AABB' as const } } }
+  await library.saveLyrics('one', lyrics)
+  expect((await library.list())[0].lyrics).toEqual(lyrics)
+  await library.saveLyrics('one', { flow: 'calm', parts: {} })
+  expect((await library.list())[0].lyrics).toBeUndefined()
+  await expect(library.saveLyrics('two', lyrics)).rejects.toMatchObject({ code: 'SAVED_SONG_NOT_FOUND' })
+
   // Another visit has only what was stored.
   const later = demoLibrary(store, () => Promise.reject(new Error('gone')))
   expect(new TextDecoder().decode(await later.loadSong((await later.list())[0]))).toBe('wav')

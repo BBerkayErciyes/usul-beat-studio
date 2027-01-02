@@ -7,6 +7,7 @@ import { messageOf } from '../i18n/messages.ts'
 import { firstHook, partNames } from '../song/parts.ts'
 import { sectionKind } from '../song/songFile.ts'
 import { Choice } from '../studio/Choice.tsx'
+import { leaveSong } from '../studio/place.ts'
 import { Notice } from '../studio/Notice.tsx'
 import { PlayerBar, type Follow } from '../studio/PlayerBar.tsx'
 import { Page } from '../studio/Tabs.tsx'
@@ -300,9 +301,12 @@ function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
     return withGains(song, ...(await engine.gains()))
   }
   function saveSong() {
-    player.stop()
-    sent.current = song
-    save.mutate({ id: job.id, song: finished, key: crypto.randomUUID() })
+    // The lyrics do not go along, so they are asked about before it is made.
+    leaveSong(() => {
+      player.stop()
+      sent.current = song
+      save.mutate({ id: job.id, song: finished, key: crypto.randomUUID() })
+    }, true)
   }
 
   const tracks = instrument === BASS ? [BASS] : [...new Set(lanes.map(({ track }) => track))]

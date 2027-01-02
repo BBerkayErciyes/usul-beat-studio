@@ -73,7 +73,7 @@ jobs:
         run: |
           timeout 300 sh -c 'until [ -s /tmp/browser.exit ]; do sleep 2; done'
           tail -n 5 /tmp/browser.log && [ "$(cat /tmp/browser.exit)" = 0 ]
-          xvfb-run -a -s "-screen 0 1440x1000x24" npx playwright test --project=smoke --project=screenshots
+          npx playwright test --project=smoke --project=screenshots
       - if: ${{ !cancelled() }}
         working-directory: usul-beat-studio-sound-test
         run: |

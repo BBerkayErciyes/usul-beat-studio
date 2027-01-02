@@ -172,8 +172,7 @@ open. Code repairs length and rhyme. It can't repair clichés, missing wordplay 
 
 ## 8. How it would be built
 
-1. **Measure.** A page next to the song: one line for each bar, with syllables, rhyme level and the scheme in the margin. Text stays in the
-   browser, like the voice. No model
+1. **Measure.** A page next to the song: one line for each bar, with syllables, rhyme level and the scheme in the margin. No model
 2. **Compare.** Gemma 4 26B and gpt-oss-120b on Cloudflare, with a script and no page. Ten requests, five beats of different styles. The code
    removes what does not fit. Berkay marks each line as usable or not, without knowing which model wrote it. Also written down: the share of
    lines that fit at the first attempt, seconds, and neurons. Limit, set before the test: a third usable. If both fail, stop there and keep
@@ -193,8 +192,9 @@ The recipe of a song does not change, and a text never changes the beat.
 
 - One text field for each part of the song, one line for each bar, so that writing, pasting and undo work as in any editor. Intro and outro
   have none. A line after the last bar is named, not cut
-- The text belongs to style, seed and length. Another tempo or other sounds keep it, and an edited song shows it too. It is in the storage of
-  the browser and can be downloaded
+- Changed on 2027-01-02: the text is kept only when somebody presses Save, and belongs to the saved song (`lyrics.json` in its folder, the storage
+  of the browser in the demo). Before a new song replaces unsaved text, the page asks. A new song with the same style, seed and length can take the
+  text of a saved one with a button, and also a text that the browser kept by itself before this change. It can be downloaded
 - An ending is only cut off when both words have it: *karanlık / yarattık* stays level 3, *gidiyorum / biliyorum* is judged as
   *gid / bil*. Participles such as *-an* are not on the list, because *duman* and *zaman* would lose their rhyme. *da*, *mi* and the like count as
   a part of the word before
@@ -203,10 +203,17 @@ The recipe of a song does not change, and a text never changes the beat.
 - Not built: half time or groove as a reason for another range, and short lines where the beat pauses. The song file does not say
   where that is
 
+**Step 2 as made** (2027-01-02). A script outside the repository, no part of the app. Both models get the same ten requests: a verse and a hook for
+five beats, with topic, mood, syllables and AABB. Each answer has several quatrains, the code of step 1 picks the one that fits best, and up to three
+rounds ask again. The page shows the quatrains shuffled and without the model. Only topics written for this test are sent.
+
+- The first try failed: with the default settings both models used the whole answer for thinking, so almost no lines came. Thinking is now off,
+  or as low as the model allows
+- Requests that think can cost twenty times more than the table in section 7 says. The script sets the highest price of each request aside and
+  stops at 8,000 neurons a day
+
 **Questions for Berkay**
 
-- Is step 1 useful without suggestions? It decides whether step 2 follows
-- May the lines go to Cloudflare? If yes, step 2 needs a free account and a token from Berkay, about ten minutes of work
 - Swearing is a part of the genre. Allow it, as a choice that is off at first? Proposed: yes, and never hate against groups
 - Who judges the flow? The numbers in section 3 need somebody who raps
 

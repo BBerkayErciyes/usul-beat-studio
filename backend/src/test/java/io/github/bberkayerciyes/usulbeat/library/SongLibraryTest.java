@@ -75,6 +75,31 @@ class SongLibraryTest {
   }
 
   @Test
+  void theWordsGoWithTheirSong() throws Exception {
+    SongLibrary library = library();
+    String id = library.save(recipe(UUID.randomUUID()), List.of(source("one")));
+    Path file = folder.resolve(id).resolve("lyrics.json");
+    assertThat(library.lyrics(library.find(id).orElseThrow())).isEmpty();
+
+    Lyrics lyrics =
+        new Lyrics(
+            "calm", Map.of("1", new Lyrics.LyricsPart("Hook, 0:07", "bu gece\nyağmur", "AABB")));
+    assertThat(library.saveLyrics(id, lyrics)).isTrue();
+    assertThat(library.lyrics(library.find(id).orElseThrow())).contains(lyrics);
+    assertThat(library.saveLyrics(id, new Lyrics("calm", Map.of()))).isTrue();
+    assertThat(file).doesNotExist();
+
+    Files.writeString(file, "{");
+    assertThat(library.lyrics(library.find(id).orElseThrow())).isEmpty();
+    library.saveLyrics(id, lyrics);
+    assertThat(folder.resolve(id).toFile().list())
+        .containsExactlyInAnyOrder("recipe.json", "loop.wav", "lyrics.json");
+    assertThat(library.delete(id)).isTrue();
+    assertThat(folder.resolve(id)).doesNotExist();
+    assertThat(library.saveLyrics(id, lyrics)).isFalse();
+  }
+
+  @Test
   void foldersOfOthersAreNotListed() throws IOException {
     Files.createDirectories(folder.resolve("holiday"));
     Files.createDirectories(folder.resolve("broken"));

@@ -99,6 +99,8 @@ export function httpApi(): BeatApi {
     library: {
       list: (signal) => read(client.GET('/api/v1/saved-songs', { signal })),
       save: ({ id }) => done(client.POST('/api/v1/jobs/{id}/save', { params: { path: { id } } })),
+      saveLyrics: (id, lyrics) =>
+        done(client.PUT('/api/v1/saved-songs/{id}/lyrics', { params: { path: { id } }, body: lyrics })),
       delete: (id) => done(client.DELETE('/api/v1/saved-songs/{id}', { params: { path: { id } } })),
       loadSong: async (song) => {
         const file = song.files.find(({ type }) => type === 'wav')

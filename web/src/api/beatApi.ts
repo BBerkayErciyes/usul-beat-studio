@@ -9,6 +9,8 @@ export type JobState = Job['state']
 export type SongRequest = Schemas['CreateJobRequest']
 export type Length = NonNullable<SongRequest['length']>
 export type SavedSong = Schemas['SavedSongView']
+/** The words of a saved song, one line for each bar. */
+export type Lyrics = Schemas['Lyrics']
 export type Rating = Schemas['Rating']
 export type FileType = Schemas['ArtifactView']['type']
 
@@ -63,6 +65,8 @@ export interface SongLibrary {
   /** Newest first. */
   list(signal?: AbortSignal): Promise<readonly SavedSong[]>
   save(job: Job): Promise<void>
+  /** They replace the earlier ones. Without any part they are deleted. */
+  saveLyrics(id: string, lyrics: Lyrics): Promise<void>
   delete(id: string): Promise<void>
   /** The sound of the whole song. */
   loadSong(song: SavedSong): Promise<ArrayBuffer>

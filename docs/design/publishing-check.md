@@ -57,7 +57,7 @@ minutes took up to 2.4 GB in Python before the change; the memory was not measur
 - Phones: only the layout is tested. Rendering needs several hundred megabytes, so an old phone may stop the page.
 - Safari: WebKit runs in CI on Linux. Nobody has tried a real Safari.
 - The page offers no way to stop a song that is being made. A new one waits for it.
-- The pictures in `docs/screenshots` are of 2026-12-30, made in CI with the full system (`.github/workflows/first-start.yml`).
+- The pictures in `docs/screenshots` are of 2027-01-02, made in CI with the full system (`.github/workflows/first-start.yml`).
 
 ## 4. Before publishing
 

@@ -8,7 +8,8 @@ import { SongEditor } from '../editor/SongEditor.tsx'
 import { useTexts } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
 import { Lyrics } from '../lyrics/Lyrics.tsx'
-import { firstHook, partNames } from '../song/parts.ts'
+import { firstHook, partNames, WITHOUT_WORDS } from '../song/parts.ts'
+import { sectionKind } from '../song/songFile.ts'
 import { Notice } from './Notice.tsx'
 import { openBeat, type Tab } from './place.ts'
 import { SongBar, VersionChoice } from './SongBar.tsx'
@@ -35,7 +36,9 @@ export function SongPages({ job, name, tab, player, volume, onVolume, status }: 
   const retry = useRetry()
   const { editor } = useApi()
   const sound = useSongSound(job, player)
-  const [chosen, setChosen] = useState<number | null>(null)
+  const [open, setOpen] = useState<{ part: number; isHeard: boolean } | null>(null)
+  /** The last open part where somebody raps. */
+  const [rapped, setRapped] = useState<number | null>(null)
   const [isRecording, setRecording] = useState(false)
   const [isFollowing, setFollowing] = useFollowing()
   /** In the editor the loop is the part with its changes, until somebody asks for the song. */
@@ -50,8 +53,26 @@ export function SongPages({ job, name, tab, player, volume, onVolume, status }: 
   const names = partNames(sections, t)
   const needsPart = tab === 'edit' || tab === 'words'
   // Two pages always work on some part. On the others nothing is chosen at first, and the song starts at its start.
+  const chosen = open?.part ?? null
   const part = chosen ?? firstHook(sections)
-  const from = sound.hasParts && sections.length > 1 ? { name: names[part], seconds: sections[part].start } : null
+  /** Nobody raps there. In a break somebody can, but then it is opened by hand. */
+  const isSilent = (index: number, isHeard: boolean) => {
+    const kind = sectionKind(sections[index]?.name ?? '')
+    return WITHOUT_WORDS.includes(kind) || (kind === 'break' && isHeard)
+  }
+  // The lyrics keep the part before, so that the page is never empty while the song goes on.
+  const isHeld = chosen !== null && isSilent(chosen, open?.isHeard ?? false)
+  const written = isHeld ? (rapped ?? firstHook(sections)) : part
+  const start = open?.isHeard ? written : part
+  const from = sound.hasParts && sections.length > 1 ? { name: names[start], seconds: sections[start].start } : null
+
+  function show(index: number, isHeard: boolean) {
+    // What was opened by hand stays so while the song is in it.
+    if (isHeard && index === chosen) return
+    setOpen({ part: index, isHeard })
+    if (!isSilent(index, isHeard)) setRapped(index)
+  }
+  const choosePart = (index: number) => show(index, false)
 
   /** Where the song is: the part, and how far into it. Null while it does not play. */
   function place(): { part: number; share: number } | null {
@@ -64,7 +85,7 @@ export function SongPages({ job, name, tab, player, volume, onVolume, status }: 
     const { start, bars } = sections[now]
     return { part: now, share: Math.max(0, seconds - start) / ((bars * 240) / info.bpm) }
   }
-  useFollow(isFollowing && needsPart, () => place()?.part ?? null, setChosen)
+  useFollow(isFollowing && needsPart, () => place()?.part ?? null, (index) => show(index, true))
 
   const wholeSong = useSound(job, 'wav', canEdit && wasEdited).data
   /** A part cut out of the finished song, which is there long before the editor has made its own. */
@@ -88,7 +109,7 @@ export function SongPages({ job, name, tab, player, volume, onVolume, status }: 
       sound={sound}
       names={names}
       chosen={needsPart ? part : chosen}
-      onPart={setChosen}
+      onPart={choosePart}
       locked={isRecording}
       needsParts={tab === 'words'}
       onVersion={chooseVersion}
@@ -123,7 +144,7 @@ export function SongPages({ job, name, tab, player, volume, onVolume, status }: 
         {!hasBar && !isFinal(job) && <p>{t.whenReady}</p>}
         {job.styleId && hasBar && (
           <div className={styles.columns}>
-            {info ? <Lyrics job={job} info={info} chosen={part} /> : <p>{t.linesLater}</p>}
+            {info ? <Lyrics job={job} info={info} chosen={written} silent={isHeld ? names[part] : null} /> : <p>{t.linesLater}</p>}
             {sound.data ? (
               <Vocals
                 key={sound.key}
@@ -155,7 +176,7 @@ export function SongPages({ job, name, tab, player, volume, onVolume, status }: 
           onVolume={onVolume}
           isSeen={tab === 'edit'}
           chosen={chosen}
-          onPart={setChosen}
+          onPart={choosePart}
           song={{
             bar,
             // A song that was started on another page goes on.

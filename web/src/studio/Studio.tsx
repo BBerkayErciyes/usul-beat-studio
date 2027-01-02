@@ -5,9 +5,10 @@ import { ApiError } from '../api/errors.ts'
 import { LENGTHS } from '../api/limits.ts'
 import { useCreateSong, useJob, useRetry, useStyles } from '../api/queries.ts'
 import { Player } from '../audio/player.ts'
-import { forget, unsaved } from '../editor/draft.ts'
+import { drafts, forget, unsaved } from '../editor/draft.ts'
 import { LANGUAGES, useLanguage, type Language } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
+import { typedWords } from '../lyrics/words.ts'
 import { formOf, initialForm, toRequest, wasSilenced, withoutLayers, type Form, type InvalidField } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
 import { guardSong, leaveSong, openBeat, openTab, usePlace } from './place.ts'
@@ -19,7 +20,7 @@ import { SongStatus } from './SongStatus.tsx'
 import { SongSummary } from './SongSummary.tsx'
 import styles from './Studio.module.css'
 import { Page, Tabs } from './Tabs.tsx'
-import { UnsavedNotes } from './UnsavedNotes.tsx'
+import { Unsaved, type Loss } from './Unsaved.tsx'
 
 const VOLUME = 0.8
 
@@ -46,7 +47,6 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
   const { beatId, tab } = usePlace()
   const job = useJob(beatId)
   const [edited, setForm] = useState<Form | null>(null)
-  const [hasDetails, setDetails] = useState(false)
   const settings = useRef<HTMLElement>(null)
   const create = useCreateSong(openBeat)
   const [volume, setVolume] = useState(VOLUME)
@@ -56,17 +56,38 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
     return created
   })
   useEffect(() => () => player.dispose(), [player])
-  /** What was wanted when the open song had unsaved notes. */
-  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null)
-  useEffect(
-    () =>
-      guardSong((go) => {
-        if (beatId === null || !unsaved.has(beatId)) return false
-        setLeaving({ go })
-        return true
-      }),
-    [beatId],
-  )
+  /** What was wanted when the open song had something to lose. */
+  const [leaving, setLeaving] = useState<{ go: () => void; loss: Loss } | null>(null)
+  /** The changes that somebody has agreed to lose. They are deleted only when another song is there: making it can fail. */
+  const agreed = useRef(new Set<unknown>())
+  useEffect(() => {
+    if (beatId === null) return
+    const given = agreed.current
+    const notes = () => unsaved.has(beatId) && (drafts.get(beatId) ?? beatId)
+    const words = () => typedWords.unsaved(beatId)
+    const stop = guardSong((go, keepsNotes) => {
+      const loss = {
+        notes: !keepsNotes && unsaved.has(beatId) && !given.has(notes()),
+        words: words() !== undefined && !given.has(words()),
+      }
+      if (!loss.notes && !loss.words) return false
+      setLeaving({
+        loss,
+        go: () => {
+          if (!keepsNotes) given.add(notes())
+          given.add(words())
+          go()
+        },
+      })
+      return true
+    })
+    return () => {
+      stop()
+      if (given.has(notes())) forget(beatId)
+      if (words() && given.has(words())) typedWords.forget(beatId)
+      given.clear()
+    }
+  }, [beatId])
 
   const styleList = catalog.data
   const form = edited ?? (styleList ? initialForm(styleList) : null)
@@ -77,10 +98,8 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
     if (create.isError) create.reset()
   }
 
-  /** The seed and the layers of the song are in the details, so they are opened. */
   function reuse(next: Form) {
     change(next)
-    setDetails(true)
     if (tab !== 'make') openTab('make')
     requestAnimationFrame(() => {
       const place = settings.current?.getBoundingClientRect()
@@ -165,14 +184,14 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
       </header>
 
       {leaving && beatId && (
-        <UnsavedNotes
-          onKeep={() => {
+        <Unsaved
+          loss={leaving.loss}
+          onBack={(page) => {
             setLeaving(null)
-            openTab('edit')
+            openTab(page)
           }}
           onDiscard={() => {
             setLeaving(null)
-            forget(beatId)
             leaving.go()
           }}
           onClose={() => setLeaving(null)}
@@ -181,7 +200,6 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
       <main className={styles.main}>
         <Page tab="make" current={tab} className={styles.make}>
           <section className={styles.settings} aria-label={t.settings} ref={settings}>
-            {introduction}
             {styleList && form && (
               <SongForm
                 catalog={styleList}
@@ -189,12 +207,13 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
                 form={form}
                 refused={refusedFields(create.error)}
                 busy={create.isPending}
-                isOpen={hasDetails}
-                onOpen={setDetails}
                 onChange={change}
                 onSubmit={() => make(toRequest(form))}
-              />
+              >
+                {introduction}
+              </SongForm>
             )}
+            {!form && introduction}
           </section>
           <section className={styles.song} aria-label={t.openSong}>
             <div>

@@ -17,7 +17,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient.ResponseSpec;
+import org.springframework.test.web.servlet.client.StatusAssertions;
 import org.springframework.util.FileSystemUtils;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -135,6 +137,24 @@ class SavedSongTest extends BackendTest {
     delete(song).expectStatus().isNotFound();
     assertThat(saved().isEmpty()).isTrue();
     assertThat(folder.toFile().list()).containsExactly("notes.txt");
+  }
+
+  @Test
+  void wordsBelongToASavedSong() {
+    post(completedSong(), "save").expectStatus().isNoContent();
+    JsonNode song = saved().get(0);
+    assertThat(song.has("lyrics")).isFalse();
+    String id = song.get("id").asString();
+    var part = Map.of("title", "Hook, 0:07", "text", "bu gece", "scheme", "AABB");
+    putLyrics(id, Map.of("flow", "normal", "parts", Map.of("1", part))).isEqualTo(204);
+    assertThat(saved().get(0).get("lyrics").get("parts").get("1").get("text").asString())
+        .isEqualTo("bu gece");
+
+    putLyrics(id, Map.of("flow", "loud", "parts", Map.of())).isEqualTo(400);
+    putLyrics(id, Map.of("flow", "calm", "parts", Map.of("1", Map.of("text", "a")))).isEqualTo(400);
+    putLyrics("nothing", Map.of("flow", "calm", "parts", Map.of())).isEqualTo(404);
+    putLyrics(id, Map.of("flow", "calm", "parts", Map.of())).isEqualTo(204);
+    assertThat(saved().get(0).has("lyrics")).isFalse();
   }
 
   @Test
@@ -269,6 +289,16 @@ class SavedSongTest extends BackendTest {
 
   private JsonNode saved() {
     return json.readTree(get(SAVED).expectBody().returnResult().getResponseBody());
+  }
+
+  private StatusAssertions putLyrics(String id, Map<String, Object> lyrics) {
+    return client
+        .put()
+        .uri(SAVED + "/" + id + "/lyrics")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(lyrics)
+        .exchange()
+        .expectStatus();
   }
 
   private ResponseSpec get(String url) {
