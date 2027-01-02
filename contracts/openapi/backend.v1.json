@@ -461,7 +461,7 @@
     "/api/v1/saved-songs/{id}" : {
       "delete" : {
         "tags" : [ "saved songs" ],
-        "summary" : "Delete a saved song and its files for good",
+        "summary" : "Delete a saved song with its files and words for good",
         "operationId" : "delete",
         "parameters" : [ {
           "name" : "id",
@@ -700,6 +700,37 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/saved-songs/{id}/lyrics" : {
+      "put" : {
+        "tags" : [ "saved songs" ],
+        "summary" : "Save the words of a saved song",
+        "description" : "They replace the earlier ones. Without any part they are deleted.",
+        "operationId" : "saveLyrics",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Lyrics"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
           }
         }
       }
@@ -1004,6 +1035,10 @@
           "edited" : {
             "type" : "boolean",
             "description" : "Its notes were edited, so the settings alone do not make it again."
+          },
+          "lyrics" : {
+            "$ref" : "#/components/schemas/Lyrics",
+            "description" : "Missing when the song has no words."
           }
         },
         "required" : [ "bpm", "edited", "files", "id", "jobId", "key", "layers", "length", "modelVersion", "savedAt", "seed", "styleId" ]
@@ -1170,7 +1205,48 @@
         },
         "required" : [ "song" ]
       },
-      "JsonNode" : { }
+      "JsonNode" : { },
+      "LyricsPart" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string",
+            "description" : "What the page called the section.",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "text" : {
+            "type" : "string",
+            "description" : "One line for each bar.",
+            "maxLength" : 10000,
+            "minLength" : 0
+          },
+          "scheme" : {
+            "type" : "string",
+            "enum" : [ "AABB", "ABAB", "AAAA" ],
+            "pattern" : "AABB|ABAB|AAAA"
+          }
+        },
+        "required" : [ "scheme", "text", "title" ]
+      },
+      "Lyrics" : {
+        "type" : "object",
+        "properties" : {
+          "flow" : {
+            "type" : "string",
+            "enum" : [ "calm", "normal", "dense" ],
+            "pattern" : "calm|normal|dense"
+          },
+          "parts" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/LyricsPart"
+            },
+            "description" : "By the number of the section, from 0."
+          }
+        },
+        "required" : [ "flow", "parts" ]
+      }
     }
   }
 }

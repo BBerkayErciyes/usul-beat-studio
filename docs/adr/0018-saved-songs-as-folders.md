@@ -16,6 +16,7 @@ good ones must stay, also when Docker volumes are thrown away.
   the same transaction, and a sweeper deletes them. Until then the last song can still be heard and saved.
 - The job row stays: it holds the settings, which make the same song again.
 - Only the delete button deletes a saved song, and only the files that saving wrote.
+- Added on 2027-01-02: lyrics that somebody saves are `lyrics.json` in the same folder, and are deleted with it. The recipe never changes.
 
 ## Trade-offs
 

@@ -8,6 +8,7 @@ import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -41,6 +42,7 @@ public class SongLibrary {
 
   private static final Logger LOG = LoggerFactory.getLogger(SongLibrary.class);
   private static final String RECIPE = "recipe.json";
+  private static final String LYRICS = "lyrics.json";
   private static final Pattern ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,150}");
 
   private final Path root;
@@ -196,7 +198,53 @@ public class SongLibrary {
         : Optional.empty();
   }
 
-  /** Deletes what save() has written. Files that somebody has added keep the folder alive. */
+  /** Empty for a song without words, and for a file that somebody has broken by hand. */
+  Optional<Lyrics> lyrics(Entry entry) {
+    try {
+      Lyrics lyrics =
+          json.readValue(Files.readString(root.resolve(entry.id()).resolve(LYRICS)), Lyrics.class);
+      return lyrics.flow() == null || lyrics.parts() == null
+          ? Optional.empty()
+          : Optional.of(lyrics);
+    } catch (NoSuchFileException e) {
+      return Optional.empty();
+    } catch (IOException | JacksonException e) {
+      LOG.warn("The lyrics of {} cannot be read", entry.id());
+      return Optional.empty();
+    }
+  }
+
+  /** Replaces the words of a song. Without any part the file goes. False if there is no song. */
+  synchronized boolean saveLyrics(String id, Lyrics lyrics) {
+    if (find(id).isEmpty()) {
+      return false;
+    }
+    Path file = root.resolve(id).resolve(LYRICS);
+    Path draft = root.resolve(id).resolve(LYRICS + ".part");
+    try {
+      if (lyrics.parts().isEmpty()) {
+        Files.deleteIfExists(file);
+      } else {
+        // The old words stay until the new ones are written.
+        Files.writeString(draft, json.writerWithDefaultPrettyPrinter().writeValueAsString(lyrics));
+        Files.move(draft, file, StandardCopyOption.REPLACE_EXISTING);
+      }
+    } catch (IOException | RuntimeException e) {
+      remove(draft);
+      throw new LibraryException("cannot save the lyrics", e);
+    }
+    return true;
+  }
+
+  private static void remove(Path draft) {
+    try {
+      Files.deleteIfExists(draft);
+    } catch (IOException e) {
+      LOG.warn("Cannot delete {}", draft.getFileName(), e);
+    }
+  }
+
+  /** Deletes what was written here. Files that somebody has added keep the folder alive. */
   synchronized boolean delete(String id) {
     Optional<Entry> found = find(id);
     if (found.isEmpty()) {
@@ -207,6 +255,7 @@ public class SongLibrary {
     found.get().song().files().stream()
         .filter(file -> file(found.get(), file).isPresent())
         .forEach(file -> names.add(file.name()));
+    names.add(LYRICS);
     // Last, so that a song which cannot be deleted now is still listed and can be deleted later.
     names.add(RECIPE);
     if (!remove(folder, names)) {

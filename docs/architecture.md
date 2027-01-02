@@ -23,7 +23,7 @@ Backend modules, checked by a test (`ModuleStructureTest`):
 | `job` | Lifecycle, state transitions, job API | `catalog`, `storage`, `messaging`, `library` |
 | `catalog` | The styles a job can use | none |
 | `storage` | Artifact access | none |
-| `library` | The folder of saved songs | none |
+| `library` | The folder of saved songs, with their lyrics | none |
 | `messaging` | Outbox, inbox, publishing, consuming worker events and dead letters | none |
 
 `messaging` hands worker events to `job` through application events, so the dependency goes one way.
