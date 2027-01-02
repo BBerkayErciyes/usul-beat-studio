@@ -12,15 +12,18 @@ const listeners = new Set<() => void>()
 const here = () => window.location.pathname + window.location.search
 const beatOf = (search: string) => new URLSearchParams(search).get(BEAT)
 
-/** Answers whether the open song has to be kept for now. Then it calls `go` later, if it is left all the same. */
-type Guard = (go: () => void) => boolean
+/**
+ * Answers whether the open song has to be kept for now. Then it calls `go` later, if it is left all the same.
+ * `keepsNotes` when the changed notes are what the next song is made of.
+ */
+type Guard = (go: () => void, keepsNotes: boolean) => boolean
 let guard: Guard = () => false
 /** What the page shows. The browser changes the address before it tells. */
 let shown = here()
 
 /** Calls `go` at once, or after somebody has agreed to lose what the open song has unsaved. */
-export function leaveSong(go: () => void): void {
-  if (!guard(go)) go()
+export function leaveSong(go: () => void, keepsNotes = false): void {
+  if (!guard(go, keepsNotes)) go()
 }
 
 export function guardSong(next: Guard): () => void {
@@ -52,7 +55,7 @@ function onPopState() {
   const isHeld = guard(() => {
     window.history.pushState(null, '', window.location.pathname + wanted)
     show()
-  })
+  }, false)
   if (isHeld) window.history.pushState(null, '', before)
   else show()
 }

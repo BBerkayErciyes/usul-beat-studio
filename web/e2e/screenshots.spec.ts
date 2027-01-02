@@ -1,9 +1,10 @@
-import { chromium, expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { choose, row, type } from './form.ts'
 
-/** The pictures of the README. `python e2e/run.py screenshots` writes them. Needs uv, and a screen for the list of rhythms. */
+/** The pictures of the README. `python e2e/run.py screenshots` writes them. Needs uv. */
 const TARGET = resolve('../docs/screenshots')
 const FRAMES = resolve('test-results/frames')
 const FRAME_MS = 125
@@ -35,11 +36,12 @@ test('a song is made, played and jumped through', async ({ page, browser }) => {
 
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
-  await page.getByRole('group', { name: 'Length' }).getByText('2 min').click()
-  await page.getByRole('combobox', { name: 'Rhythm' }).selectOption('Bounce')
-  await shoot(900)
-  await page.getByText('Tempo, key, seed and layers').click()
-  await page.getByRole('textbox', { name: 'Seed' }).fill('1')
+  await choose(page, 'Length', '2 min')
+  await row(page, 'Rhythm').click()
+  await shoot(1200)
+  await page.keyboard.press('Escape')
+  await choose(page, 'Rhythm', 'Bounce')
+  await type(page, 'Seed', '1')
   await shoot(900)
   await page.getByRole('button', { name: 'Make song' }).click()
   await film(1.5)
@@ -87,47 +89,10 @@ test('a song is made, played and jumped through', async ({ page, browser }) => {
   await page.screenshot({ path: join(TARGET, 'editor.png') })
 })
 
-test('the list of rhythms', async ({ baseURL }) => {
-  test.setTimeout(120_000)
-  // The list belongs to the system and not to the page, so only a picture of the screen has it. Which way of drawing
-  // reaches a virtual screen depends on the computer.
-  const problems: unknown[] = []
-  for (const drawing of [['--disable-gpu'], ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'], []]) {
-    try {
-      return await takeList(baseURL!, drawing)
-    } catch (error) {
-      problems.push(error)
-    }
-  }
-  throw new AggregateError(problems, problems.join('\n'))
+test('the rhythms of a style', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await row(page, 'Rhythm').click()
+  await expect(page.getByRole('dialog', { name: 'Rhythm' })).toBeVisible()
+  await page.screenshot({ path: join(TARGET, 'rhythm.png') })
 })
-
-async function takeList(baseURL: string, drawing: string[]) {
-  const browser = await chromium.launch({
-    headless: false,
-    args: ['--window-position=0,0', '--window-size=1440,1000', ...drawing],
-  })
-  try {
-    const page = await browser.newPage({ viewport: null, baseURL })
-    await page.goto('/')
-    const rhythm = page.getByRole('combobox', { name: 'Rhythm' })
-    await expect(rhythm).toBeVisible()
-    await page.bringToFront()
-    const box = await page.evaluate(() => {
-      const [x, y] = [screenX + (outerWidth - innerWidth) / 2, screenY + outerHeight - innerHeight]
-      return [x, y, x + innerWidth, y + innerHeight].map((value) => String(Math.round(value)))
-    })
-    await page.waitForTimeout(2000)
-    mkdirSync('test-results', { recursive: true })
-    const closed = resolve('test-results/closed.png')
-    python('grab-screen.py', closed, ...box)
-    // The click can wait for the list to close.
-    const click = rhythm.click({ timeout: 10_000 }).catch(() => undefined)
-    await page.waitForTimeout(1500)
-    python('grab-screen.py', join(TARGET, 'rhythm.png'), ...box, closed)
-    await page.keyboard.press('Escape')
-    await click
-  } finally {
-    await browser.close()
-  }
-}

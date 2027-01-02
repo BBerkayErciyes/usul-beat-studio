@@ -1,17 +1,16 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { choose, row, type } from './form.ts'
 
 const RENDER = 150_000
-const length = (page: Page, name: string) => page.getByRole('group', { name: 'Length' }).getByText(name)
 const loopLink = (page: Page) => page.getByRole('link', { name: 'Loop WAV' })
 
 const openTab = (page: Page, name: string) => page.getByRole('tab', { name }).click()
 
 async function makeLoop(page: Page) {
-  await length(page, 'Loop').click()
-  await page.getByText('Tempo, key, seed and layers').click()
-  await page.getByRole('textbox', { name: 'Seed' }).fill('5')
+  await choose(page, 'Length', 'Loop')
+  await type(page, 'Seed', '5')
   await page.getByRole('button', { name: 'Make song' }).click()
 }
 
@@ -123,7 +122,7 @@ test('puts a voice over a beat, keeps it, and records one', async ({ page }) => 
   expect(sent).toEqual([])
 })
 
-test('counts syllables and rhymes of a text, and keeps it', async ({ page }) => {
+test('counts syllables and rhymes of a text, and keeps it with the song', async ({ page }) => {
   test.setTimeout(RENDER * 2)
   const sent: string[] = []
   page.on('request', (request) => request.method() !== 'GET' && sent.push(request.url()))
@@ -160,8 +159,26 @@ test('counts syllables and rhymes of a text, and keeps it', async ({ page }) => 
   expect(file.suggestedFilename()).toMatch(/seed5-loop-lyrics\.txt$/)
   expect(await readFile(await file.path(), 'utf8')).toContain('sokaklar karanlık\nbiz bunu yarattık')
 
+  // Another song would take its place.
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openTab(page, 'Generator')
+  await page.getByRole('button', { name: 'Make song' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Your lyrics are not saved')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.getByRole('button', { name: 'Back to the lyrics' }).click()
+  await page.getByRole('button', { name: 'Save song and lyrics' }).click()
+  await expect(page.getByText('Saved with the song')).toBeVisible()
+
   await page.reload()
   await expect(page.getByRole('textbox', { name: 'Hook at 0:00' })).toHaveValue(/yarattık/, { timeout: RENDER })
+  await openTab(page, 'Saved (1)')
+  const saved = page.getByRole('region', { name: 'Saved songs' })
+  await saved.getByRole('button', { name: /^Lyrics/ }).click()
+  await expect(saved.getByText('biz bunu yarattık')).toBeVisible()
+  await saved.getByRole('button', { name: /^Delete/ }).click()
+  await saved.getByRole('group', { name: 'Delete this song and its lyrics for good?' }).getByRole('button', { name: 'Yes, delete' }).click()
+  await openTab(page, 'Lyrics and vocals')
+  await expect(page.getByRole('textbox', { name: 'Hook at 0:00' })).toHaveValue('')
   expect(sent).toEqual([])
 })
 
@@ -284,7 +301,7 @@ test('saves and rates a song in the browser', async ({ page }) => {
 test('gives the loop of a song long before the song', async ({ page }) => {
   test.setTimeout(RENDER * 2)
   await page.goto('./')
-  await page.getByRole('radio', { name: /^Hard Experimental Trap/ }).check()
+  await choose(page, 'Style', 'Hard Experimental Trap')
   await page.getByRole('button', { name: 'Make song' }).click()
   await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
   await expect(page.getByRole('link', { name: 'Song WAV' })).toHaveCount(0)
@@ -305,13 +322,17 @@ test('gives the loop of a song long before the song', async ({ page }) => {
 
 test('offers loops and songs of two minutes', async ({ page }) => {
   await page.goto('./')
-  await expect(length(page, '2 min')).toBeVisible()
-  await expect(length(page, '3 min')).toHaveCount(0)
+  await row(page, 'Length').click()
+  const lengths = page.getByRole('dialog', { name: 'Length' })
+  await expect(lengths.getByRole('button', { name: '2 min' })).toBeVisible()
+  await expect(lengths.getByRole('button', { name: '3 min' })).toHaveCount(0)
 })
 
 test('@phone fits the screen', async ({ page }) => {
   await page.goto('./')
   await expect(page.getByRole('button', { name: 'Make song' })).toBeVisible()
+  await row(page, 'Melody').click()
+  await expect(page.getByRole('dialog', { name: 'Melody' })).toBeVisible()
   const width = page.viewportSize()!.width
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   expect(await page.getByRole('tablist').evaluate((tabs) => tabs.scrollWidth - tabs.clientWidth)).toBe(0)

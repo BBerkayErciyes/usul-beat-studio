@@ -60,6 +60,11 @@ export function demoLibrary(store: SavedStore, loadFile: BeatApi['loadFile']): S
         edited: job.parentId !== undefined,
       })
     },
+    saveLyrics: async (id, lyrics) => {
+      const song = await store.get(id)
+      if (!song) throw new ApiError(404, { code: 'SAVED_SONG_NOT_FOUND' })
+      await store.put({ ...song, lyrics: Object.keys(lyrics.parts).length > 0 ? lyrics : undefined })
+    },
     delete: async (id) => {
       await store.delete(id)
       for (const { url } of links.get(id) ?? []) URL.revokeObjectURL(url)

@@ -4,6 +4,7 @@ import { useDeleteSaved, useRetry, useSavedSongs } from '../api/queries.ts'
 import type { Player } from '../audio/player.ts'
 import { useLanguage } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
+import { textOf } from '../lyrics/words.ts'
 import { formOf, type Form } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
 import styles from './SavedSongs.module.css'
@@ -47,6 +48,7 @@ function Item({ song, library, catalog, player, onReuse }: Props & { song: Saved
   const { t, language } = useLanguage()
   const remove = useDeleteSaved(library)
   const [asking, setAsking] = useState(false)
+  const [showsLyrics, setShowsLyrics] = useState(false)
   const [failure, setFailure] = useState<unknown>(null)
   const key = `saved:${song.id}`
   const isPlaying = useSyncExternalStore(player.subscribe, () => player.key === key)
@@ -55,6 +57,7 @@ function Item({ song, library, catalog, player, onReuse }: Props & { song: Saved
   const length = t.lengths[song.length as keyof typeof t.lengths] ?? song.length
   const label = `${name}, ${facts}`
   const form = formOf(song, catalog)
+  const question = song.lyrics ? t.removeWithLyrics : t.removeQuestion
 
   function toggle() {
     setFailure(null)
@@ -93,6 +96,17 @@ function Item({ song, library, catalog, player, onReuse }: Props & { song: Saved
             {t.fileKinds[file.type]}
           </a>
         ))}
+        {song.lyrics && (
+          <button
+            type="button"
+            className="link"
+            aria-label={`${t.showLyrics}: ${label}`}
+            aria-expanded={showsLyrics}
+            onClick={() => setShowsLyrics(!showsLyrics)}
+          >
+            {t.showLyrics}
+          </button>
+        )}
         {form && (
           <button type="button" className="link" aria-label={`${t.settings}: ${label}`} onClick={() => onReuse(form)}>
             {t.settings}
@@ -104,9 +118,10 @@ function Item({ song, library, catalog, player, onReuse }: Props & { song: Saved
           </button>
         )}
       </div>
+      {song.lyrics && showsLyrics && <pre className={styles.lyrics}>{textOf(song.lyrics)}</pre>}
       {asking && (
-        <div className={styles.actions} role="group" aria-label={t.removeQuestion}>
-          <span>{t.removeQuestion}</span>
+        <div className={styles.actions} role="group" aria-label={question}>
+          <span>{question}</span>
           <button type="button" className="link" disabled={remove.isPending} onClick={confirmed}>
             {t.removeYes}
           </button>

@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from 'react'
 import type { Song } from '../editor/song.ts'
 import { parseSongFile } from '../song/songFile.ts'
+import { typedWords, withWords } from '../lyrics/words.ts'
 import { fileUrl, isFinal, type Job, type Ratings, type SongEditing, type SongLibrary, type SongRequest } from './beatApi.ts'
 import { useApi } from './context.ts'
 import { isTemporary } from './errors.ts'
@@ -150,20 +151,42 @@ export function useMakeStems(makeStems: (id: string) => Promise<Job>) {
   return useMutation({ mutationFn: makeStems, onSuccess: (job) => store(client, job) })
 }
 
-export function useSavedSongs(library: SongLibrary) {
+export function useSavedSongs(library: SongLibrary | undefined) {
   return useQuery({
     queryKey: SAVED,
-    queryFn: ({ signal }) => library.list(signal),
+    queryFn: library ? ({ signal }) => library.list(signal) : skipToken,
     staleTime: Infinity,
     ...untilItAnswers,
   })
 }
 
-export function useSaveSong(library: SongLibrary) {
+/** Saves a song, if it is not saved yet, and what was typed for it. Words belong to a saved song. */
+export function useSaveSong(library: SongLibrary | undefined) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (job: Job) => library.save(job),
-    onSuccess: () => client.invalidateQueries({ queryKey: SAVED }),
+    mutationFn: async (job: Job) => {
+      if (!library) throw new Error('Songs cannot be saved here')
+      const find = async () => (await library.list()).find(({ jobId }) => jobId === job.id)
+      const typed = typedWords.unsaved(job.id)
+      let song = await find()
+      if (!song) {
+        await library.save(job)
+        song = typed && (await find())
+      }
+      if (song && typed) await library.saveLyrics(song.id, withWords(typed.words))
+      return typed
+    },
+    onSuccess: async (typed, job) => {
+      // The list has the words before they are let go, or the page would be empty for a moment.
+      await client.invalidateQueries({ queryKey: SAVED })
+      const now = typedWords.get(job.id)
+      if (!typed || !now) return
+      // What was typed meanwhile is not saved.
+      if (now === typed) typedWords.forget(job.id)
+      else typedWords.set(job.id, now.words, typed.words)
+    },
+    // A part of it can have been done.
+    onError: () => void client.invalidateQueries({ queryKey: SAVED }),
   })
 }
 

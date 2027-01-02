@@ -182,7 +182,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete a saved song and its files for good */
+        /** Delete a saved song with its files and words for good */
         delete: operations["delete"];
         options?: never;
         head?: never;
@@ -274,6 +274,26 @@ export interface paths {
         /** Get the notes of an edited song */
         get: operations["song"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-songs/{id}/lyrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the words of a saved song
+         * @description They replace the earlier ones. Without any part they are deleted.
+         */
+        put: operations["saveLyrics"];
         post?: never;
         delete?: never;
         options?: never;
@@ -433,6 +453,8 @@ export interface components {
             files: components["schemas"]["SavedFileView"][];
             /** @description Its notes were edited, so the settings alone do not make it again. */
             edited: boolean;
+            /** @description Missing when the song has no words. */
+            lyrics?: components["schemas"]["Lyrics"];
         };
         JobPage: {
             items: components["schemas"]["JobView"][];
@@ -497,6 +519,22 @@ export interface components {
             song: unknown;
         };
         JsonNode: unknown;
+        LyricsPart: {
+            /** @description What the page called the section. */
+            title: string;
+            /** @description One line for each bar. */
+            text: string;
+            /** @enum {string} */
+            scheme: "AABB" | "ABAB" | "AAAA";
+        };
+        Lyrics: {
+            /** @enum {string} */
+            flow: "calm" | "normal" | "dense";
+            /** @description By the number of the section, from 0. */
+            parts: {
+                [key: string]: components["schemas"]["LyricsPart"];
+            };
+        };
     };
     responses: never;
     parameters: never;
@@ -1046,6 +1084,30 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
+            };
+        };
+    };
+    saveLyrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lyrics"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

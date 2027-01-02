@@ -16,6 +16,19 @@
   gap: 10px 24px;
 }
 
+.state {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.state:empty {
+  display: none;
+}
+
+.state[data-unsaved='true'] {
+  color: var(--oxblood);
+}
+
 .choice {
   display: flex;
   align-items: center;

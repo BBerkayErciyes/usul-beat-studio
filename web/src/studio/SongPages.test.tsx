@@ -19,11 +19,13 @@ const DONE = job({
   version: 2,
   artifacts: [artifact('midi'), artifact('wav'), artifact('loop'), artifact('metadata')],
 })
-const SECTIONS = [
+const SECTIONS: { name: string; start_seconds: number; bars: number }[] = [
   { name: 'intro', start_seconds: 0, bars: 4 },
   { name: 'hook', start_seconds: 10, bars: 8 },
   { name: 'verse', start_seconds: 30, bars: 16 },
   { name: 'hook_last', start_seconds: 70, bars: 8 },
+  { name: 'break', start_seconds: 85, bars: 4 },
+  { name: 'outro', start_seconds: 92, bars: 4 },
 ]
 const FILE = { format_version: 9, bpm: 144, key: 'F', mode: 'phrygian', seconds: 100, sections: SECTIONS }
 
@@ -166,6 +168,31 @@ test('the lyrics go along with the music when that is wanted, but not away from 
   expect(player.seek).not.toHaveBeenCalled()
   // The next song, and the next visit, do the same.
   expect(localStorage.getItem('usul-beat-follow')).toBe('on')
+})
+
+test('the last part stays open while the music is where nobody raps', async () => {
+  localStorage.setItem('usul-beat-follow', 'on')
+  const { player } = setUp(DONE, 'words')
+  const heard = async (share: number) => {
+    player.position.mockReturnValue(share)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  }
+  await press('Play')
+  await heard(0.02)
+  expect(screen.getByRole('textbox', { name: 'Hook at 0:10' })).toBeVisible()
+  expect(screen.getByText('Nobody raps in the part Intro. Still open: Hook.')).toBeVisible()
+  await heard(0.35)
+  expect(screen.queryByText(/Nobody raps/)).toBeNull()
+  await heard(0.86)
+  expect(screen.getByRole('textbox', { name: 'Verse at 0:30' })).toBeVisible()
+  expect(screen.getByText('Nobody raps in the part Break. Still open: Verse.')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Record from Verse' })).toBeVisible()
+  await heard(0.95)
+  expect(screen.getByText('Nobody raps in the part Outro. Still open: Verse.')).toBeVisible()
+  // By hand a break can be written.
+  await userEvent.click(within(await parts()).getByRole('button', { name: 'Break at 1:25' }))
+  await heard(0.95)
+  expect(screen.getByRole('textbox', { name: 'Break at 1:25' })).toBeVisible()
 })
 
 test('the loop has only one part, so there is nothing to follow', async () => {

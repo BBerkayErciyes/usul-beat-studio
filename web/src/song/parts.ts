@@ -1,6 +1,9 @@
 import type { Texts } from '../i18n/en.ts'
 import { sectionKind } from './songFile.ts'
 
+/** Nobody raps there. */
+export const WITHOUT_WORDS: readonly string[] = ['intro', 'outro']
+
 /** Hook, Hook 2, Verse, and so on. */
 export function partNames(parts: readonly { name: string }[], t: Texts): string[] {
   const seen = new Map<string, number>()
