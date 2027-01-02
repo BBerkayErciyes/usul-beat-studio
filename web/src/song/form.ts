@@ -40,6 +40,10 @@ export function offered(layers: Layers, style: Style): Layers {
 export const withoutLayers = (layers: Layers): Layers =>
   Object.fromEntries(Object.entries(layers).filter(([id]) => NOT_LAYERS.includes(id)))
 
+/** How many of the details are not left to the seed. */
+export const countChosen = ({ bpm, key, seed, layers }: Form) =>
+  [bpm.trim(), key, seed.trim()].filter(Boolean).length + Object.keys(layers).filter((id) => !NOT_LAYERS.includes(id)).length
+
 /** The song failed and had layers turned off: what was left can have been silent. */
 export const wasSilenced = (job: Job) => job.error?.code === 'GENERATION_FAILED' && Object.values(job.layers).includes(OFF)
 

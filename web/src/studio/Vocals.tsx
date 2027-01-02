@@ -7,7 +7,7 @@ import { cutSeconds, encodeWav, GAIN_DB, levelled, MAX_SECONDS, mixDown, seconds
 import { vocalStore } from '../audio/vocalStore.ts'
 import { useTexts } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
-import { clockTime, sectionKind, type Section } from '../song/songFile.ts'
+import { clockTime } from '../song/songFile.ts'
 import { Notice } from './Notice.tsx'
 import styles from './Vocals.module.css'
 
@@ -15,8 +15,11 @@ type Props = {
   job: Job
   /** The file that plays, and its name in the player. */
   sound: { key: string; data: ArrayBuffer; loop: boolean }
-  sections: readonly Section[]
+  /** The part where a recording starts. Null is the start of the sound. */
+  from: { name: string; seconds: number } | null
   player: Player
+  /** The microphone is never on while nobody sees it. */
+  isSeen: boolean
   onRecording: (started: boolean) => void
 }
 type Phase = 'loading' | 'ready' | 'starting' | 'recording' | 'working'
@@ -30,17 +33,16 @@ const placeOf = ({ id, parentId, styleId, seed, bpm, key, length }: Job, loop: b
 const secondsOfFile = (data: ArrayBuffer) => (data.byteLength - 44) / 6 / SAMPLE_RATE
 
 /** A voice over the beat. It stays in this browser. */
-export function Vocals({ job, sound, sections, player, onRecording }: Props) {
+export function Vocals({ job, sound, from, player, isSeen, onRecording }: Props) {
   const t = useTexts()
   const place = placeOf(job, sound.loop)
   const [phase, setPhase] = useState<Phase>('loading')
   const [vocal, setVocal] = useState<Vocal | null>(null)
-  const [from, setFrom] = useState(0)
   const [asking, setAsking] = useState(false)
   const [problem, setProblem] = useState<Problem | null>(null)
   const recording = useRef<{ finish: () => void } | null>(null)
-  /** False once the page shows something else. */
-  const isHere = useRef(true)
+  /** False while the page shows something else. */
+  const isHere = useRef(isSeen)
   const { key } = sound
   const isOn = useSyncExternalStore(player.subscribe, () => player.key === key)
   const unsaved = useRef<{ timer: ReturnType<typeof setTimeout>; save: () => void } | null>(null)
@@ -70,13 +72,13 @@ export function Vocals({ job, sound, sections, player, onRecording }: Props) {
     if (!isOn) recording.current?.finish()
   }, [isOn])
   useEffect(() => {
-    isHere.current = true
+    isHere.current = isSeen
     return () => {
       isHere.current = false
       recording.current?.finish()
-      unsaved.current?.save()
     }
-  }, [])
+  }, [isSeen])
+  useEffect(() => () => unsaved.current?.save(), [])
 
   function keep(next: Vocal) {
     setVocal(next)
@@ -117,7 +119,7 @@ export function Vocals({ job, sound, sections, player, onRecording }: Props) {
     try {
       const running = await record(await player.context())
       try {
-        if (isHere.current) await player.play(key, sound.data, from / secondsOfFile(sound.data), sound.loop)
+        if (isHere.current) await player.play(key, sound.data, (from?.seconds ?? 0) / secondsOfFile(sound.data), sound.loop)
       } catch (error) {
         running.cancel()
         throw error
@@ -199,7 +201,7 @@ export function Vocals({ job, sound, sections, player, onRecording }: Props) {
 
       {phase === 'recording' && (
         <div className={styles.row}>
-          <button type="button" className="button" onClick={() => player.stop()}>
+          <button type="button" className={`button ${styles.record}`} onClick={() => player.stop()}>
             {t.stopRecording}
           </button>
           <p role="status" className={styles.live}>
@@ -212,20 +214,8 @@ export function Vocals({ job, sound, sections, player, onRecording }: Props) {
         <>
           <p className={styles.hint}>{t.vocalsHint}</p>
           <div className={styles.row}>
-            {sections.length > 1 && (
-              <label className={styles.from}>
-                {t.recordFrom}
-                <select value={from} onChange={(event) => setFrom(Number(event.target.value))}>
-                  {sections.map((section) => (
-                    <option key={section.start} value={section.start}>
-                      {clockTime(section.start)} {t.sectionNames[sectionKind(section.name)] ?? section.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <button type="button" className="button" disabled={phase !== 'ready'} onClick={start}>
-              {t.record}
+            <button type="button" className={`button ${styles.record}`} disabled={phase !== 'ready'} onClick={start}>
+              {from ? t.recordFrom(from.name) : t.record}
             </button>
             <label className={styles.file} data-disabled={phase !== 'ready'}>
               <input

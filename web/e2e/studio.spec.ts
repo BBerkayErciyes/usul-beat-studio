@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { execSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 
@@ -9,11 +9,20 @@ const SONG_TIMEOUT = 360_000
 const length = (page: Page, name: string) => page.getByRole('group', { name: 'Length' }).getByText(name)
 const seedField = (page: Page) => page.getByRole('textbox', { name: 'Seed' })
 const tempoField = (page: Page) => page.getByRole('textbox', { name: 'BPM' })
-const stop = (page: Page) => page.getByRole('button', { name: 'Stop' })
+const stop = (page: Page) => page.getByRole('button', { name: 'Stop', exact: true })
+const openTab = (page: Page, name: string) => page.getByRole('tab', { name }).click()
+
+/** Tempo, key, seed and layers. Leaves them open when they are. */
+async function openDetails(page: Page) {
+  const details = page.getByText('Tempo, key, seed and layers')
+  await expect(details).toBeVisible()
+  if (!(await seedField(page).isVisible())) await details.click()
+}
 
 async function make(page: Page, chosen: 'Loop' | '2 min', seed: string) {
   await page.goto('/')
   await length(page, chosen).click()
+  await openDetails(page)
   await tempoField(page).fill('144')
   await page.getByRole('combobox', { name: 'Key' }).selectOption('F')
   await seedField(page).fill(seed)
@@ -82,18 +91,23 @@ test('a voice stays with its beat when a layer changes, and not with another bea
     return { name: 'verse.wav', mimeType: 'audio/wav', buffer: wav }
   }
   const open = page.locator('input[type=file]')
+  await openTab(page, 'Lyrics and vocals')
   await open.setInputFiles(file(frames.map(() => 0)), { timeout: 120_000 })
   await expect(page.getByRole('alert')).toContainText('There is nothing to hear')
   await open.setInputFiles(file(frames))
   await expect(page.getByText('verse.wav')).toBeVisible()
   await expect(page.getByRole('alert')).toBeHidden()
 
-  await page.getByText('Layers all on auto').click()
+  await openTab(page, 'Generator')
   await again(() => page.getByRole('combobox', { name: 'Kick' }).selectOption('Boom'))
   await expect(page.getByText('Kick: Boom')).toBeVisible()
+  await openTab(page, 'Lyrics and vocals')
   await expect(page.getByText('verse.wav')).toBeVisible({ timeout: 120_000 })
 
+  await openTab(page, 'Generator')
   await again(() => seedField(page).fill('8'))
+  await expect(page.getByText(/seed 8 · Loop/)).toBeVisible()
+  await openTab(page, 'Lyrics and vocals')
   await expect(open).toBeEnabled({ timeout: 120_000 })
   await expect(page.getByText('verse.wav')).toBeHidden()
 })
@@ -102,7 +116,7 @@ test('says what to do when the layers that are left are silent', async ({ page }
   await page.goto('/')
   await page.getByRole('radio', { name: 'Boom Bap' }).check()
   await length(page, 'Loop').click()
-  await page.getByText('Layers all on auto').click()
+  await openDetails(page)
   // This style has no atmosphere of its own.
   for (const layer of ['Kick', 'Snare and clap', 'Hats', '808 and bass', 'Pad', 'Melody', 'Counter melody', 'Texture']) {
     await page.getByRole('combobox', { name: layer, exact: true }).selectOption('off')
@@ -111,7 +125,7 @@ test('says what to do when the layers that are left are silent', async ({ page }
   await expect(page.getByRole('alert')).toContainText('put them back on auto', { timeout: 60_000 })
   await page.getByRole('button', { name: 'Try again with all layers on auto' }).click()
   await expect(page.getByRole('alert')).toBeHidden()
-  await expect(page.getByText('Layers all on auto')).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Kick', exact: true }).locator('option:checked')).toHaveText('auto')
 })
 
 test('makes a full song, and switches between it and its loop', async ({ page }) => {
@@ -129,9 +143,18 @@ test('makes a full song, and switches between it and its loop', async ({ page })
 
   const parts = page.getByRole('group', { name: 'Parts of the song' })
   await expect(parts.getByRole('button')).toHaveCount(8)
+  // A part is where the next play starts, and the song goes on while another page is open.
   await parts.getByRole('button').nth(1).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(stop(page)).toBeVisible()
   await expect(page.getByText(/^0:\d\d \/ [12]:\d\d$/)).toBeVisible()
+  await openTab(page, 'Lyrics and vocals')
+  await expect(page.getByRole('textbox', { name: /^Hook at/ })).toBeVisible()
+  await parts.getByRole('button', { name: /^Verse at/ }).click()
+  await expect(page.getByRole('textbox', { name: /^Verse at/ })).toBeVisible()
+  await expect(stop(page)).toBeVisible()
+  expect(await accessibility(page)).toEqual([])
+  await openTab(page, 'Generator')
 
   await page.getByRole('group', { name: 'What to play' }).getByText('Loop').click()
   await expect(parts).toBeHidden()
@@ -151,26 +174,32 @@ test('keeps a saved song until it is deleted, and an unsaved one until the next'
   await make(page, 'Loop', '11')
   await page.getByRole('button', { name: 'Save song' }).click({ timeout: 120_000 })
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled()
+  await openTab(page, 'Saved (1)')
   await expect(saved.getByRole('listitem')).toHaveCount(1)
 
   // The same song with one layer changed.
-  await page.getByRole('button', { name: 'Use these settings' }).click()
-  await page.getByText('Layers all on auto').click()
+  await saved.getByRole('button', { name: /^Settings/ }).click()
+  await expect(seedField(page)).toHaveValue('11')
   await page.getByRole('combobox', { name: 'Kick' }).selectOption('Boom')
   await page.getByRole('combobox', { name: 'Pad' }).selectOption('off')
   await page.getByRole('button', { name: 'Make song' }).click()
   await expect(page.getByText('Kick: Boom, Pad: off')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save song' })).toBeVisible({ timeout: 120_000 })
 
-  // The song before is not in the list any more, only in the history.
+  // The unsaved one goes with the next, and only its settings are in the history.
+  await openDetails(page)
+  await seedField(page).fill('12')
+  await page.getByRole('button', { name: 'Make song' }).click()
+  await expect(page.getByText(/seed 12 · Loop/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save song' })).toBeVisible({ timeout: 120_000 })
+  await openTab(page, 'Saved')
   await expect(page.getByRole('region', { name: 'Current song' }).getByRole('listitem')).toHaveCount(1)
-  const history = page.getByRole('group').filter({ hasText: 'History, settings only' })
-  await expect(history.getByRole('button').first()).toBeHidden()
-  await page.getByText('History, settings only').click()
-  await history.getByRole('button').first().click()
+  await page.getByRole('region', { name: 'History, settings only' }).getByRole('button').first().click()
   await expect(page.getByText('The files of this song were deleted')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Make it again' })).toBeVisible()
 
+  // The saved one still has its files.
+  await openTab(page, 'Saved')
   await saved.getByRole('button', { name: /^Play/ }).click()
   await expect(saved.getByRole('button', { name: /^Stop/ })).toBeVisible()
   const [file] = await Promise.all([page.waitForEvent('download'), saved.getByRole('link', { name: /WAV/ }).click()])
@@ -188,12 +217,12 @@ test('edits a loop, and the new song keeps its notes when it is saved', async ({
   await expect(page.getByRole('link', { name: 'Loop WAV' })).toBeVisible({ timeout: 120_000 })
   const original = await download(page, 'MIDI')
   await page.getByRole('button', { name: 'Edit drums and 808' }).click()
-  const editor = page.getByRole('region', { name: 'Edit drums and 808' })
+  const editor = page.getByRole('tabpanel', { name: 'Editor' })
   const drums = editor.getByRole('group', { name: 'Drums', exact: true })
   // The browser of this test has the security policy of the studio, so Python has to be allowed by it.
   await drums.getByRole('button', { name: /^Kick, .*velocity/ }).first().click({ timeout: 120_000 })
-  await expect(editor.getByText('The change comes in a moment')).toBeHidden({ timeout: 120_000 })
-  await expect(editor.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 120_000 })
+  await expect(page.getByText('Preview of Hook')).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled()
   expect(await accessibility(page)).toEqual([])
   await editor.getByRole('button', { name: 'Make a new song' }).click()
 
@@ -203,6 +232,7 @@ test('edits a loop, and the new song keeps its notes when it is saved', async ({
   expect(edited.content.equals(original.content)).toBe(false)
   await expect(page.getByRole('group', { name: 'Do you like this song?' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Save song' }).click()
+  await openTab(page, 'Saved (1)')
   const saved = page.getByRole('region', { name: 'Saved songs' })
   await expect(saved.getByText('Loop, edited')).toBeVisible()
   await saved.getByRole('button', { name: /^Delete/ }).click()
@@ -210,15 +240,18 @@ test('edits a loop, and the new song keeps its notes when it is saved', async ({
   await expect(saved.getByRole('listitem')).toHaveCount(0)
 })
 
-test('shows the song and the settings side by side on a wide screen', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
+test('fits a small laptop: the button, the tabs and the song are seen at once', async ({ page }) => {
+  // 1366 by 768, without what the browser and the system take.
+  await page.setViewportSize({ width: 1366, height: 620 })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Make song' })).toBeVisible()
-  const main = (await page.getByRole('main').boundingBox())!
-  const side = (await page.getByRole('complementary').boundingBox())!
-  expect(main.x).toBe(0)
-  expect(main.width).toBeGreaterThan(900)
-  expect([side.x, side.y]).toEqual([main.width, 0])
+  const box = async (locator: Locator) => (await locator.boundingBox())!
+  const button = await box(page.getByRole('button', { name: 'Make song' }))
+  expect(button.y + button.height).toBeLessThanOrEqual(620)
+  const settings = await box(page.getByRole('region', { name: 'Settings' }))
+  const song = await box(page.getByRole('region', { name: 'Open song' }))
+  expect([settings.x, song.y]).toEqual([0, settings.y])
+  expect(song.x).toBe(settings.width)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1366)
 })
 
 test('makes a loop of a new style, with the scale of its seed', async ({ page }) => {
@@ -227,6 +260,7 @@ test('makes a loop of a new style, with the scale of its seed', async ({ page })
     await page.getByRole('radio', { name }).check()
   }
   await length(page, 'Loop').click()
+  await openDetails(page)
   await seedField(page).fill('2')
   await page.getByRole('combobox', { name: 'Rhythm' }).selectOption('Half time')
   await page.getByRole('button', { name: 'Make song' }).click()
@@ -238,6 +272,7 @@ test('makes a loop of a new style, with the scale of its seed', async ({ page })
 
 test('does not send a tempo outside the style', async ({ page }) => {
   await page.goto('/')
+  await openDetails(page)
   await tempoField(page).fill('100')
   await expect(page.getByText('Enter a whole number from 136 to 152, or nothing.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Make song' })).toBeDisabled()
@@ -248,8 +283,12 @@ test('speaks Turkish, and fits a phone', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Türkçe' }).click()
   await expect(page.getByRole('button', { name: 'Şarkı yap' })).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  expect(await accessibility(page)).toEqual([])
+  for (const name of ['Generator', 'Editor', 'Söz ve vokal', 'Kayıtlı']) {
+    await openTab(page, name)
+    await expect(page.getByRole('tabpanel', { name })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    expect(await accessibility(page)).toEqual([])
+  }
 })
 
 test('says when the server cannot be reached, and goes on when it is back', async ({ page }) => {

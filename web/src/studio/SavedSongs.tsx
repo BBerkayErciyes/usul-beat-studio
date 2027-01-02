@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { fileName, type SavedSong, type SongLibrary, type Style } from '../api/beatApi.ts'
 import { useDeleteSaved, useRetry, useSavedSongs } from '../api/queries.ts'
 import type { Player } from '../audio/player.ts'
@@ -15,10 +15,17 @@ export function SavedSongs({ library, catalog, player, onReuse }: Props) {
   const { t } = useLanguage()
   const retry = useRetry()
   const songs = useSavedSongs(library)
+  // It can only be stopped here.
+  useEffect(
+    () => () => {
+      if (player.key?.startsWith('saved:')) player.stop()
+    },
+    [player],
+  )
 
   return (
     <section className={styles.saved} aria-labelledby="saved">
-      <h2 id="saved">{t.saved}</h2>
+      <h1 id="saved">{t.saved}</h1>
       {songs.data?.length === 0 && <p>{t.noSaved}</p>}
       {!songs.data && songs.failureReason !== null && (
         <Notice message={messageOf(songs.failureReason, t)}>
@@ -63,7 +70,7 @@ function Item({ song, library, catalog, player, onReuse }: Props & { song: Saved
   const problem = failure ?? remove.error
   return (
     <li>
-      <strong>{name}</strong>
+      <h2>{name}</h2>
       <span>
         {facts}, {length}
         {song.edited && `, ${t.edited}`}

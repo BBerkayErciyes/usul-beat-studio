@@ -12,8 +12,8 @@ are deleted, but its row stays: it is the recipe, and one press makes the song a
 Checked in the database and the storage of the studio on 2026-12-29: of 34 songs, the files of the 6 unsaved ones made since the
 save button were gone, only their rows were left. No real leftover.
 
-- The side shows **Current song** (the one that was made last, and those still being made) and **Saved songs**.
-- Everything else is in **History**, closed by default, with a line that says that only settings are kept there.
+- The side (since the [new layout](ui-tabs.md) the page Saved) shows **Current song** (the one that was made last, and those still being made) and **Saved songs**.
+- Everything else is in **History**, with a line that says that only settings are kept there.
 - Songs made before there was a save button still have their files. They are in the history too, and are not deleted.
 
 ## 2. Why songs sound alike

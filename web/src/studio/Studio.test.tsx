@@ -12,6 +12,11 @@ import { Studio } from './Studio.tsx'
 vi.mock('../audio/player.ts', async (original) => ({
   ...(await original<object>()),
   Player: class {
+    key = null
+    state = 'stopped'
+    subscribe = () => () => {}
+    stop() {}
+    position() {}
     setVolume() {}
     dispose() {}
   },
@@ -57,7 +62,7 @@ async function turnEverythingOff(answer: (request: SongRequest) => Promise<Job>)
       </QueryClientProvider>
     </ApiContext>,
   )
-  await userEvent.click(await screen.findByText(/^Layers/))
+  await userEvent.click(await screen.findByText(/^Tempo, key, seed and layers/))
   for (const name of ['Kick', 'Pad']) await userEvent.selectOptions(layer(name), 'off')
   await userEvent.click(screen.getByRole('button', { name: 'Make song' }))
   return createJob
@@ -83,4 +88,39 @@ test('a song that failed because what was left is silent is tried again on auto,
   await userEvent.click(await screen.findByRole('button', { name: 'Try again with all layers on auto' }))
   for (const name of ['Kick', 'Pad']) expect(layer(name)).toHaveValue('auto')
   expect(createJob).toHaveBeenLastCalledWith(expect.objectContaining({ seed: 7, layers: { finish: 'polished' } }))
+})
+
+test('the tabs keep the song in the address, and the arrows only move between them', async () => {
+  const api = { listStyles: async () => [STYLE], listJobs: async () => [], getJob: async () => job(), followJob: () => () => {} }
+  history.replaceState(null, '', `/?beat=${job().id}`)
+  render(
+    <ApiContext value={api as unknown as BeatApi}>
+      <QueryClientProvider client={createQueryClient()}>
+        <Studio />
+      </QueryClientProvider>
+    </ApiContext>,
+  )
+  expect(await screen.findByRole('heading', { name: 'Dark' })).toBeVisible()
+  await userEvent.click(screen.getByRole('tab', { name: 'Lyrics and vocals' }))
+  expect(location.search).toBe(`?beat=${job().id}&tab=words`)
+  expect(screen.getByRole('tabpanel', { name: 'Lyrics and vocals' })).toHaveTextContent('This page opens when the song is ready.')
+  await userEvent.keyboard('{ArrowLeft}')
+  expect(screen.getByRole('tab', { name: 'Editor' })).toHaveFocus()
+  expect(location.search).toContain('tab=words')
+  await userEvent.click(screen.getByRole('tab', { name: 'Generator' }))
+  expect(location.search).toBe(`?beat=${job().id}`)
+})
+
+test('the other pages say what to do while no song is open', async () => {
+  history.replaceState(null, '', '/?tab=edit')
+  const api = { listStyles: async () => [STYLE], listJobs: async () => [] }
+  render(
+    <ApiContext value={api as unknown as BeatApi}>
+      <QueryClientProvider client={createQueryClient()}>
+        <Studio />
+      </QueryClientProvider>
+    </ApiContext>,
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Go to the generator' }))
+  expect(screen.getByRole('button', { name: 'Make song' })).toBeVisible()
 })

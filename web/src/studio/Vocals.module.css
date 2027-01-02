@@ -1,12 +1,11 @@
 .vocals {
   display: grid;
-  gap: 10px;
+  gap: 14px;
   justify-items: start;
 }
 
 .vocals h2 {
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 20px;
 }
 
 .hint {
@@ -21,8 +20,7 @@
   gap: 10px 24px;
 }
 
-.field,
-.from {
+.field {
   display: grid;
   gap: 6px;
   font-weight: 700;
@@ -34,8 +32,7 @@
   accent-color: var(--petrol);
 }
 
-.field input[type='number'],
-.from select {
+.field input[type='number'] {
   width: 140px;
   height: 44px;
   padding: 0 12px;
@@ -48,8 +45,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.from select {
-  width: auto;
+/* The color of a button for recording. */
+.record {
+  border-color: var(--oxblood);
+  background: var(--oxblood);
+  color: var(--skin);
+}
+
+.record:hover:not(:disabled) {
+  background: var(--petrol);
 }
 
 .file {

@@ -8,6 +8,10 @@
   --muted: #4c6468;
   --rule: #c6d0cf;
   --petrol-light: #1f4d57;
+  /* A surface of a tool, darker than the page. */
+  --tool: #e2e9e8;
+  /* The height of the bar that plays. */
+  --player: 92px;
 
   color-scheme: light;
   font-family: 'Archivo Variable', 'Arial Nova', Arial, sans-serif;
@@ -45,6 +49,16 @@ fieldset {
 ul,
 ol {
   list-style: none;
+}
+
+h1,
+h2 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 button,

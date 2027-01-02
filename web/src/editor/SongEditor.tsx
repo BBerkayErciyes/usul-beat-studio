@@ -3,12 +3,13 @@ import type { Job, SongEditing } from '../api/beatApi.ts'
 import { useMakeEdit } from '../api/queries.ts'
 import type { Player } from '../audio/player.ts'
 import { useTexts } from '../i18n/language.ts'
-import type { Texts } from '../i18n/en.ts'
 import { messageOf } from '../i18n/messages.ts'
+import { firstHook, partNames } from '../song/parts.ts'
 import { sectionKind } from '../song/songFile.ts'
+import { Choice } from '../studio/Choice.tsx'
 import { Notice } from '../studio/Notice.tsx'
-import { PlayButton } from '../studio/PlayButton.tsx'
-import { useSpaceKey } from '../studio/useSpaceKey.ts'
+import { PlayerBar } from '../studio/PlayerBar.tsx'
+import { Page } from '../studio/Tabs.tsx'
 import { CellGrid, type Cell, type Content, type Row } from './CellGrid.tsx'
 import { changed, draftOf, drafts, redone, undone, type Draft } from './draft.ts'
 import styles from './Editor.module.css'
@@ -49,45 +50,50 @@ import {
   type Song,
 } from './song.ts'
 
-type Props = { job: Job; editing: SongEditing; player: Player; volume: ReactNode; onClose: () => void; onSaved: (id: string) => void }
+type Props = {
+  job: Job
+  title: string
+  editing: SongEditing
+  player: Player
+  volume: number
+  onVolume: (volume: number) => void
+  /** Whether its page is the one that is seen. Out of sight it keeps everything, but makes no sound and hears no key. */
+  isSeen: boolean
+  /** The part that is chosen on any page. Null before somebody has. */
+  chosen: number | null
+  onPart: (index: number) => void
+  /** The bar of the song, as long as there is no other sound. */
+  songBar: ReactNode
+  onSaved: (id: string) => void
+}
 
 /** Changes the drums and the 808 of a finished song. The song itself stays, a changed one is a new song. */
 export function SongEditor(props: Props) {
   const t = useTexts()
   const [attempt, setAttempt] = useState(0)
   const load = useEngine(props.job, props.editing, attempt)
-  return (
-    <section className={styles.editor} aria-labelledby="editor">
-      <header className={styles.head}>
-        <h2 id="editor">{t.editor.title}</h2>
-        <button type="button" className="button" onClick={props.onClose}>
-          {t.editor.close}
-        </button>
-      </header>
-      {load.phase === 'loading' && (
-        <p role="status">{load.share < 1 ? t.editor.loading(Math.floor(load.share * 100)) : t.editor.starting}</p>
-      )}
-      {load.phase === 'failed' && (
-        <Notice message={messageOf(load.error, t)}>
-          <button type="button" className="button" onClick={() => setAttempt(attempt + 1)}>
-            {t.tryAgain}
-          </button>
-        </Notice>
-      )}
-      {load.phase === 'open' && <OpenEditor {...props} engine={load.engine} opened={load.opened} />}
-    </section>
-  )
-}
+  // A part that is chosen on another page is opened when this one is seen again.
+  const [held, setHeld] = useState(props.chosen)
+  if (props.isSeen && held !== props.chosen) setHeld(props.chosen)
 
-/** Hook, Hook 2, Verse, and so on. */
-function namesOf(song: Song, t: Texts): string[] {
-  const seen = new Map<string, number>()
-  return song.song.parts.map((part) => {
-    const kind = sectionKind(part.name)
-    const count = (seen.get(kind) ?? 0) + 1
-    seen.set(kind, count)
-    return `${t.sectionNames[kind] ?? kind}${count > 1 ? ` ${count}` : ''}`
-  })
+  if (load.phase === 'open') return <OpenEditor {...props} chosen={held} engine={load.engine} opened={load.opened} />
+  return (
+    <>
+      <Page tab="edit" current={props.isSeen ? 'edit' : null} className={styles.editor}>
+        <h1>{t.edit}</h1>
+        {load.phase === 'loading' ? (
+          <p role="status">{load.share < 1 ? t.editor.loading(Math.floor(load.share * 100)) : t.editor.starting}</p>
+        ) : (
+          <Notice message={messageOf(load.error, t)}>
+            <button type="button" className="button" onClick={() => setAttempt(attempt + 1)}>
+              {t.tryAgain}
+            </button>
+          </Notice>
+        )}
+      </Page>
+      {props.isSeen && props.songBar}
+    </>
+  )
 }
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -110,12 +116,14 @@ const subscribeWidth = (listener: () => void) => {
 }
 const SPLITS = [4, 6, 8]
 
-function OpenEditor({ job, editing, player, volume, onSaved, engine, opened }: Props & { engine: EditorEngine; opened: Opened }) {
+function OpenEditor(props: Props & { engine: EditorEngine; opened: Opened }) {
+  const { job, editing, player, isSeen, chosen, onSaved, engine, opened } = props
   const t = useTexts()
   const e = t.editor
   const [draft, setDraft] = useState<Draft>(() => drafts.get(job.id) ?? draftOf(opened.song))
   const { song } = draft
-  const [index, setIndex] = useState(() => Math.max(0, song.song.parts.findIndex(({ name }) => name === 'hook')))
+  const index = chosen !== null && chosen < song.song.parts.length ? chosen : firstHook(song.song.parts)
+  const [shownIndex, setShownIndex] = useState(index)
   const [scope, setScope] = useState<Scope>('one')
   const [instrument, setInstrument] = useState<'drums' | typeof BASS>('drums')
   const [bar, setBar] = useState(0)
@@ -131,14 +139,24 @@ function OpenEditor({ job, editing, player, volume, onSaved, engine, opened }: P
   })
 
   const part = song.song.parts[index]
-  const names = namesOf(song, t)
+  const names = partNames(song.song.parts, t)
   const lanes = lanesOf(song, part)
   const key = `edit:${job.id}:${index}`
   const isPlaying = useSyncExternalStore(player.subscribe, () => player.key?.startsWith(`edit:${job.id}:`) ?? false)
+  /** The song can still play from the page before. */
+  const isSounding = useSyncExternalStore(player.subscribe, () => player.key !== null)
   const ready = rendered?.index === index
   const isCurrent = ready && rendered.song === song
   const hasChanges = !sameNotes(song, opened.song)
   const bars = Math.min(wide ? 2 : 1, part.bars)
+
+  if (shownIndex !== index) {
+    setShownIndex(index)
+    setBar(0)
+    setSplits({})
+    setCursor(null)
+    setLow(lowestOf(part))
+  }
 
   useEffect(() => {
     let isWanted = true
@@ -169,7 +187,12 @@ function OpenEditor({ job, editing, player, volume, onSaved, engine, opened }: P
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [hasChanges])
-  useEffect(() => () => player.stop(), [player])
+  useEffect(() => {
+    if (!isSeen) return
+    return () => {
+      if (player.key?.startsWith('edit:')) player.stop()
+    }
+  }, [player, isSeen])
 
   const singles: Single[] =
     instrument === BASS
@@ -178,10 +201,9 @@ function OpenEditor({ job, editing, player, volume, onSaved, engine, opened }: P
   const sound = useSounds(engine, player, index, singles, ready)
 
   function toggle() {
-    if (isPlaying) player.stop()
+    if (isSounding) player.stop()
     else if (ready) player.playLoop(key, rendered.channels).catch(setFailure)
   }
-  useSpaceKey(toggle)
 
   /** `next` gets the notes as they are at that moment, because keys can be faster than the page. */
   function change(track: string, next: (notes: readonly Note[], part: Part) => readonly Note[] | null, gesture: string | null = null) {
@@ -198,6 +220,7 @@ function OpenEditor({ job, editing, player, volume, onSaved, engine, opened }: P
 
   const instrumentKeys = useInstrument({
     player,
+    isOn: isSeen,
     playing: isPlaying && player.key === key,
     part,
     lanes,
@@ -211,12 +234,12 @@ function OpenEditor({ job, editing, player, volume, onSaved, engine, opened }: P
     onRedo: () => setDraft(redone),
   })
 
-  function open(next: number) {
-    setIndex(next)
-    setBar(0)
-    setSplits({})
-    setCursor(null)
-    setLow(lowestOf(song.song.parts[next]))
+  /** In all parts, where the loop of this one is. */
+  function position(): number | null {
+    const inPart = player.key === key ? player.position() : null
+    if (inPart === null) return null
+    const before = song.song.parts.slice(0, index).reduce((sum, each) => sum + each.bars, 0)
+    return (before + inPart * part.bars) / song.song.parts.reduce((sum, each) => sum + each.bars, 0)
   }
 
   async function finished(): Promise<Song> {
@@ -243,150 +266,145 @@ function OpenEditor({ job, editing, player, volume, onSaved, engine, opened }: P
 
   return (
     <>
-      {names.length > 1 && (
-        <div className={styles.parts} role="group" aria-label={t.sections}>
-          {song.song.parts.map((each, at) => (
-            <button
-              key={at}
-              type="button"
-              aria-pressed={at === index}
-              data-kind={sectionKind(each.name)}
-              style={{ flexGrow: each.bars }}
-              title={names[at]}
-              onClick={() => open(at)}
-            >
-              <span>{names[at]}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <Page tab="edit" current={isSeen ? 'edit' : null} className={styles.editor}>
+        <header className={styles.head}>
+          <h1>{names[index]}</h1>
+          {names.length > 1 && <p>{t.choosePart}</p>}
+        </header>
 
-      <div className={styles.tools}>
-        <PlayButton state={isPlaying ? 'playing' : 'stopped'} ready={ready} onClick={toggle} />
-        <div className={styles.group}>
-          <button type="button" className="button" disabled={draft.past.length === 0} onClick={() => setDraft(undone)}>
-            {e.undo}
-          </button>
-          <button type="button" className="button" disabled={draft.future.length === 0} onClick={() => setDraft(redone)}>
-            {e.redo}
-          </button>
-        </div>
-        {volume}
-        <p className={styles.state} role="status">
-          {!ready ? e.preparing : isCurrent ? '' : e.rendering}
-        </p>
-      </div>
-
-      <div className={styles.tools}>
-        <Choice
-          name="instrument"
-          label={e.instrument}
-          value={instrument}
-          options={{ drums: e.drums, [BASS]: '808' }}
-          onChange={(next) => {
-            setInstrument(next as typeof instrument)
-            setCursor(null)
-          }}
-        />
-        {family(song, index).length > 1 && (
-          <Choice
-            name="scope"
-            label={e.scope}
-            value={scope}
-            options={{ one: e.one, every: e.every(t.sectionNames[sectionKind(part.name)] ?? part.name) }}
-            onChange={(next) => setScope(next as Scope)}
+        <div className={styles.tools}>
+          <Choice<'drums' | typeof BASS>
+            label={e.instrument}
+            value={instrument}
+            options={[
+              ['drums', e.drums],
+              [BASS, '808'],
+            ]}
+            onChange={(next) => {
+              setInstrument(next)
+              setCursor(null)
+            }}
           />
-        )}
-      </div>
-      {others.length > 0 && <p>{e.different(others.map((at) => names[at]).join(', '))}</p>}
-
-      <Bars part={part} from={bar} shown={bars} player={player} playing={key} onChange={view.onMove} tracks={tracks} />
-
-      {instrument === BASS ? (
-        <div className={styles.bass}>
-          <BassGrid part={part} low={low} scale={opened.scale} view={view} sound={isPlaying ? null : sound} change={change}>
-            <Playhead player={player} playing={key} part={part} from={bar} bars={bars} />
-          </BassGrid>
-        </div>
-      ) : (
-        <DrumGrid
-          part={part}
-          lanes={lanes}
-          splits={splits}
-          onSplit={(beat) =>
-            setSplits({ ...splits, [beat]: SPLITS[(SPLITS.indexOf(splits[beat] ?? 4) + 1) % SPLITS.length] })
-          }
-          view={view}
-          sound={isPlaying ? null : sound}
-          change={change}
-        >
-          <Playhead player={player} playing={key} part={part} from={bar} bars={bars} />
-        </DrumGrid>
-      )}
-
-      {instrument === BASS ? (
-        <BassTools part={part} cursor={cursor} low={low} onLow={setLow} change={change} />
-      ) : (
-        cursor?.row === 'closed_hat' && (
-          <div className={styles.rolls} role="group" aria-label={e.rolls}>
-            <span>{e.rolls}</span>
-            {opened.rolls.map((roll, at) => (
-              <button
-                key={at}
-                type="button"
-                aria-label={e.roll(roll.length, stepsOf(roll))}
-                title={e.roll(roll.length, stepsOf(roll))}
-                onClick={() => change('hats', (_, now) => rolled(now, cursor.tick, roll))}
-              >
-                <svg viewBox={`0 0 ${stepsOf(roll) * STEP} 100`} preserveAspectRatio="none" aria-hidden="true">
-                  {roll.map(([tick, , velocity]) => (
-                    <rect key={tick} x={tick} y={100 - velocity * 0.75} width={12} height={velocity * 0.75} />
-                  ))}
-                </svg>
-              </button>
-            ))}
+          {family(song, index).length > 1 && (
+            <Choice<Scope>
+              label={e.scope}
+              value={scope}
+              options={[
+                ['one', e.one],
+                ['every', e.every(t.sectionNames[sectionKind(part.name)] ?? part.name)],
+              ]}
+              onChange={setScope}
+            />
+          )}
+          <div className={styles.group}>
+            <button type="button" className="button" disabled={draft.past.length === 0} onClick={() => setDraft(undone)}>
+              {e.undo}
+            </button>
+            <button type="button" className="button" disabled={draft.future.length === 0} onClick={() => setDraft(redone)}>
+              {e.redo}
+            </button>
           </div>
-        )
-      )}
+          <button
+            type="button"
+            className={`button button-strong ${styles.save}`}
+            disabled={!hasChanges || hint !== null || save.isPending}
+            onClick={saveSong}
+          >
+            {save.isPending ? e.saving : e.save}
+          </button>
+        </div>
+        {hint && <p>{hint}</p>}
+        {problem ? <Notice message={messageOf(problem, t)} /> : null}
+        {others.length > 0 && <p>{e.different(others.map((at) => names[at]).join(', '))}</p>}
 
-      {instrumentKeys}
+        <Bars part={part} from={bar} shown={bars} player={player} playing={key} onChange={view.onMove} tracks={tracks} />
 
-      <div className={styles.tools}>
-        <button type="button" className="button button-strong" disabled={!hasChanges || hint !== null || save.isPending} onClick={saveSong}>
-          {save.isPending ? e.saving : e.save}
-        </button>
-        <button type="button" className="button" disabled={back === song} onClick={() => setDraft((now) => changed(now, back))}>
-          {instrument === BASS ? e.backBass : e.backDrums}
-        </button>
-        <button
-          type="button"
-          className="button"
-          disabled={sameNotes(song, opened.generated)}
-          onClick={() => setDraft((now) => changed(now, opened.generated))}
+        {instrument === BASS ? (
+          <div className={styles.bass}>
+            <BassGrid part={part} low={low} scale={opened.scale} view={view} sound={isSounding ? null : sound} change={change}>
+              <Playhead player={player} playing={key} part={part} from={bar} bars={bars} />
+            </BassGrid>
+          </div>
+        ) : (
+          <DrumGrid
+            part={part}
+            lanes={lanes}
+            splits={splits}
+            onSplit={(beat) =>
+              setSplits({ ...splits, [beat]: SPLITS[(SPLITS.indexOf(splits[beat] ?? 4) + 1) % SPLITS.length] })
+            }
+            view={view}
+            sound={isSounding ? null : sound}
+            change={change}
+          >
+            <Playhead player={player} playing={key} part={part} from={bar} bars={bars} />
+          </DrumGrid>
+        )}
+
+        {instrument === BASS ? (
+          <BassTools part={part} cursor={cursor} low={low} onLow={setLow} change={change} />
+        ) : (
+          cursor?.row === 'closed_hat' && (
+            <div className={styles.rolls} role="group" aria-label={e.rolls}>
+              <span>{e.rolls}</span>
+              {opened.rolls.map((roll, at) => (
+                <button
+                  key={at}
+                  type="button"
+                  aria-label={e.roll(roll.length, stepsOf(roll))}
+                  title={e.roll(roll.length, stepsOf(roll))}
+                  onClick={() => change('hats', (_, now) => rolled(now, cursor.tick, roll))}
+                >
+                  <svg viewBox={`0 0 ${stepsOf(roll) * STEP} 100`} preserveAspectRatio="none" aria-hidden="true">
+                    {roll.map(([tick, , velocity]) => (
+                      <rect key={tick} x={tick} y={100 - velocity * 0.75} width={12} height={velocity * 0.75} />
+                    ))}
+                  </svg>
+                </button>
+              ))}
+            </div>
+          )
+        )}
+
+        <div className={styles.tools}>
+          <button type="button" className="button" disabled={back === song} onClick={() => setDraft((now) => changed(now, back))}>
+            {instrument === BASS ? e.backBass : e.backDrums}
+          </button>
+          <button
+            type="button"
+            className="button"
+            disabled={sameNotes(song, opened.generated)}
+            onClick={() => setDraft((now) => changed(now, opened.generated))}
+          >
+            {e.backAll}
+          </button>
+        </div>
+        <p className="small-print">{e.hint}</p>
+        {instrumentKeys}
+      </Page>
+
+      {isSeen && (
+        <PlayerBar
+          title={props.title}
+          volume={props.volume}
+          onVolume={props.onVolume}
+          state={isSounding ? 'playing' : 'stopped'}
+          ready={ready}
+          onToggle={toggle}
+          parts={song.song.parts.map((each, at) => ({
+            name: names[at],
+            label: names[at],
+            kind: sectionKind(each.name),
+            bars: each.bars,
+          }))}
+          chosen={index}
+          onPart={props.onPart}
+          position={position}
         >
-          {e.backAll}
-        </button>
-      </div>
-      <p className="small-print">{hint ?? e.hint}</p>
-      {problem ? <Notice message={messageOf(problem, t)} /> : null}
+          <span role="status">{!ready ? e.preparing : isCurrent ? e.preview(names[index]) : e.rendering}</span>
+        </PlayerBar>
+      )}
     </>
-  )
-}
-
-function Choice({ name, label, value, options, onChange }: { name: string; label: string; value: string; options: Record<string, string>; onChange: (value: string) => void }) {
-  return (
-    <fieldset className={styles.choice}>
-      <legend className="visually-hidden">{label}</legend>
-      {/* Numbers come first in an object, so the order is that of the values. */}
-      {Object.entries(options)
-        .sort(([a], [b]) => Number(a === BASS) - Number(b === BASS))
-        .map(([id, text]) => (
-          <label key={id}>
-            <input type="radio" name={name} className="visually-hidden" checked={value === id} onChange={() => onChange(id)} />
-            <span>{text}</span>
-          </label>
-        ))}
-    </fieldset>
   )
 }
 

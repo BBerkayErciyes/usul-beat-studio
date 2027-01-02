@@ -36,9 +36,10 @@ test('a song is made, played and jumped through', async ({ page, browser }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
   await page.getByRole('group', { name: 'Length' }).getByText('2 min').click()
-  await page.getByRole('textbox', { name: 'Seed' }).fill('1')
-  await shoot(900)
   await page.getByRole('combobox', { name: 'Rhythm' }).selectOption('Bounce')
+  await shoot(900)
+  await page.getByText('Tempo, key, seed and layers').click()
+  await page.getByRole('textbox', { name: 'Seed' }).fill('1')
   await shoot(900)
   await page.getByRole('button', { name: 'Make song' }).click()
   await film(1.5)
@@ -76,6 +77,14 @@ test('a song is made, played and jumped through', async ({ page, browser }) => {
   await finished(phone)
   await phone.screenshot({ path: join(TARGET, 'phone.png') })
   await phone.close()
+
+  await page.getByRole('tab', { name: 'Lyrics and vocals' }).click()
+  await page.getByRole('textbox', { name: /^Hook at/ }).fill('Gece uzun sokak dar\nCebimde eski bir yol var')
+  await page.screenshot({ path: join(TARGET, 'lyrics.png') })
+  await page.getByRole('tab', { name: 'Editor' }).click()
+  await expect(page.getByText(/^Preview of Hook/)).toBeVisible({ timeout: 120_000 })
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 120_000 })
+  await page.screenshot({ path: join(TARGET, 'editor.png') })
 })
 
 test('the list of rhythms', async ({ baseURL }) => {

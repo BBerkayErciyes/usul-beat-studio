@@ -19,12 +19,10 @@ const INFO = {
   ],
 }
 
-const show = (of: Job = job()) => {
-  const view = render(<Lyrics job={of} info={INFO} />)
-  const details = view.container.querySelector('details')!
-  const wasOpen = details.open
-  details.open = true
-  return { ...view, wasOpen }
+const [INTRO, HOOK, VERSE, LAST_HOOK] = [0, 1, 2, 3]
+const show = (chosen: number, of: Job = job()) => {
+  const view = render(<Lyrics job={of} info={INFO} chosen={chosen} />)
+  return { ...view, choose: (next: number) => view.rerender(<Lyrics job={of} info={INFO} chosen={next} />) }
 }
 const area = (name: string) => screen.getByRole<HTMLTextAreaElement>('textbox', { name })
 const bars = (name: string) => within(screen.getByRole('list', { name: `Bars of ${name}` })).getAllByRole('listitem')
@@ -32,18 +30,25 @@ const bars = (name: string) => within(screen.getByRole('list', { name: `Bars of 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
 
-test('has a line for each bar of the parts with words', () => {
-  show()
-  expect(screen.getAllByRole('textbox')).toHaveLength(3)
+test('has a line for each bar of the chosen part', () => {
+  const { choose } = show(HOOK)
+  expect(screen.getAllByRole('textbox')).toHaveLength(1)
   expect(bars('Hook at 0:07')).toHaveLength(4)
-  expect(bars('Verse at 0:14')).toHaveLength(8)
   // The hook takes the lower half.
-  expect(screen.getAllByText('4 bars of 1.67 s, 7 to 8 syllables each')).toHaveLength(2)
+  expect(screen.getByText('4 bars of 1.67 s, 7 to 8 syllables each')).toBeInTheDocument()
+  choose(VERSE)
+  expect(bars('Verse at 0:14')).toHaveLength(8)
   expect(screen.getByText('8 bars of 1.67 s, 7 to 10 syllables each')).toBeInTheDocument()
 })
 
+test('says that an intro has no words', () => {
+  show(INTRO)
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(screen.getByText(/Nobody raps in this part/)).toBeInTheDocument()
+})
+
 test('says what is found in each bar', async () => {
-  show()
+  show(VERSE)
   await userEvent.type(area('Verse at 0:14'), 'sokaklar hep karanlık{enter}biz bunu yarattık{enter}saat 3')
   const [first, second, third] = bars('Verse at 0:14')
   expect(first).toHaveTextContent('7 syllables')
@@ -52,7 +57,7 @@ test('says what is found in each bar', async () => {
 })
 
 test('another scheme compares other bars, and another flow has another range', async () => {
-  show()
+  show(VERSE)
   await userEvent.type(area('Verse at 0:14'), 'duman{enter}deniz{enter}zaman')
   expect(bars('Verse at 0:14')[2]).not.toHaveTextContent('with bar')
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rhyme scheme of Verse at 0:14' }), 'ABAB')
@@ -62,37 +67,36 @@ test('another scheme compares other bars, and another flow has another range', a
 })
 
 test('a line without a bar is named', async () => {
-  show()
+  show(HOOK)
   await userEvent.type(area('Hook at 0:07'), 'a{enter}b{enter}c{enter}d{enter}zaman')
   expect(bars('Hook at 0:07')).toHaveLength(5)
   expect(bars('Hook at 0:07')[4]).toHaveTextContent('no bar left for this line')
 })
 
 test('a later hook can take the text of the first one', async () => {
-  show()
+  const { choose } = show(HOOK)
   await userEvent.type(area('Hook at 0:07'), 'bu gece')
+  choose(LAST_HOOK)
   await userEvent.click(screen.getByRole('button', { name: 'Take the text of the first hook' }))
   expect(area('Hook at 0:28')).toHaveValue('bu gece')
   expect(screen.queryByRole('button', { name: 'Take the text of the first hook' })).toBeNull()
 })
 
 test('the text comes back for the same song with other sounds, and for no other song', async () => {
-  const { unmount, wasOpen } = show()
-  expect(wasOpen).toBe(false)
+  const { unmount } = show(HOOK)
   await userEvent.type(area('Hook at 0:07'), 'bu gece')
   unmount()
 
-  const again = show(job({ id: 'another', layers: { kick: 'off' }, bpm: 150 }))
-  expect(again.wasOpen).toBe(true)
+  const again = show(HOOK, job({ id: 'another', layers: { kick: 'off' }, bpm: 150 }))
   expect(area('Hook at 0:07')).toHaveValue('bu gece')
   again.unmount()
 
-  show(job({ seed: 8 }))
+  show(HOOK, job({ seed: 8 }))
   expect(area('Hook at 0:07')).toHaveValue('')
 })
 
 test('is deleted only after a question', async () => {
-  show()
+  show(HOOK)
   await userEvent.type(area('Hook at 0:07'), 'bu gece')
   await userEvent.click(screen.getByRole('button', { name: 'Delete text' }))
   expect(area('Hook at 0:07')).toHaveValue('bu gece')
@@ -102,7 +106,7 @@ test('is deleted only after a question', async () => {
 })
 
 test('says when the browser cannot keep the text', async () => {
-  show()
+  show(HOOK)
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new DOMException('full', 'QuotaExceededError')
   })
@@ -113,6 +117,6 @@ test('says when the browser cannot keep the text', async () => {
 
 test('ignores what it cannot read', () => {
   localStorage.setItem('usul-beat-lyrics:dark-atmos-draft:7:2min', '{"flow":"normal"')
-  show()
+  show(HOOK)
   expect(area('Hook at 0:07')).toHaveValue('')
 })

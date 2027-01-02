@@ -6,6 +6,15 @@ const RENDER = 150_000
 const length = (page: Page, name: string) => page.getByRole('group', { name: 'Length' }).getByText(name)
 const loopLink = (page: Page) => page.getByRole('link', { name: 'Loop WAV' })
 
+const openTab = (page: Page, name: string) => page.getByRole('tab', { name }).click()
+
+async function makeLoop(page: Page) {
+  await length(page, 'Loop').click()
+  await page.getByText('Tempo, key, seed and layers').click()
+  await page.getByRole('textbox', { name: 'Seed' }).fill('5')
+  await page.getByRole('button', { name: 'Make song' }).click()
+}
+
 async function wav(page: Page) {
   const [file] = await Promise.all([page.waitForEvent('download'), loopLink(page).click()])
   return readFile(await file.path())
@@ -18,9 +27,7 @@ test('@core makes a loop in the browser, plays it, and makes it again', async ({
   await page.goto('./')
   await expect(page.getByText('The generator is ready')).toBeVisible({ timeout: RENDER })
 
-  await length(page, 'Loop').click()
-  await page.getByRole('textbox', { name: 'Seed' }).fill('5')
-  await page.getByRole('button', { name: 'Make song' }).click()
+  await makeLoop(page)
   await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
   await page.getByRole('button', { name: 'Play' }).click()
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
@@ -77,11 +84,10 @@ test('puts a voice over a beat, keeps it, and records one', async ({ page }) => 
     return left(await readFile(await file.path()))
   }
   await page.goto('./')
-  await length(page, 'Loop').click()
-  await page.getByRole('textbox', { name: 'Seed' }).fill('5')
-  await page.getByRole('button', { name: 'Make song' }).click()
+  await makeLoop(page)
   await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
   const beat = left(await wav(page))
+  await openTab(page, 'Lyrics and vocals')
 
   await page.locator('input[type=file]').setInputFiles({ name: 'verse.wav', mimeType: 'audio/wav', buffer: tone() })
   await expect(page.getByText('verse.wav')).toBeVisible()
@@ -122,12 +128,10 @@ test('counts syllables and rhymes of a text, and keeps it', async ({ page }) => 
   const sent: string[] = []
   page.on('request', (request) => request.method() !== 'GET' && sent.push(request.url()))
   await page.goto('./')
-  await length(page, 'Loop').click()
-  await page.getByRole('textbox', { name: 'Seed' }).fill('5')
-  await page.getByRole('button', { name: 'Make song' }).click()
+  await makeLoop(page)
   await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
 
-  await page.getByRole('heading', { name: 'Lyrics' }).click()
+  await openTab(page, 'Lyrics and vocals')
   const text = page.getByRole('textbox', { name: 'Hook at 0:00' })
   await text.fill('sokaklar karanlık\nbiz bunu yarattık')
   const bars = page.getByRole('list', { name: 'Bars of Hook at 0:00' }).getByRole('listitem')
@@ -164,19 +168,18 @@ test('counts syllables and rhymes of a text, and keeps it', async ({ page }) => 
 test('edits the drums and the 808 of a loop, and makes a new song of it', async ({ page }) => {
   test.setTimeout(RENDER * 4)
   await page.goto('./')
-  await length(page, 'Loop').click()
-  await page.getByRole('textbox', { name: 'Seed' }).fill('5')
-  await page.getByRole('button', { name: 'Make song' }).click()
+  await makeLoop(page)
   await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
   const original = await wav(page)
   const address = page.url()
 
   await page.getByRole('button', { name: 'Edit drums and 808' }).click()
-  const editor = page.getByRole('region', { name: 'Edit drums and 808' })
-  const play = editor.getByRole('button', { name: 'Play', exact: true })
+  const editor = page.getByRole('tabpanel', { name: 'Editor' })
+  const play = page.getByRole('button', { name: 'Play', exact: true })
   await expect(play).toBeEnabled({ timeout: RENDER })
+  await expect(page.getByText('Preview of Hook')).toBeVisible({ timeout: RENDER })
   await play.click()
-  await expect(editor.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 
   // A hit that was not there, with its undo from the keyboard.
@@ -192,8 +195,8 @@ test('edits the drums and the 808 of a loop, and makes a new song of it', async 
   await expect(make).toBeDisabled()
   await page.keyboard.press('Control+y')
   await page.keyboard.press('Shift+ArrowUp')
-  await expect(editor.getByText('The change comes in a moment')).toBeHidden({ timeout: RENDER })
-  await expect(editor.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  await expect(page.getByText('Preview of Hook')).toBeVisible({ timeout: RENDER })
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
 
   // Played while the loop runs, and written down.
   await editor.getByText('Play with the keyboard').click()
@@ -214,10 +217,19 @@ test('edits the drums and the 808 of a loop, and makes a new song of it', async 
   await editor.getByRole('button', { name: '808 as generated' }).click()
   await expect(notes.locator('[data-filled=true]')).toHaveCount(before)
 
-  // Closing keeps the change.
-  await editor.getByRole('button', { name: 'Close' }).click()
-  await page.getByRole('button', { name: 'Edit drums and 808' }).click()
-  await expect(make).toBeEnabled({ timeout: RENDER })
+  // Another page keeps the change and the engine, and its keys play no drums.
+  await openTab(page, 'Generator')
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+  await openTab(page, 'Editor')
+  await expect(make).toBeEnabled()
+  await expect(play).toBeEnabled()
+  for (const [width, height] of [[1366, 620], [1280, 600], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    if (width > 1000) await expect(make).toBeInViewport({ ratio: 1 })
+    await expect(play).toBeInViewport({ ratio: 1 })
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
   await make.click()
   await expect(page.getByText('seed 5 · Loop · edited')).toBeVisible({ timeout: RENDER })
   await expect(loopLink(page)).toBeVisible({ timeout: RENDER })
@@ -230,9 +242,7 @@ test('edits the drums and the 808 of a loop, and makes a new song of it', async 
 test('saves and rates a song in the browser', async ({ page }) => {
   test.setTimeout(RENDER * 2)
   await page.goto('./')
-  await length(page, 'Loop').click()
-  await page.getByRole('textbox', { name: 'Seed' }).fill('5')
-  await page.getByRole('button', { name: 'Make song' }).click()
+  await makeLoop(page)
   await page.getByRole('button', { name: 'Save song' }).click({ timeout: RENDER })
   const original = await wav(page)
   await page.getByRole('button', { name: 'Yes', exact: true }).click()
@@ -248,6 +258,7 @@ test('saves and rates a song in the browser', async ({ page }) => {
 
   // The sound itself is there after a reload, before anything is made again.
   await page.reload()
+  await openTab(page, 'Saved (1)')
   const saved = page.getByRole('region', { name: 'Saved songs' })
   const [file] = await Promise.all([page.waitForEvent('download'), saved.getByRole('link', { name: /WAV/ }).first().click()])
   expect(file.suggestedFilename()).toMatch(/-seed5-loop.*\.wav$/)
@@ -270,9 +281,12 @@ test('gives the loop of a song long before the song', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
   // The tempo and key of the seed are known with the loop: its name and a voice over it depend on them.
   await expect(loopLink(page)).toHaveAttribute('download', /^hard-weight-draft-\d+bpm-[A-G](sharp)?-seed\d+-2min-loop\.wav$/)
+  await openTab(page, 'Lyrics and vocals')
   await page.locator('input[type=file]').setInputFiles({ name: 'verse.wav', mimeType: 'audio/wav', buffer: tone() })
   await expect(page.getByText('verse.wav')).toBeVisible()
+  await openTab(page, 'Generator')
   await expect(page.getByRole('link', { name: 'Song WAV' })).toBeVisible({ timeout: RENDER })
+  await openTab(page, 'Lyrics and vocals')
   // The loop that was started goes on, with its voice.
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
   await expect(page.getByText('verse.wav')).toBeVisible()
@@ -289,4 +303,5 @@ test('@phone fits the screen', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Make song' })).toBeVisible()
   const width = page.viewportSize()!.width
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  expect(await page.getByRole('tablist').evaluate((tabs) => tabs.scrollWidth - tabs.clientWidth)).toBe(0)
 })
