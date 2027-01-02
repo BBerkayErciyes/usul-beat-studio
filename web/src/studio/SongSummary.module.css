@@ -11,3 +11,13 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+/* The hint of the save button is a line below all buttons. */
+.row > div {
+  display: contents;
+}
+
+.row > div > :not(button) {
+  flex-basis: 100%;
+  order: 1;
+}
