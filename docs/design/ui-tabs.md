@@ -22,6 +22,10 @@ of the Editor tab without moving anything else.
 
 ## As built
 
+- **Generator** (variant B, chosen on 2027-01-02). Every setting is a row with its value, in two lists: the song and the layers. One row is
+  open at a time, and its choices stand beside the lists, over the open song, so no row moves. On a phone they come from below.
+  Grey is what the seed decides, white is what somebody has chosen, and × takes it back. All 17 rows are seen at once at 1366x620.
+  A style that does not have a chosen sound puts it on auto and says which one.
 - **Address.** `?beat=<id>&tab=edit|words|saved`. The generator has no `tab`. Reload and the back button work.
 - **Player.** One bar at the bottom of every page, with the choice between the full song and the loop. On the page Editor the loop is the
   preview of the chosen part with its changes, and it is what the page starts with. The full song never has unsaved changes, and the page
@@ -30,8 +34,12 @@ of the Editor tab without moving anything else.
   that part is shown, and the editor also turns to the next bars. Nothing moves while somebody writes a line or holds the mouse down.
   A part or a bar that is chosen by hand stays until the music comes to the next one.
 - **Parts.** A click chooses the part on every page. While the song plays it also jumps there, otherwise the next Play starts there.
-- **Unsaved notes, text and voice** stay when the page changes. Notes that were not made into a new song are lost when another song takes
-  the place of this one: a new one, one from the list, or with the back button. The page asks before. Before a reload the browser asks.
+- **Parts without words.** With follow playback on, intro, outro and break leave the last part with rap open in the lyrics, and a line beside
+  the title says why. A break that is chosen by hand can be written.
+- **Unsaved notes and lyrics** stay when the page changes. They are lost when another song takes the place of this one: a new one, one from
+  the list, or with the back button. The page asks before. Before a reload the browser asks. Nothing is deleted before the next song is there.
+- **Lyrics are saved with the song.** The button saves the song too when it is not saved yet, and "Save song" saves the text. They are shown on the page
+  Saved, and deleted with the song.
 - **Recording.** Leaving the page Lyrics and vocals ends it. The take is kept.
 - **Space** plays what the bar shows, except in a text field or on a button.
 - **The engine of the editor** starts with the first visit of its page, because it needs much memory, and ends with the song.

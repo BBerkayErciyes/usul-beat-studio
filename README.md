@@ -19,7 +19,7 @@ with its 8 bar loop, a MIDI file and, on request, stems.
 
 ![Lyrics and vocals: a line for each bar, and the button that records from the chosen part](docs/screenshots/lyrics.png)
 
-![The form with the list of rhythms open](docs/screenshots/rhythm.png)
+![The settings as rows, with the rhythms open beside them](docs/screenshots/rhythm.png)
 
 <img src="docs/screenshots/phone.png" width="390" alt="The same song on a phone, 390 pixels wide">
 
@@ -37,10 +37,10 @@ with its 8 bar loop, a MIDI file and, on request, stems.
 | Editor for drums and 808, with preview. An edit makes a new song | yes | yes |
 | Vocals: record or open a voice, set volume and start, download the mix | yes | yes |
 | Lyrics: one line for each bar, with syllables and rhymes counted for Turkish. No text is generated | yes | yes |
-| Saved songs, and a history of settings | in `saved/` | in the browser |
+| Saved songs with their lyrics, and a history of settings | in `saved/` | in the browser |
 | Ratings with the recipe of the song, and an export | yes | yes |
 
-Voice and lyrics stay in the browser in both, nothing sends them. The page is in English and Turkish.
+The voice stays in the browser in both. Lyrics are kept only when they are saved, with the song. Nothing sends them to the internet. The page is in English and Turkish.
 
 ## Styles
 
@@ -90,7 +90,7 @@ flowchart LR
   worker -->|"MIDI, WAV, loop, stems on request"| s3[(SeaweedFS, S3 API)]
   backend -->|read| s3
   backend -->|save| saved[/"saved/ on this computer"/]
-  web <-->|"voice, lyrics"| own[/"storage of the browser"/]
+  web <-->|"voice"| own[/"storage of the browser"/]
   web -->|"edited bars"| preview["preview for the editor<br/>the worker's Python in Pyodide"]
 ```
 
