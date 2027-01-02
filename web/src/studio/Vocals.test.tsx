@@ -54,23 +54,26 @@ function microphone() {
   return { cancel, stop, allow: () => act(async () => allow()) }
 }
 
-function setUp() {
+function setUp(from: { name: string; seconds: number } | null = null) {
   const player = fakePlayer()
   const onRecording = vi.fn()
-  const view = render(
+  const sound = { key: 'song', data: new ArrayBuffer(44 + 6 * 44_100), loop: false }
+  const vocals = (isSeen: boolean) => (
     <Vocals
       job={job({ state: 'COMPLETED' })}
-      sound={{ key: 'song', data: new ArrayBuffer(44 + 6 * 44_100), loop: false }}
-      sections={[]}
+      sound={sound}
+      from={from}
       player={player as unknown as Player}
+      isSeen={isSeen}
       onRecording={onRecording}
-    />,
+    />
   )
-  return { player, onRecording, ...view }
+  const view = render(vocals(true))
+  return { player, onRecording, ...view, hide: () => view.rerender(vocals(false)) }
 }
 
-const pressRecord = async () => {
-  const button = screen.getByRole('button', { name: 'Record' })
+const pressRecord = async (name = 'Record') => {
+  const button = screen.getByRole('button', { name })
   await waitFor(() => expect(button).toBeEnabled())
   await userEvent.click(button)
 }
@@ -106,4 +109,33 @@ test('the song keeps its place from the moment of the click', async () => {
   expect(onRecording).toHaveBeenLastCalledWith(true)
   await mic.allow()
   await waitFor(() => expect(screen.getByRole('button', { name: 'Stop recording' })).toBeVisible())
+})
+
+test('a recording starts at the part that is chosen', async () => {
+  const mic = microphone()
+  const { player } = setUp({ name: 'Verse', seconds: 0.5 })
+  await pressRecord('Record from Verse')
+  await mic.allow()
+  expect(player.play).toHaveBeenCalledWith('song', expect.anything(), 0.5, false)
+})
+
+test('another page turns the microphone off, keeps the take, and lets the song play', async () => {
+  const mic = microphone()
+  const { player, hide } = setUp()
+  await pressRecord()
+  await mic.allow()
+  await act(async () => hide())
+  expect(mic.stop).toHaveBeenCalledOnce()
+  expect(kept.size).toBe(1)
+  expect(player.key).toBe('song')
+})
+
+test('another page while the browser asks for the microphone: nothing is recorded', async () => {
+  const mic = microphone()
+  const { player, hide } = setUp()
+  await pressRecord()
+  await act(async () => hide())
+  await mic.allow()
+  expect(mic.cancel).toHaveBeenCalledOnce()
+  expect(player.play).not.toHaveBeenCalled()
 })

@@ -19,18 +19,18 @@ export function CurrentSong(props: Props) {
   )
 }
 
-/** Closed at first, so that nobody takes it for a list of songs that are still there. */
+/** Apart from the songs that are still there, because these have no sound any more. */
 export function History(props: Props) {
   const { t } = useLanguage()
   const { data } = useRecentJobs()
   const { earlier } = divided(data ?? [])
   if (earlier.length === 0) return null
   return (
-    <details className={`${styles.songs} ${styles.history}`}>
-      <summary>{t.history}</summary>
+    <section className={styles.songs} aria-labelledby="history">
+      <h2 id="history">{t.history}</h2>
       <p>{t.historyHint}</p>
       <Rows {...props} jobs={earlier} />
-    </details>
+    </section>
   )
 }
 

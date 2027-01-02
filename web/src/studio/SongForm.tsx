@@ -2,7 +2,19 @@ import type { FormEvent } from 'react'
 import type { Length, Style } from '../api/beatApi.ts'
 import { KEYS, LIMITS } from '../api/limits.ts'
 import { useTexts } from '../i18n/language.ts'
-import { AUTO, chosenWith, FINISH, invalidFields, offered, POLISHED, RHYTHM, type Form, type InvalidField } from '../song/form.ts'
+import {
+  AUTO,
+  chosenWith,
+  countChosen,
+  FINISH,
+  invalidFields,
+  offered,
+  POLISHED,
+  RHYTHM,
+  type Form,
+  type InvalidField,
+} from '../song/form.ts'
+import { Choice } from './Choice.tsx'
 import { LayerChoices } from './LayerChoices.tsx'
 import styles from './SongForm.module.css'
 
@@ -13,15 +25,19 @@ type Props = {
   /** Fields that the server did not accept. */
   refused: readonly InvalidField[]
   busy: boolean
+  /** Whether everything that the seed can decide is shown too. */
+  isOpen: boolean
+  onOpen: (isOpen: boolean) => void
   onChange: (form: Form) => void
   onSubmit: () => void
 }
 
-export function SongForm({ catalog, lengths, form, refused, busy, onChange, onSubmit }: Props) {
+export function SongForm({ catalog, lengths, form, refused, busy, isOpen, onOpen, onChange, onSubmit }: Props) {
   const t = useTexts()
   const style = catalog.find((each) => each.id === form.styleId) ?? catalog[0]
   const rhythms = style.layers.find(({ id }) => id === RHYTHM)?.sounds ?? []
   const invalid = new Set([...invalidFields(form, style), ...refused])
+  const count = countChosen(form)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -30,45 +46,36 @@ export function SongForm({ catalog, lengths, form, refused, busy, onChange, onSu
 
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
-      <h2>{t.settings}</h2>
+      <h2>{t.newSong}</h2>
 
       <fieldset>
-        <legend>{t.style}</legend>
+        <legend className="visually-hidden">{t.style}</legend>
         {catalog.map((each) => (
           <label key={each.id} className={styles.style}>
             <input
               type="radio"
               name="style"
+              className="visually-hidden"
               checked={each.id === style.id}
               onChange={() => onChange({ ...form, styleId: each.id, layers: offered(form.layers, each) })}
             />
             <strong>{each.name}</strong>
-            <span>
-              {t.range(each.tempo.min, each.tempo.max)} BPM, {t.modes[each.mode] ?? each.mode}
-            </span>
+            <span>{t.range(each.tempo.min, each.tempo.max)} BPM</span>
           </label>
         ))}
+        <p className={styles.hint}>{t.scale(t.modes[style.mode] ?? style.mode)}</p>
       </fieldset>
 
-      <fieldset>
-        <legend>{t.length}</legend>
-        <div className={styles.lengths}>
-          {lengths.map((length) => (
-            <label key={length}>
-              <input
-                type="radio"
-                name="length"
-                className="visually-hidden"
-                checked={form.length === length}
-                onChange={() => onChange({ ...form, length })}
-              />
-              <span>{t.lengths[length]}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <Choice<Length>
+        size="wide"
+        isLabelled
+        label={t.length}
+        value={form.length}
+        options={lengths.map((length) => [length, t.lengths[length]] as const)}
+        onChange={(length) => onChange({ ...form, length })}
+      />
 
-      <div className={styles.rhythm}>
+      <div className={styles.field}>
         <label>
           {t.rhythm}
           <select
@@ -106,62 +113,77 @@ export function SongForm({ catalog, lengths, form, refused, busy, onChange, onSu
         </p>
       </div>
 
-      <div className={styles.pair}>
-        <label>
-          {t.tempo}
-          <input
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder={t.auto}
-            value={form.bpm}
-            aria-invalid={invalid.has('bpm')}
-            aria-describedby={invalid.has('bpm') ? 'bpm-error' : undefined}
-            onChange={(event) => onChange({ ...form, bpm: event.target.value })}
-          />
-        </label>
-        <label>
-          {t.key}
-          <select value={form.key} onChange={(event) => onChange({ ...form, key: event.target.value })}>
-            <option value="">{t.auto}</option>
-            {KEYS.map((key) => (
-              <option key={key} value={key}>
-                {key}
-              </option>
-            ))}
-          </select>
-        </label>
-        {invalid.has('bpm') && (
-          <p id="bpm-error" className={styles.error}>
-            {t.tempoInvalid(style.tempo.min, style.tempo.max)}
-          </p>
-        )}
+      {/* Open while a field in it is wrong, so that the reason is seen. */}
+      <details open={isOpen || invalid.size > 0}>
+        <summary
+          onClick={(event) => {
+            event.preventDefault()
+            onOpen(!isOpen)
+          }}
+        >
+          {t.details} <span>{count === 0 ? t.allAuto : t.layersChosen(count)}</span>
+        </summary>
+        <div className={styles.details}>
+          <div className={styles.pair}>
+            <label>
+              {t.tempo}
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder={t.auto}
+                value={form.bpm}
+                aria-invalid={invalid.has('bpm')}
+                aria-describedby={invalid.has('bpm') ? 'bpm-error' : undefined}
+                onChange={(event) => onChange({ ...form, bpm: event.target.value })}
+              />
+            </label>
+            <label>
+              {t.key}
+              <select value={form.key} onChange={(event) => onChange({ ...form, key: event.target.value })}>
+                <option value="">{t.auto}</option>
+                {KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {key}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {invalid.has('bpm') && (
+              <p id="bpm-error" className={styles.error}>
+                {t.tempoInvalid(style.tempo.min, style.tempo.max)}
+              </p>
+            )}
+          </div>
+
+          <div className={styles.field}>
+            <label>
+              {t.seed}
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder={t.auto}
+                value={form.seed}
+                aria-invalid={invalid.has('seed')}
+                aria-describedby="seed-hint"
+                onChange={(event) => onChange({ ...form, seed: event.target.value })}
+              />
+            </label>
+            <p id="seed-hint" className={invalid.has('seed') ? styles.error : styles.hint}>
+              {invalid.has('seed') ? t.seedInvalid(LIMITS.seed.max) : t.seedHint}
+            </p>
+          </div>
+
+          <LayerChoices style={style} chosen={form.layers} onChange={(layers) => onChange({ ...form, layers })} />
+        </div>
+      </details>
+
+      <div className={styles.foot}>
+        <button type="submit" className="button button-strong" disabled={busy || invalid.size > 0}>
+          {busy ? t.making : t.make}
+        </button>
       </div>
-
-      <div className={styles.seed}>
-        <label>
-          {t.seed}
-          <input
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder={t.auto}
-            value={form.seed}
-            aria-invalid={invalid.has('seed')}
-            aria-describedby="seed-hint"
-            onChange={(event) => onChange({ ...form, seed: event.target.value })}
-          />
-        </label>
-        <p id="seed-hint" className={invalid.has('seed') ? styles.error : styles.hint}>
-          {invalid.has('seed') ? t.seedInvalid(LIMITS.seed.max) : t.seedHint}
-        </p>
-      </div>
-
-      <LayerChoices style={style} chosen={form.layers} onChange={(layers) => onChange({ ...form, layers })} />
-
-      <button type="submit" className={`button button-strong ${styles.make}`} disabled={busy || invalid.size > 0}>
-        {busy ? t.making : t.make}
-      </button>
     </form>
   )
 }

@@ -15,6 +15,10 @@ with its 8 bar loop, a MIDI file and, on request, stems.
 
 ![The studio with a finished song: its parts as blocks, play, and the downloads](docs/screenshots/studio.png)
 
+![The editor: the drums of two bars, with the song in the player below](docs/screenshots/editor.png)
+
+![Lyrics and vocals: a line for each bar, and the button that records from the chosen part](docs/screenshots/lyrics.png)
+
 ![The form with the list of rhythms open](docs/screenshots/rhythm.png)
 
 <img src="docs/screenshots/phone.png" width="390" alt="The same song on a phone, 390 pixels wide">

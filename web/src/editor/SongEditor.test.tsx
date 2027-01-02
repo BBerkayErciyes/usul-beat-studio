@@ -40,8 +40,13 @@ async function removeTheFirstKick(first?: () => Promise<void>): Promise<Song> {
           job={job({ state: 'COMPLETED' })}
           editing={{ makeEdit } as unknown as SongEditing}
           player={player as unknown as Player}
-          volume={null}
-          onClose={() => {}}
+          title="Dark"
+          volume={1}
+          onVolume={() => {}}
+          isSeen
+          chosen={null}
+          onPart={() => {}}
+          songBar={null}
           onSaved={() => {}}
         />
       </QueryClientProvider>

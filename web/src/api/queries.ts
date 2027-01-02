@@ -9,7 +9,7 @@ import {
 import { useEffect, useState } from 'react'
 import type { Song } from '../editor/song.ts'
 import { parseSongFile } from '../song/songFile.ts'
-import { isFinal, type Job, type Ratings, type SongEditing, type SongLibrary, type SongRequest } from './beatApi.ts'
+import { fileUrl, isFinal, type Job, type Ratings, type SongEditing, type SongLibrary, type SongRequest } from './beatApi.ts'
 import { useApi } from './context.ts'
 import { isTemporary } from './errors.ts'
 
@@ -211,12 +211,12 @@ export function useSongInfo(job: Job) {
   })
 }
 
-/** The files of a job never change. */
+/** The files of a job never change. Nothing is asked before the file is there. */
 export function useSound(job: Job, type: 'wav' | 'loop') {
   const api = useApi()
   return useQuery({
     queryKey: ['sound', job.id, type],
-    queryFn: ({ signal }) => api.loadFile(job, type, signal),
+    queryFn: fileUrl(job, type) === undefined ? skipToken : ({ signal }) => api.loadFile(job, type, signal),
     staleTime: Infinity,
     // A song has some tens of megabytes.
     gcTime: 60_000,

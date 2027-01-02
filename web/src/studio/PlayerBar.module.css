@@ -1,0 +1,152 @@
+.bar {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  gap: 6px 20px;
+  min-height: var(--player);
+  padding: 8px 24px;
+  border-top: 2px solid var(--petrol);
+  background: var(--brass);
+}
+
+.play {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--petrol);
+}
+
+.play svg {
+  width: 24px;
+  fill: var(--skin);
+}
+
+.play:hover:not(:disabled) {
+  background: var(--petrol-light);
+}
+
+.play:disabled {
+  opacity: 0.55;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  align-items: center;
+  gap: 2px 18px;
+  min-height: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+.parts {
+  position: relative;
+  display: flex;
+  grid-column: 2;
+  grid-row: 2;
+  gap: 2px;
+  height: 36px;
+}
+
+.parts button {
+  flex-basis: 0;
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+  overflow: hidden;
+  background: var(--brass-pale);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The hooks stand out, so the form of the song is seen at a glance. */
+.parts button[data-kind='hook'],
+.parts button[data-kind='switch'] {
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.parts button[data-kind='verse'] {
+  background: var(--skin);
+}
+
+.parts button[aria-pressed='true'] {
+  box-shadow:
+    inset 0 -6px var(--oxblood),
+    inset 0 -8px var(--skin);
+}
+
+.parts button:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.parts button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.playhead {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1px;
+  background: var(--oxblood);
+  pointer-events: none;
+}
+
+.volume {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.volume input {
+  width: 120px;
+  accent-color: var(--petrol);
+}
+
+@media (max-width: 900px) {
+  .bar {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 12px;
+    padding: 8px 12px;
+  }
+
+  .play {
+    grid-row: 1;
+  }
+
+  .parts {
+    grid-column: 1 / -1;
+  }
+
+  /* Too narrow for names there. The chosen part is named on the pages. */
+  .parts button {
+    font-size: 0;
+  }
+
+  .volume {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    font-size: 14px;
+  }
+
+  .volume input {
+    flex: 1;
+  }
+}

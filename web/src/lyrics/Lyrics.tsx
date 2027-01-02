@@ -11,17 +11,24 @@ import { lyricsStore, NO_TEXT, type SongText } from './lyricsStore.ts'
 const WITHOUT_WORDS = ['intro', 'outro']
 const EMPTY = { text: '', scheme: 'AABB' } as const
 
+type Props = {
+  job: Job
+  info: SongInfo
+  /** The part that is written, by its number in the song. */
+  chosen: number
+}
+
 /** Words for the beat, one line for each bar, with their syllables and rhymes. They stay in this browser. */
-export function Lyrics({ job, info }: { job: Job; info: SongInfo }) {
+export function Lyrics({ job, info, chosen }: Props) {
   const t = useTexts()
   const [song, setSong] = useState(() => lyricsStore.load(job))
-  const [wasWritten] = useState(song !== NO_TEXT)
   const [isKept, setKept] = useState(true)
   const [asking, setAsking] = useState(false)
 
   const parts = info.sections
     .map((section, index) => ({ section, id: String(index), kind: sectionKind(section.name) }))
     .filter(({ kind }) => !WITHOUT_WORDS.includes(kind))
+  const part = parts.find(({ id }) => id === String(chosen))
   const firstHook = parts.find(({ kind }) => kind === 'hook')
   const hookText = firstHook && song.parts[firstHook.id]?.text
   const isEmpty = !Object.values(song.parts).some((part) => part.text.trim())
@@ -55,13 +62,24 @@ export function Lyrics({ job, info }: { job: Job; info: SongInfo }) {
   }
 
   return (
-    <details className={styles.lyrics} open={wasWritten || undefined}>
-      <summary>
-        <h2>{t.lyrics.title}</h2>
-      </summary>
-      <div className={styles.body}>
-        <p className={styles.hint}>{t.lyrics.hint}</p>
-        {!isKept && <Notice message={t.lyrics.notKept} />}
+    <section className={styles.lyrics} aria-labelledby="lyrics">
+      <h1 id="lyrics">{t.lyrics.title}</h1>
+      {!isKept && <Notice message={t.lyrics.notKept} />}
+      {part ? (
+        <Part
+          key={part.id}
+          name={nameOf(part.section, part.kind)}
+          section={part.section}
+          bpm={info.bpm}
+          range={rangeOf(song.flow, info.bpm, part.kind === 'hook')}
+          {...(song.parts[part.id] ?? EMPTY)}
+          onChange={(changes) => change(part.id, changes)}
+          hook={part.kind === 'hook' && part.id !== firstHook?.id ? hookText : undefined}
+        />
+      ) : (
+        <p>{t.lyrics.noWords}</p>
+      )}
+      <div className={styles.row}>
         <label className={styles.choice}>
           {t.lyrics.flow}
           <select value={song.flow} onChange={(event) => keep({ ...song, flow: event.target.value as Flow })}>
@@ -73,22 +91,8 @@ export function Lyrics({ job, info }: { job: Job; info: SongInfo }) {
           </select>
         </label>
 
-        {parts.map(({ section, kind, id }) => (
-          <Part
-            key={id}
-            name={nameOf(section, kind)}
-            section={section}
-            bpm={info.bpm}
-            range={rangeOf(song.flow, info.bpm, kind === 'hook')}
-            {...(song.parts[id] ?? EMPTY)}
-            onChange={(part) => change(id, part)}
-            hook={kind === 'hook' && id !== firstHook?.id ? hookText : undefined}
-          />
-        ))}
-
-        <p className={styles.hint}>{t.lyrics.legend}</p>
         {!isEmpty && (
-          <div className={styles.row}>
+          <>
             <button type="button" className="button" onClick={download}>
               {t.lyrics.download}
             </button>
@@ -114,10 +118,12 @@ export function Lyrics({ job, info }: { job: Job; info: SongInfo }) {
                 {t.lyrics.remove}
               </button>
             )}
-          </div>
+          </>
         )}
       </div>
-    </details>
+      <p className={styles.hint}>{t.lyrics.hint}</p>
+      <p className={styles.hint}>{t.lyrics.legend}</p>
+    </section>
   )
 }
 
@@ -141,7 +147,7 @@ function Part({ name, section, bpm, range, text, scheme, onChange, hook }: PartP
   return (
     <section className={styles.part} aria-labelledby={id}>
       <div className={styles.head}>
-        <h3 id={id}>{name}</h3>
+        <h2 id={id}>{name}</h2>
         <p>{t.lyrics.size(section.bars, seconds, ...range)}</p>
         <label>
           <span className="visually-hidden">{t.lyrics.schemeOf(name)}</span>

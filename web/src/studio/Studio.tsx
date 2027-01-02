@@ -1,20 +1,23 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Job, Length, SongRequest } from '../api/beatApi.ts'
 import { useApi } from '../api/context.ts'
 import { ApiError } from '../api/errors.ts'
 import { LENGTHS } from '../api/limits.ts'
-import { useCreateSong, useRetry, useStyles } from '../api/queries.ts'
+import { useCreateSong, useJob, useRetry, useStyles } from '../api/queries.ts'
 import { Player } from '../audio/player.ts'
 import { LANGUAGES, useLanguage, type Language } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
 import { formOf, initialForm, toRequest, wasSilenced, withoutLayers, type Form, type InvalidField } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
-import { openBeat, usePlace } from './place.ts'
+import { openBeat, openTab, usePlace } from './place.ts'
 import { SavedSongs } from './SavedSongs.tsx'
 import { SongForm } from './SongForm.tsx'
 import { CurrentSong, History } from './SongList.tsx'
-import { SongView } from './SongView.tsx'
+import { SongPages } from './SongPages.tsx'
+import { SongStatus } from './SongStatus.tsx'
+import { SongSummary } from './SongSummary.tsx'
 import styles from './Studio.module.css'
+import { Page, Tabs } from './Tabs.tsx'
 
 const VOLUME = 0.8
 
@@ -38,8 +41,11 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
   const { library } = useApi()
   const retry = useRetry()
   const catalog = useStyles()
-  const { beatId } = usePlace()
+  const { beatId, tab } = usePlace()
+  const job = useJob(beatId)
   const [edited, setForm] = useState<Form | null>(null)
+  const [hasDetails, setDetails] = useState(false)
+  const settings = useRef<HTMLElement>(null)
   const create = useCreateSong(openBeat)
   const [volume, setVolume] = useState(VOLUME)
   const [player] = useState(() => {
@@ -51,10 +57,22 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
 
   const styleList = catalog.data
   const form = edited ?? (styleList ? initialForm(styleList) : null)
+  const song = beatId && styleList ? job.data : undefined
 
   function change(next: Form) {
     setForm(next)
     if (create.isError) create.reset()
+  }
+
+  /** The seed and the layers of the song are in the details, so they are opened. */
+  function reuse(next: Form) {
+    change(next)
+    setDetails(true)
+    if (tab !== 'make') openTab('make')
+    requestAnimationFrame(() => {
+      const place = settings.current?.getBoundingClientRect()
+      if (place && place.top > window.innerHeight / 2) settings.current?.scrollIntoView()
+    })
   }
 
   function make(request: SongRequest) {
@@ -67,11 +85,8 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
         },
       },
     )
-    showSong()
-  }
-
-  function open(id: string) {
-    openBeat(id)
+    // Also from another page: the answer appears with the song.
+    openTab('make')
     showSong()
   }
 
@@ -96,11 +111,28 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
       )}
     </Notice>
   )
+  // The styles and the song have to arrive first. Null when nothing is missing.
+  const missing = !styleList ? catalog.failureReason : beatId && !song ? job.failureReason : null
+  const isWaiting = !styleList || (beatId !== null && !song)
+  const waiting = missing ? (
+    <Notice message={messageOf(missing, t)}>
+      <button type="button" className="button" onClick={() => retry(styleList ? ['job', beatId] : ['styles'])}>
+        {t.tryAgain}
+      </button>
+    </Notice>
+  ) : (
+    isWaiting && <p role="status">{t.loading}</p>
+  )
+  const status = song && <SongStatus job={song} connected={job.connected} busy={create.isPending} onAgain={again} />
+  const name = song && (styleList?.find((each) => each.id === song.styleId)?.name ?? song.styleId ?? song.usulId ?? '')
+  const songForm = song && formOf(song, styleList ?? [])
+  const lists = styleList && { catalog: styleList, openId: beatId, onOpen: openBeat }
 
   return (
-    <div className={styles.studio}>
-      {/* Out of the flow, so it takes no cell of the grid. */}
+    <div className={styles.studio} data-player={Boolean(song && song.artifacts.length > 0)}>
       <header className={styles.top}>
+        <p className={styles.name}>{t.title}</p>
+        <Tabs current={tab} library={library} />
         <div className={styles.languages} role="group" aria-label={t.language}>
           {(Object.keys(LANGUAGES) as Language[]).map((each) => (
             <button
@@ -117,59 +149,86 @@ export function Studio({ introduction, lengths = LENGTHS }: Props) {
       </header>
 
       <main className={styles.main}>
-        {beatId && styleList ? (
-          <SongView
-            key={beatId}
-            id={beatId}
-            catalog={styleList}
+        <Page tab="make" current={tab} className={styles.make}>
+          <section className={styles.settings} aria-label={t.settings} ref={settings}>
+            {introduction}
+            {styleList && form && (
+              <SongForm
+                catalog={styleList}
+                lengths={lengths}
+                form={form}
+                refused={refusedFields(create.error)}
+                busy={create.isPending}
+                isOpen={hasDetails}
+                onOpen={setDetails}
+                onChange={change}
+                onSubmit={() => make(toRequest(form))}
+              />
+            )}
+          </section>
+          <section className={styles.song} aria-label={t.openSong}>
+            <div>
+              {song && name !== undefined ? (
+                <SongSummary key={song.id} job={song} name={name} onReuse={songForm ? () => reuse(songForm) : undefined}>
+                  {notice}
+                  {tab === 'make' && status}
+                </SongSummary>
+              ) : (
+                <>
+                  <h1>{t.title}</h1>
+                  {notice || waiting || <p className={styles.empty}>{t.empty}</p>}
+                  {!beatId && <p className="small-print">{t.unheard}</p>}
+                  {!beatId && lists && tab === 'make' && <CurrentSong {...lists} />}
+                </>
+              )}
+            </div>
+          </section>
+        </Page>
+
+        <Page tab="saved" current={tab} className={styles.saved}>
+          {tab === 'saved' && lists && (
+            <>
+              {library && <SavedSongs library={library} catalog={lists.catalog} player={player} onReuse={reuse} />}
+              <div>
+                <CurrentSong {...lists} />
+                <History {...lists} />
+              </div>
+            </>
+          )}
+          {tab === 'saved' && !lists && waiting}
+        </Page>
+
+        {song && name !== undefined ? (
+          <SongPages
+            key={song.id}
+            job={song}
+            name={name}
+            tab={tab}
             player={player}
             volume={volume}
             onVolume={(next) => {
               setVolume(next)
               player.setVolume(next)
             }}
-            notice={notice}
-            busy={create.isPending}
-            onAgain={again}
-            onReuse={change}
-            formOf={(job) => formOf(job, styleList)}
+            status={status}
           />
         ) : (
-          <section className={styles.start}>
-            <h1>{t.title}</h1>
-            {!styleList && catalog.failureReason ? (
-              <Notice message={messageOf(catalog.failureReason, t)}>
-                <button type="button" className="button" onClick={() => retry(['styles'])}>
-                  {t.tryAgain}
-                </button>
-              </Notice>
-            ) : (
-              notice || <p role={styleList ? undefined : 'status'}>{styleList ? t.empty : t.loading}</p>
-            )}
-            <p className="small-print">{t.unheard}</p>
-          </section>
+          (['edit', 'words'] as const).map((each) => (
+            <Page key={each} tab={each} current={tab} className={styles.nothing}>
+              {tab === each &&
+                (waiting || (
+                  <>
+                    <h1>{t.noSong}</h1>
+                    <p>{t.noSongHint}</p>
+                    <button type="button" className="button button-strong" onClick={() => openTab('make')}>
+                      {t.toMake}
+                    </button>
+                  </>
+                ))}
+            </Page>
+          ))
         )}
       </main>
-
-      <aside className={styles.side} aria-label={t.settings}>
-        {introduction}
-        {styleList && form && (
-          <>
-            <SongForm
-              catalog={styleList}
-              lengths={lengths}
-              form={form}
-              refused={refusedFields(create.error)}
-              busy={create.isPending}
-              onChange={change}
-              onSubmit={() => make(toRequest(form))}
-            />
-            <CurrentSong catalog={styleList} openId={beatId} onOpen={open} />
-            {library && <SavedSongs library={library} catalog={styleList} player={player} onReuse={change} />}
-            <History catalog={styleList} openId={beatId} onOpen={open} />
-          </>
-        )}
-      </aside>
     </div>
   )
 }

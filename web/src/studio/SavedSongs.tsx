@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { fileName, type SavedSong, type SongLibrary, type Style } from '../api/beatApi.ts'
 import { useDeleteSaved, useRetry, useSavedSongs } from '../api/queries.ts'
 import type { Player } from '../audio/player.ts'
@@ -6,6 +6,7 @@ import { useLanguage } from '../i18n/language.ts'
 import { messageOf } from '../i18n/messages.ts'
 import { formOf, type Form } from '../song/form.ts'
 import { Notice } from './Notice.tsx'
+import { openBeat } from './place.ts'
 import styles from './SavedSongs.module.css'
 
 type Props = { library: SongLibrary; catalog: readonly Style[]; player: Player; onReuse: (form: Form) => void }
@@ -15,10 +16,17 @@ export function SavedSongs({ library, catalog, player, onReuse }: Props) {
   const { t } = useLanguage()
   const retry = useRetry()
   const songs = useSavedSongs(library)
+  // It can only be stopped here.
+  useEffect(
+    () => () => {
+      if (player.key?.startsWith('saved:')) player.stop()
+    },
+    [player],
+  )
 
   return (
     <section className={styles.saved} aria-labelledby="saved">
-      <h2 id="saved">{t.saved}</h2>
+      <h1 id="saved">{t.saved}</h1>
       {songs.data?.length === 0 && <p>{t.noSaved}</p>}
       {!songs.data && songs.failureReason !== null && (
         <Notice message={messageOf(songs.failureReason, t)}>
@@ -63,7 +71,7 @@ function Item({ song, library, catalog, player, onReuse }: Props & { song: Saved
   const problem = failure ?? remove.error
   return (
     <li>
-      <strong>{name}</strong>
+      <h2>{name}</h2>
       <span>
         {facts}, {length}
         {song.edited && `, ${t.edited}`}
@@ -72,6 +80,9 @@ function Item({ song, library, catalog, player, onReuse }: Props & { song: Saved
         {new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(song.savedAt))}
       </span>
       <div className={styles.actions}>
+        <button type="button" className="button" aria-label={`${t.open}: ${label}`} onClick={() => openBeat(song.jobId)}>
+          {t.open}
+        </button>
         <button type="button" className="link" aria-label={`${isPlaying ? t.stop : t.play}: ${label}`} onClick={toggle}>
           {isPlaying ? t.stop : t.play}
         </button>

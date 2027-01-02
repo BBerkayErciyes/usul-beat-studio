@@ -1,7 +1,7 @@
 import type { Style } from '../api/beatApi.ts'
 import { useTexts } from '../i18n/language.ts'
 import { AUTO, chosenWith, NOT_LAYERS, OFF, withoutLayers, type Layers } from '../song/form.ts'
-import styles from './LayerChoices.module.css'
+import styles from './SongForm.module.css'
 
 type Props = {
   style: Style
@@ -14,17 +14,13 @@ type Props = {
 export function LayerChoices({ style, chosen, onChange }: Props) {
   const t = useTexts()
   const others = withoutLayers(chosen)
-  const count = Object.keys(chosen).length - Object.keys(others).length
-
   const layers = style.layers.filter(({ id }) => !NOT_LAYERS.includes(id))
 
   return (
-    <details className={styles.layers}>
-      <summary>
-        {t.layers} <span>{count === 0 ? t.allAuto : t.layersChosen(count)}</span>
-      </summary>
+    <fieldset>
+      <legend>{t.layers}</legend>
       <p className={styles.hint}>{t.layersHint}</p>
-      <div className={styles.grid}>
+      <div className={styles.layers}>
         {layers.map(({ id, sounds }) => (
           <label key={id}>
             {t.layerNames[id] ?? id}
@@ -40,11 +36,11 @@ export function LayerChoices({ style, chosen, onChange }: Props) {
           </label>
         ))}
       </div>
-      {count > 0 && (
+      {Object.keys(others).length < Object.keys(chosen).length && (
         <button type="button" className="link" onClick={() => onChange(others)}>
           {t.layersReset}
         </button>
       )}
-    </details>
+    </fieldset>
   )
 }

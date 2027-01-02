@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 
 const saved = (page: Page) => page.getByRole('region', { name: 'Saved songs' })
 const loopLink = (page: Page) => page.getByRole('link', { name: 'Loop WAV' })
+const openTab = (page: Page, name: string) => page.getByRole('tab', { name }).click()
 const { SAVED_DIR, OLD_SONG } = process.env
 
 /** The loop that the tests share. A test that runs alone makes it. */
@@ -15,6 +16,7 @@ async function openLoop(page: Page) {
   await page.goto(address ?? '/')
   if (!address) {
     await page.getByRole('group', { name: 'Length' }).getByText('Loop').click()
+    await page.getByText('Tempo, key, seed and layers').click()
     await page.getByRole('textbox', { name: 'Seed' }).fill('5')
     await page.getByRole('button', { name: 'Make song' }).click()
   }
@@ -48,6 +50,7 @@ test.beforeEach(() => test.setTimeout(300_000))
 test('a song saved by the version before is still there', async ({ page }) => {
   test.skip(!OLD_SONG, 'the workflow makes one')
   await page.goto('/')
+  await openTab(page, 'Saved (1)')
   await expect(saved(page).getByRole('listitem')).toHaveCount(1)
   await saved(page).getByRole('button', { name: /^Play/ }).click()
   await expect(saved(page).getByRole('button', { name: /^Stop/ })).toBeVisible()
@@ -77,6 +80,7 @@ test('ratings', async ({ page }) => {
 
 test('vocals, from a microphone', async ({ page }) => {
   await openLoop(page)
+  await openTab(page, 'Lyrics and vocals')
   await page.getByRole('button', { name: 'Record', exact: true }).click()
   await expect(page.getByText('Recording. It ends')).toBeVisible()
   await page.waitForTimeout(2500)
@@ -89,7 +93,7 @@ test('vocals, from a microphone', async ({ page }) => {
 
 test('lyrics', async ({ page }) => {
   await openLoop(page)
-  await page.getByRole('heading', { name: 'Lyrics' }).click()
+  await openTab(page, 'Lyrics and vocals')
   const text = page.getByRole('textbox', { name: 'Hook at 0:00' })
   await text.fill('sokaklar karanlık\nbiz bunu yarattık')
   const bars = page.getByRole('list', { name: 'Bars of Hook at 0:00' }).getByRole('listitem')
@@ -105,6 +109,7 @@ test('save and delete', async ({ page }) => {
   const before = folders()
   await page.getByRole('button', { name: 'Save song' }).click()
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled()
+  await openTab(page, 'Saved')
   await expect(saved(page).getByRole('button', { name: /^Play/ }).first()).toBeVisible()
   if (SAVED_DIR) expect(folders()).toBe(before + 1)
   await deleteSaved(page)
@@ -115,14 +120,14 @@ test('editor', async ({ page }) => {
   await openLoop(page)
   const original = await download(page, () => page.getByRole('link', { name: 'MIDI' }).click())
   await page.getByRole('button', { name: 'Edit drums and 808' }).click()
-  const editor = page.getByRole('region', { name: 'Edit drums and 808' })
+  const editor = page.getByRole('tabpanel', { name: 'Editor' })
   const drums = editor.getByRole('group', { name: 'Drums', exact: true })
   await drums.getByRole('button', { name: /^Kick, .*velocity/ }).first().click({ timeout: 120_000 })
-  await expect(editor.getByText('The change comes in a moment')).toBeHidden({ timeout: 120_000 })
-  const play = editor.getByRole('button', { name: 'Play', exact: true })
-  await expect(play).toBeEnabled({ timeout: 120_000 })
+  await expect(page.getByText('Preview of Hook')).toBeVisible({ timeout: 120_000 })
+  const play = page.getByRole('button', { name: 'Play', exact: true })
+  await expect(play).toBeEnabled()
   await play.click()
-  await expect(editor.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
   await editor.getByRole('button', { name: 'Make a new song' }).click()
   await expect(page.getByText('seed 5 · Loop · edited')).toBeVisible({ timeout: 120_000 })
   await expect(loopLink(page)).toBeVisible({ timeout: 120_000 })

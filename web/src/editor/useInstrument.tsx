@@ -9,6 +9,8 @@ import type { Single } from './useSounds.ts'
 export type Played = Single
 type Options = {
   player: Player
+  /** Whether the keys play. */
+  isOn: boolean
   playing: boolean
   part: Part
   lanes: readonly Lane[]
@@ -55,7 +57,7 @@ export function useInstrument(options: Options): ReactNode {
   }
 
   const down = useEffectEvent((event: KeyboardEvent) => {
-    if (writesText(event.target) || event.altKey) return
+    if (!options.isOn || writesText(event.target) || event.altKey) return
     if (event.ctrlKey || event.metaKey) {
       const isRedo = event.code === 'KeyY' || (event.code === 'KeyZ' && event.shiftKey)
       if (!isRedo && event.code !== 'KeyZ') return

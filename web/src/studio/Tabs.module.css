@@ -1,0 +1,45 @@
+.tabs {
+  display: flex;
+  overflow-x: auto;
+}
+
+.tabs button {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tabs button:hover {
+  background: var(--tool);
+}
+
+.tabs button[aria-selected='true'] {
+  background: var(--petrol);
+  color: var(--skin);
+}
+
+.tabs button:focus-visible {
+  outline-offset: -5px;
+}
+
+.tabs button[aria-selected='true']:focus-visible {
+  outline-color: var(--brass);
+}
+
+.page {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .tabs button {
+    min-height: 48px;
+    padding: 0 11px;
+    font-size: 16px;
+  }
+}

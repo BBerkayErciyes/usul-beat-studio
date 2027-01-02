@@ -1,18 +1,7 @@
-.lyrics summary {
-  min-height: 24px;
-  cursor: pointer;
-}
-
-.lyrics h2 {
-  display: inline;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.body {
+.lyrics {
   display: grid;
-  gap: 18px;
-  padding-top: 10px;
+  gap: 16px;
+  min-width: 0;
 }
 
 .hint {
@@ -28,9 +17,9 @@
 }
 
 .choice {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-weight: 700;
 }
 
@@ -59,9 +48,8 @@
   gap: 6px 16px;
 }
 
-.head h3 {
-  font-size: 16px;
-  font-weight: 700;
+.head h2 {
+  font-size: 20px;
 }
 
 .head p {
